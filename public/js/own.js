@@ -1,0 +1,85 @@
+// Den egna figuren svarar direkt på tummen. Mobilen räknar själv fram sin figur från serverns senaste läge
+// plus allt man tryckt sedan dess, och jämnar ut skillnaden. Servern avgör fortfarande allt.
+// Servern skickar 'me': { T, q: senast mottagna inmatning, s: läget (spelets selfAt(i)), h: 1 när spelet står still }.
+const ease = (k, dt) => 1 - Math.pow(1 - Math.min(1, k / 30), dt * 30); // samma mjukhet som serverns steg, oavsett steglängd
+const M = {
+  // Alla spel med spak: samma rörelser som Arena.physics i server/games/base.js
+  arena: {
+    read: ([x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box]) => ({ x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box }),
+    press(s, e, o) {
+      if (!e.d || s.stun > 0) return null;
+      if (e.icon === 'dash' && s.cd <= 0) { s.vx += Math.cos(s.a / 57.2958) * o.dashV; s.vy += Math.sin(s.a / 57.2958) * o.dashV; s.cd = o.dashCd; s.dash = 0.28; return 'dash'; }
+      if (e.icon === 'up' && s.z <= 0) { s.vz = 500; s.z = 0.1; return 'jump'; } return null;
+    },
+    step(s, m, dt, o, w) {
+      s.cd -= dt; s.stun -= dt; s.dash -= dt; const free = s.stun <= 0, k = ease(o.grip * (s.dash > 0 ? 0.25 : 1), dt), l = Math.max(1, Math.hypot(m.x, m.y)), mx = m.x / l, my = m.y / l;
+      s.vx += ((free ? mx * s.sp : 0) - s.vx) * k; s.vy += ((free ? my * s.sp : 0) - s.vy) * k; if (free && Math.hypot(mx, my) > 0.2) s.a = Math.atan2(my, mx) * 57.2958;
+      s.x += s.vx * dt; s.y += s.vy * dt; if (s.z > 0) { s.vz -= 1700 * dt; s.z += s.vz * dt; if (s.z <= 0) s.z = s.vz = 0; }
+      const push = (nx, ny, d) => { s.x += nx * d; s.y += ny * d; const v = s.vx * nx + s.vy * ny; if (v < 0) { s.vx -= v * nx; s.vy -= v * ny; } };
+      (w.p || []).forEach((q, i) => { if (i === w.me || q[3] === 1 || Math.abs((q[4] || 0) - s.z) > 40) return; const dx = s.x - q[0], dy = s.y - q[1], d = Math.hypot(dx, dy); if (d > 1 && d < o.r * 2) push(dx / d, dy / d, (o.r * 2 - d) / 2); });
+      for (const c of w.init.cover || []) { const dx = s.x - c.x, dy = s.y - c.y, d = Math.hypot(dx, dy); if (d > 1 && d < o.r + c.r) push(dx / d, dy / d, o.r + c.r - d); }
+      if (s.box) {
+        const [a, b, c, d] = s.box; if (s.x < a + o.r) push(1, 0, a + o.r - s.x); if (s.x > c - o.r) push(-1, 0, s.x - c + o.r); if (s.y < b + o.r) push(0, 1, b + o.r - s.y); if (s.y > d - o.r) push(0, -1, s.y - d + o.r);
+        if (w.init.cut) for (const [x, y, sx, sy] of [[a, b, 1, 1], [c, b, -1, 1], [a, d, 1, -1], [c, d, -1, -1]]) { const e = ((s.x - x) * sx + (s.y - y) * sy - w.init.cut) * 0.7071 - o.r; if (e < 0) push(0.7071 * sx, 0.7071 * sy, -e); }
+      }
+    },
+    put(s, p) { p[2] = s.a; p[3] = s.stun > 0 ? 2 : s.dash > 0 ? 3 : 0; p[4] = Math.max(0, s.z); },
+  },
+  flaxa: {
+    read: ([x, y, vy, t]) => ({ x, y, vy, t }), press(s, e) { if (!e.d) return null; s.vy = -470; return 'flap'; },
+    step(s, m, dt) { s.t += dt; if (s.t > 1) s.vy += 1450 * dt; s.y += s.vy * dt; if (s.y < 95) { s.y = 95; s.vy = 0; } if (s.y > 845) { s.y = 845; s.vy = -560; } },
+    put(s, p) { p[2] = Math.max(-35, Math.min(60, s.vy / 14)); }, ahead: 'g',
+  },
+  rodljus: {
+    read: ([x, v, st]) => ({ x, y: 0, v, st }), press: () => null,
+    step(s, m, dt, o, w) { if (s.st > 0) { s.st -= dt; s.x = Math.max(w.init.x0, s.x - 430 * dt); s.v = 0; return; } s.v += ((m.d ? 128 : 0) - s.v) * ease(m.d ? 5 : 16, dt); s.x = Math.min(w.init.x1, s.x + s.v * dt); },
+    put(s, p) { p[3] = s.st > 0 ? 2 : s.v > 20 ? 3 : 0; },
+  },
+  hinderbana: {
+    read: ([f, s, h, vh, q, st, tm]) => ({ f, s, h, vh, q, st, tm, x: 0, y: 0 }), press(s, e) { if (e.d) s.q = 0.12; return null; },
+    step(s, m, dt, o, w) {
+      const { obs, x0, x1, floors } = w.init, at = (b) => (b.f % 2 ? x1 - b.x : b.x - x0), here = obs.filter((b) => b.f === s.f), G = () => { for (const b of here) { const d = Math.abs(s.s - at(b)); if (b.type === 'grop' && d < b.w / 2 - 5) return -999; if (b.type === 'mur' && d < b.w / 2 + 12 && s.h >= 48) return 54; } return 0; };
+      if (s.st) { s.tm -= dt; if (s.st === 2) s.h -= 620 * dt; else if (s.tm <= 0) { s.st = 0; s.vh = 0; } } else {
+        const g = G(); s.q -= dt; if (s.h <= g + 1 && s.q > 0 && s.vh <= 0) { s.vh = 670; s.q = 0; s.h = g + 1; w.pop?.('jump'); }
+        s.vh -= 1900 * (s.vh > 0 && !m.d ? 1.9 : 1) * dt; s.h += s.vh * dt; let n = s.s + 235 * dt; for (const b of here) if (b.type === 'mur' && s.h < 50 && n + 26 > at(b) - b.w / 2 && s.s + 26 <= at(b) - b.w / 2 + 3) n = s.s; s.s = n;
+        const e = G(); if (e !== -999 && s.h <= e) { s.h = e; s.vh = Math.max(0, s.vh); } if (s.s >= x1 - x0) { if (s.f < 3) { s.f++; s.s = 0; s.h = 150; s.vh = 0; } else s.s = x1 - x0; }
+      }
+      s.x = s.f % 2 ? x1 - s.s : x0 + s.s; s.y = floors[s.f] - s.h;
+    },
+    put(s, p) { p[2] = s.f % 2 ? 180 : 0; p[3] = s.st; }, ahead: 'o',
+  },
+};
+export class Own {
+  constructor(o, init, me) { this.o = o; this.m = M[o.m]; this.w = { init, me, p: null }; this.in = []; this.m0 = { x: 0, y: 0, d: 0 }; this.now = { ...this.m0 }; this.s = null; this.ex = this.ey = 0; this.D = null; this.told = {}; }
+  // Allt man gör: spak { q, x, y } eller knapp { q, d, icon }
+  input(e, now) {
+    e.t = now; this.in.push(e); if (this.in.length > 120) this.use(this.in.shift(), this.m0); this.use(e, this.now);
+    if (e.d === undefined || !this.s || this.still) return null; const k = this.m.press(this.s, e, this.o); if (k) this.told[k] = now; return k;
+  }
+  use(e, m) { if (e.d === undefined) { m.x = e.x; m.y = e.y; } else m.d = e.d; }
+  run(s, m, dt) { while (dt > 1e-4) { const h = Math.min(dt, 1 / 60); this.m.step(s, m, h, this.o, this.w); dt -= h; } }
+  server(d, others, now) {
+    if (this.D === null) this.D = now - d.T - 60;
+    // Vilken av våra tidpunkter servern hunnit till: då den senast mottagna inmatningen skickades
+    const a = this.in.find((e) => e.q === d.q); if (a && d.q !== this.ack) { this.ack = d.q; const v = a.t + 17 - d.T; this.D += (v - this.D) * (Math.abs(v - this.D) > 150 ? 1 : 0.15); }
+    while (this.in.length && this.in[0].q <= d.q) this.use(this.in.shift(), this.m0); if (d.q && this.in.length > 80) this.in.shift();
+    this.w.p = others; if (this.s && !this.still && !this.gone) this.run(this.s, this.now, Math.min(0.1, (now - this.last) / 1000)); this.last = now; this.still = !!d.h; if (!d.s) { this.gone ||= now; return; } this.gone = 0;
+    const old = this.s, s = this.m.read(d.s), m = { ...this.m0 }; let t = d.T + this.D; this.at = t; t = Math.max(t, now - 450);
+    if (this.m === M.hinderbana) this.run(s, m, 1e-3);
+    if (!d.h) { for (const e of this.in) { if (e.t > t) { this.run(s, m, (e.t - t) / 1000); t = e.t; } this.use(e, m); if (e.d !== undefined) this.m.press(s, e, this.o); } this.run(s, m, Math.max(0, now - t) / 1000); }
+    if (old) { this.ex += old.x - s.x; this.ey += old.y - s.y; if (Math.hypot(this.ex, this.ey) > 130) this.ex = this.ey = 0; } this.s = s; this.last = now; this.ahead = Math.max(0, Math.min(450, now - this.at)); this.got = now;
+  }
+  frame(now, p) { // p = figuren som servern visar den. Ger figuren som den ska ritas
+    if (!this.s || p[3] === 1 || p[3] === 4) { if (p[3] === 1 || p[3] === 4) this.s = null; return null; } if (this.gone && now - this.gone > 600) { this.s = null; return null; }
+    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)); this.last = now; const f = Math.exp(-dt * 11); this.ex *= f; this.ey *= f;
+    if (!this.still && !this.gone && now - this.got < 500) { this.w.pop = (k) => { this.told[k] = now; this.pop = k; }; this.run(this.s, this.now, dt); this.w.pop = null; }
+    const o = p.slice(); this.m.put(this.s, o); o[0] = this.s.x + this.ex; o[1] = this.s.y + this.ey; return o;
+  }
+  // Rörliga hinder visas vid samma tid som den egna figuren, annars hoppar man i fel ögonblick
+  world(s, b, now) {
+    const key = this.m.ahead; if (!key || !this.s || this.still || b.length < 2) return s; const a = b[b.length - 2], z = b[b.length - 1], T = Math.min(450, now - this.D - z.T), k = T / (z.T - a.T); if (!(k > -9)) return s;
+    const f = (p, q) => { if (!p) return q; const dx = q[0] - p[0], dy = q[1] - p[1]; return Math.abs(dx) > 60 || Math.abs(dy) > 60 ? q : [q[0] + dx * k, q[1] + dy * k, ...q.slice(2)]; }, Z = z[key], A = a[key];
+    return { ...s, [key]: Array.isArray(Z) ? Z.map((q, i) => f(A[i], q)) : Object.fromEntries(Object.keys(Z).map((i) => [i, f(A[i], Z[i])])) };
+  }
+  heard(k, now) { return now - (this.told[k] || -9e9) < 900; } // ljudet har redan spelats
+}

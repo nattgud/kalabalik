@@ -8,7 +8,7 @@ export default class Flaxa extends Survival(Game) {
     this.g = new Map(); this.gid = 0; this.nextX = 1750; this.lastY = 450;
     this.padAll({ type: 'button', label: 'Flaxa', icon: 'up' });
   }
-  btn(i, d) { if (d && this.alive[i]) { this.p[i].v = -470; this.ev('flap', { x: R(this.p[i].x), y: R(this.p[i].y) }); } }
+  btn(i, d) { if (d && this.alive[i]) { this.p[i].v = -470; this.ev('flap', { x: R(this.p[i].x), y: R(this.p[i].y), i }); } }
   bot(i, sk) {
     const p = this.p[i]; if (!this.alive[i]) return;
     let g = null; for (const o of this.g.values()) if (o.x + 60 > p.x && (!g || o.x < g.x)) g = o;
@@ -34,6 +34,8 @@ export default class Flaxa extends Survival(Game) {
     });
     this.checkEnd();
   }
+  selfRules() { return { m: 'flaxa' }; }
+  selfAt(i) { const p = this.p[i]; return this.alive[i] ? [R(p.x), R(p.y), R(p.v), this.t] : null; }
   edge(i) { return this.p[i].lives / 10; }
   snap() { const g = {}; for (const [k, o] of this.g) g[k] = [R(o.x), R(o.y), R(o.h)]; return { p: this.p.map((p, i) => [R(p.x), R(p.y), R(clamp(p.v / 14, -35, 60)), this.alive[i] ? 0 : 1, p.lives, p.inv > 0 ? 1 : 0]), g }; }
 }

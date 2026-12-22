@@ -18,19 +18,20 @@ class Room {
     this.players = [];
     this.tvs = new Set();
     this.host = null;
-    this.settings = { rounds: 6, mode: 'slump', off: [] };
+    this.settings = { tv: true, rounds: 6, mode: 'slump', off: [] };
     this.scene = { ph: 'lobby' };
     this.history = [];
     this.timer = null; this.loop = null; this.game = null;
     this.emptyAt = Date.now();
   }
+  get tv() { return this.settings.tv ? this.tvs.size : 0; } // värden har valt att spela utan TV: då visar alla mobiler spelet
   get humans() { return this.players.filter((p) => !p.bot && p.on); }
   get active() { return this.players.filter((p) => p.bot || p.on); }
 
   // ---------- Vilka som ser spelet ----------
   // Med en TV visar mobilen en närbild på den egna figuren i de spel där det hjälper (meta.near), annars är den handkontroll.
   // view: near = så, tv = alltid bara handkontroll, phone = alltid hela spelet på mobilen.
-  watches(p) { return !p.bot && (this.tvs.size === 0 || p.view === 'phone' || (p.view === 'near' && this.scene?.ph === 'play' && !!GAMES[this.scene.id]?.meta.near)); }
+  watches(p) { return !p.bot && (this.tv === 0 || p.view === 'phone' || (p.view === 'near' && this.scene?.ph === 'play' && !!GAMES[this.scene.id]?.meta.near)); }
   syncViewers(send = true) {
     for (const p of this.players) {
       if (!p.sock) continue;
@@ -103,7 +104,7 @@ class Room {
   // ---------- Vad klienterna får veta ----------
   info() {
     return {
-      code: this.code, host: this.host?.id ?? 0, tv: this.tvs.size, settings: this.settings, ph: this.scene.ph,
+      code: this.code, host: this.host?.id ?? 0, tv: this.tv, settings: this.settings, ph: this.scene.ph,
       players: this.players.map((p) => ({ id: p.id, name: p.name, c: p.c, h: p.h, on: p.on, bot: p.bot, total: p.total, wins: p.wins })),
     };
   }
@@ -112,7 +113,7 @@ class Room {
     const s = { ...this.scene };
     if (s.until) s.left = Math.max(0, s.until - Date.now());
     delete s.until;
-    if (this.game && s.ph === 'play') { s.init = this.game.init(); s.snap = this.fullSnap(); }
+    if (this.game && s.ph === 'play') { s.init = this.game.init(); s.snap = this.fullSnap(); s.own = this.game.selfRules(); }
     if (p) s.watch = this.watches(p);
     return s;
   }
@@ -221,6 +222,8 @@ class Room {
         if (!ran) return;
         // Bilden först: den är volatile och kastas om ledningen redan är upptagen med händelser
         this.io.to(this.code + ':v').volatile.emit('s', this.fullSnap());
+        // Var och en får sin egen figurs exakta läge, för direkt styrning på mobilen
+        if (g.selfRules()) g.seats.forEach((q, i) => { if (q.p.sock && q.p.watching) q.p.sock.volatile.emit('me', { T: Math.round(clock * 1000), q: q.q || 0, s: g.selfAt(i), h: count > 0 || g.hold > 0 || g.over ? 1 : 0 }); });
         this.flush(g);
       } catch (e) { return this.crash(id, e); }
       if (g.over && ending <= 0) { if (duel) { this.stop(); duel.done(g.seats[g.scores.indexOf(Math.max(...g.scores))].p); } else this.result(id, g); }
@@ -309,6 +312,7 @@ export class Lobby {
     on('set', host((r, d) => {
       if ([3, 6, 10, 15].includes(d.rounds)) r.settings.rounds = d.rounds;
       if (['slump', 'rosta'].includes(d.mode)) r.settings.mode = d.mode;
+      if (typeof d.tv === 'boolean') { r.settings.tv = d.tv; r.syncViewers(); }
       if (Array.isArray(d.off)) { const off = d.off.filter((id) => GAMES[id]); if (off.length < CATALOG.length) r.settings.off = [...new Set(off)]; }
       r.sendRoom();
     }));
@@ -346,7 +350,7 @@ export class Lobby {
     const aged = (f) => seat((g, i, d) => { if (g.hold > 0 && d.d !== 0) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000; g.seats[i].age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; f(g, i, d); });
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
     s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) { g.seats[i].q = d.q | 0; mv(g, i, d); } } });
-    on('b', aged((g, i, d) => g.btn(i, !!d.d)));
+    const btn = aged((g, i, d) => g.btn(i, !!d.d)), mark = seat((g, i, d) => { if (Number.isInteger(d.q)) g.seats[i].q = d.q; }); on('b', (d) => { mark(d); btn(d); });
     on('a', aged((g, i, d) => g.answer(i, d.v, d.k)));
   }
 }

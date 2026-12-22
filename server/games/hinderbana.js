@@ -48,7 +48,7 @@ export default class Hinderbana extends Game {
       p.inv -= dt;
       if (p.st) { p.tm -= dt; if (p.st === 2) p.h -= 620 * dt; if (p.tm <= 0) { if (p.st === 2) { p.s = p.cp; p.h = 0; p.inv = 1; } p.st = 0; p.vh = 0; } return; }
       const ground = this.ground(p);
-      if (p.h <= ground + 1 && p.q > this.t && p.vh <= 0) { p.vh = 670; p.q = 0; p.h = ground + 1; this.ev('jump', { x: this.wx(p.f, p.s), y: FLOORS[p.f] - p.h }); }
+      if (p.h <= ground + 1 && p.q > this.t && p.vh <= 0) { p.vh = 670; p.q = 0; p.h = ground + 1; this.ev('jump', { x: this.wx(p.f, p.s), y: FLOORS[p.f] - p.h, i }); }
       p.vh -= G * (p.vh > 0 && !p.hold ? 1.9 : 1) * dt;
       p.h += p.vh * dt;
       let ns = p.s + RUN * dt;
@@ -67,6 +67,8 @@ export default class Hinderbana extends Game {
       }
     });
   }
+  selfRules() { return { m: 'hinderbana' }; }
+  selfAt(i) { const p = this.p[i]; return p.done ? null : [p.f, Math.round(p.s * 10) / 10, R(p.h), R(p.vh), Math.max(0, p.q - this.t), p.st, p.tm]; }
   ground(p) {
     for (const o of this.obs) {
       if (o.f !== p.f) continue;

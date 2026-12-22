@@ -30,6 +30,8 @@ export default class Rodljus extends Game {
       if (p.x >= X1) { p.done = ++this.fin; this.tie[i] = p.x - X1; p.x = X1 + 30; this.scores[i] = 1e6 - this.t; this.notes[i] = sec(this.t); this.ev('goal', { i }); this.pad(i, { type: 'msg', tone: 'good', big: `${p.done}:a i mål!`, text: 'Ugglan såg dig aldrig.' }); if (this.fin === 1) this.limit = Math.min(this.limit, this.t + 20); if (this.fin === this.n) this.end(); }
     });
   }
+  selfRules() { return { m: 'rodljus' }; }
+  selfAt(i) { const p = this.p[i]; return p.done ? null : [Math.round(p.x * 10) / 10, R(p.v), Math.max(0, p.st)]; }
   finish() { this.p.forEach((p, i) => { if (!p.done) { this.scores[i] = p.x; this.notes[i] = `${R((p.x - X0) / (X1 - X0) * 100)} % av vägen`; } }); }
   snap() { return { p: this.p.map((p) => [R(p.x), 0, 0, p.done ? 4 : p.st > 0 ? 2 : p.v > 20 ? 3 : 0]), q: this.light }; }
 }

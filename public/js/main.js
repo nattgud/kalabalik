@@ -18,8 +18,8 @@ const sock = io(SOCKET_URL || undefined, { path: SOCKET_PATH, transports: ['webs
 const call = (ev, d = {}) => new Promise((res) => sock.timeout(8000).emit(ev, d, (e, r) => res(e ? { ok: false, error: 'Servern svarar inte. Försök igen.' } : r || { ok: false })));
 const stage = new Stage($('#cv'), { maxPx: TV ? 1 : 2 });
 // Styr figuren direkt på den egna skärmen (predict.js)
-const pads = new Pads($('#pad'), (ev, d) => { if ((ev === 'b' || ev === 'a') && stage.S) { d.T = Math.round(stage.S.t * 1000); if (ev === 'b' && d.d) stage.g.press?.(stage.S); } sock.emit(ev, d); }, () => { const m = me(); return !watching() && m ? `<img src="${faceURL(m.c, m.h)}" alt=""><b>${esc(m.name)}<small>Var är jag?</small></b>` : ''; });
-stage.steer = () => pads.axis[0]; pads.onSteer = (q) => { const m = stage.pre?.sent; if (m) { m.set(q, performance.now()); if (m.size > 60) m.delete(m.keys().next().value); } };
+const pads = new Pads($('#pad'), (ev, d) => { if ((ev === 'b' || ev === 'a') && stage.S) { d.T = Math.round(stage.S.t * 1000); if (ev === 'b') { d.q = pads.seq = (pads.seq || 0) + 1; stage.input({ q: d.q, d: d.d, icon: pads.p?.icon }); } } sock.emit(ev, d); }, () => { const m = me(); return !watching() && m ? `<img src="${faceURL(m.c, m.h)}" alt=""><b>${esc(m.name)}<small>Var är jag?</small></b>` : ''; });
+stage.steer = () => pads.axis[0]; pads.onSteer = (q) => { stage.input({ q, x: pads.axis[0], y: pads.axis[1] }); const m = stage.pre?.sent; if (m) { m.set(q, performance.now()); if (m.size > 60) m.delete(m.keys().next().value); } };
 const player = (id) => app.room?.players.find((p) => p.id === id), me = () => player(app.me), isHost = () => !!app.me && app.room?.host === app.me;
 const watching = () => TV || !!app.scene?.watch;
 const screen_ = window.screen; // screen() är vår egen funktion för att byta skärm
@@ -63,6 +63,7 @@ sock.on('catalog', (c) => { app.list = c; app.cat = Object.fromEntries(c.map((g)
 sock.on('room', (r) => { const n = app.room?.players.length || 0; app.room = r; document.body.classList.toggle('ishost', isHost()); if (r.players.length > n && r.ph === 'lobby' && (TV || !r.tv)) sfx('pop'); if (r.ph === 'lobby') { if (TV) tvLobby(); else if (app.scr === 'lobby') lobby(); } if (app.scr === 'final') finalWait(); });
 sock.on('scene', (s) => onScene(s));
 sock.on('s', (s) => { if (app.scr === 'play') stage.push(s); });
+sock.on('me', (d) => { if (app.scr === 'play') stage.mine(d); });
 sock.on('ev', (l) => stage.events(l));
 sock.on('pad', (p) => { if (app.scr === 'play') pads.show(p); else app.latePad = p; });
 sock.on('ping', (i) => { if (app.scr === 'play') stage.ping(i); });
@@ -101,12 +102,14 @@ const roomUrl = () => `${app.base}?room=${app.room.code}`;
 $('#l-share').onclick = async () => { const url = roomUrl(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: 'Kalabalik', text: `Spela Kalabalik med mig! Kod: ${app.room.code}`, url }); await navigator.clipboard.writeText(url); $('#l-share').textContent = 'Länken är kopierad'; } catch (e) { if (e?.name !== 'AbortError') $('#l-share').textContent = url; } setTimeout(() => { $('#l-share').textContent = 'Bjud in'; }, 2500); };
 for (const b of $$('#l-view button')) b.onclick = () => setView(b.dataset.view); function setView(v) { store.set('view', v); sock.emit('view', { v }); tvBox(); }
 
+$('#l-notv').onclick = (e) => { if (e.target.dataset.tv !== undefined) sock.emit('set', { tv: !!e.target.dataset.tv }); };
+
 // ---------- TV: Google Cast via den publika mottagaren DashCast ----------
 const cast = { ctx: null, ok: false };
 if (!TV && window.chrome && !/iPhone|iPad|iPod/.test(navigator.userAgent)) { window.__onGCastApiAvailable = (ok) => { if (!ok || !window.cast?.framework) return; const f = window.cast.framework; cast.ctx = f.CastContext.getInstance(); cast.ctx.setOptions({ receiverApplicationId: '84912283', autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED }); cast.ctx.addEventListener(f.CastContextEventType.CAST_STATE_CHANGED, tvBox); cast.ok = true; tvBox(); }; const s = document.createElement('script'); s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; document.head.append(s); }
 function tvBox() {
-  if (!app.room) return; const st = cast.ok && cast.ctx.getCastState(), can = cast.ok && st !== window.cast.framework.CastState.NO_DEVICES_AVAILABLE, tv = app.room.tv > 0, v = store.get('view', 'near'); $('#l-cast').hidden = !can || tv; $('#l-view').hidden = !tv; for (const b of $$('#l-view button')) b.classList.toggle('sel', b.dataset.view === v);
-  $('#l-tv').innerHTML = tv ? (v === 'tv' ? 'En TV är ansluten. Mobilen blir handkontroll.' : 'En TV är ansluten, men du ser spelet här.') : `${can ? 'Eller öppna' : 'Vill ni spela på en TV? Öppna'} <b>${esc(app.base.replace(/^https?:\/\//, ''))}?tv=${app.room.code}</b> i TV:ns webbläsare.`;
+  if (!app.room) return; const st = cast.ok && cast.ctx.getCastState(), can = cast.ok && st !== window.cast.framework.CastState.NO_DEVICES_AVAILABLE, tv = app.room.tv > 0, v = store.get('view', 'near'), no = !app.room.settings.tv; for (const b of $$('#l-notv button')) b.classList.toggle('sel', !b.dataset.tv === no); $('#l-cast').hidden = !can || tv || no; $('#l-view').hidden = !tv; for (const b of $$('#l-view button')) b.classList.toggle('sel', b.dataset.view === v);
+  $('#l-tv').innerHTML = no ? 'Alla spelar på sin egen skärm. Ingen TV behövs.' : tv ? (v === 'tv' ? 'En TV är ansluten. Mobilen blir handkontroll.' : 'En TV är ansluten, men du ser spelet här.') : `${can ? 'Eller öppna' : 'Vill ni spela på en TV? Öppna'} <b>${esc(app.base.replace(/^https?:\/\//, ''))}?tv=${app.room.code}</b> i TV:ns webbläsare.`;
 }
 $('#l-cast').onclick = async () => { try { if (!cast.ctx.getCurrentSession()) await cast.ctx.requestSession(); const s = cast.ctx.getCurrentSession(); if (!s) return; await s.sendMessage('urn:x-cast:com.madmod.dashcast', { url: `${app.base}?tv=${app.room.code}`, force: true, reload: false, reload_time: 0 }); $('#l-tv').textContent = 'Startar på TV:n …'; } catch (e) { if (e !== 'cancel' && e !== window.chrome?.cast?.ErrorCode?.CANCEL) $('#l-tv').textContent = `Det gick inte att starta på TV:n (${e?.message || e}).`; } };
 function tvLobby() {

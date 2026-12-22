@@ -4,6 +4,7 @@ Ett partyspel i webbläsaren för 2–32 spelare. 25 korta minispel, från hinde
 
 ## Spela
 
+- **Utan TV:** välj "Utan TV" i lobbyn. Alla ser spelet på sin egen mobil.
 - **På TV:n:** öppna spelet på TV:n eller casta till en Chromecast. TV:n visar översikten. Mobilerna är handkontroller och visar en närbild på den egna figuren i de spel där det hjälper.
 - **På varsin skärm:** alla ser spelet på sin egen mobil, platta eller dator.
 - Ett rum har en kod på fyra bokstäver. Botar kan fylla ut om ni är få.
@@ -40,6 +41,7 @@ npm test        # alla spel med 2–32 spelare, och en hel match över nätet
 node tools/test-screens.mjs   # letar layoutfel i 18 skärmstorlekar (kräver Chrome och igång server)
 node tools/test-minne.mjs     # Kom ihåg! visar samma mönster som facit (kräver igång server)
 node tools/test-styrning.mjs  # svängen i Kurvkampen och Racet med långsam ledning
+node tools/test-nat.mjs        # hur mjukt spelet flyter på ojämnt wifi och 4G
 node tools/perf.mjs           # mäter ritningen med strypt processor, som på en äldre Chromecast
 npm run build   # färdiga filer i dist/
 .\deploy.ps1    # publicerar enligt deploy.json (se deploy.example.json)

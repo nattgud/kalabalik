@@ -22,6 +22,7 @@ export const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.co
 export const readT = (s) => s.length / 22; // sekunder det tar att läsa en text
 export const R = Math.round;
 export const R1 = (v) => Math.round(v * 10) / 10; // en decimal: hela steg syns som hack i kurvor
+export const R2 = (v) => Math.round(Math.max(-1, v) * 100) / 100;
 // Figurernas storlek i spelen uppifrån. Ska synas från soffan även på en 35-tums TV med 32 spelare.
 export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 36 : 31);
 export const sec = (s, d = 1) => s.toFixed(d).replace('.', ',') + ' s';
@@ -44,6 +45,9 @@ export class Game {
     this.botRate = [0.1, 0.25];
   }
   init() { return {}; }
+  // Direkt styrning på mobilen (public/js/own.js): selfRules() är regler som gäller hela spelet, selfAt(i) spelarens läge just nu (null = ute)
+  selfRules() { return null; }
+  selfAt(i) { return null; }
   snap() { return {}; }
   update() {}
   move() {}
@@ -149,10 +153,12 @@ export class Arena extends Game {
     const a = b.a / 57.2958;
     b.vx += Math.cos(a) * this.dashV; b.vy += Math.sin(a) * this.dashV;
     b.cd = this.dashCd; b.dash = 0.28;
-    this.ev('dash', { x: R(b.x), y: R(b.y) });
+    this.ev('dash', { x: R(b.x), y: R(b.y), i });
     return true;
   }
-  jump(i, v = 430) { const b = this.b[i]; if (!b.on || b.z > 0 || b.stun > 0) return; b.vz = v; b.z = 0.1; this.ev('jump', { x: R(b.x), y: R(b.y) }); }
+  jump(i, v = 430) { const b = this.b[i]; if (!b.on || b.z > 0 || b.stun > 0) return; b.vz = v; b.z = 0.1; this.ev('jump', { x: R(b.x), y: R(b.y), i }); }
+  selfRules() { return { m: 'arena', grip: this.grip, dashV: this.dashV, dashCd: this.dashCd, r: this.r }; }
+  selfAt(i) { const b = this.b[i]; return b.on ? [R1(b.x), R1(b.y), R(b.vx), R(b.vy), b.a, R(b.z), R(b.vz), R2(b.stun), R2(b.dash), R2(b.cd), R(this.speed * b.boost), this.box] : null; }
   physics(dt) {
     const bs = this.b;
     for (const b of bs) {
@@ -190,6 +196,7 @@ export class Arena extends Game {
   }
   touch() {}
   walls(x0, y0, x1, y1) {
+    this.box = [x0, y0, x1, y1];
     for (const b of this.b) {
       if (!b.on) continue;
       if (b.x < x0 + b.r) { b.x = x0 + b.r; b.vx = Math.abs(b.vx) * this.bounce; } else if (b.x > x1 - b.r) { b.x = x1 - b.r; b.vx = -Math.abs(b.vx) * this.bounce; }

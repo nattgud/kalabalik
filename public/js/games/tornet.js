@@ -18,7 +18,7 @@ function tower(c, S, i, x, w, base, bh, show, big, top = 80) {
 export default {
   bg: '#5b7bd5', far: 900, follow: true, near: [520, 850], focus: () => [280, 482], // liten skärm: visa det egna tornet stort
   start(S) { S.v.b = S.init.b.map((b) => b.slice()); },
-  press(S) { const p = S.s?.p?.[S.me]; if (S.run && p && !p[2] && !S.v.drop && p[1] === S.v.b[S.me].length - 1) S.v.drop = { x: p[0], t: performance.now() }; },
+  press(S) { const p = S.s?.p?.[S.me]; if (p && !p[2] && !S.v.drop && p[1] === S.v.b[S.me].length - 1) S.v.drop = { x: p[0], t: performance.now() }; },
   ev(e, S) { if (e.i === S.me && (e.k === 'blk' || e.k === 'topple')) S.v.drop = null; const f = (S.v.at || [])[e.i]; if (e.k === 'blk') { S.v.b[e.i].push(e.b); if (e.i === S.me || S.me < 0) S.sfx('lock'); } if (e.k === 'topple') { S.v.b[e.i] = e.b; S.sfx('fall'); if (f) S.fx.burst(f[0], f[1], [COLORS[S.seats[e.i].c], '#fff'], 12, 260, { g: 600 }); } if (e.k === 'perfect') { if (e.i === S.me || S.me < 0) S.sfx('coin'); if (f) S.fx.text(f[0], f[1] - 40, S.n > 12 && e.i !== S.me ? '★' : 'Perfekt!', '#ffe27a', 40); } },
   draw(c, S) {
     S.cache('bg', (c) => { const g = c.createLinearGradient(0, 0, 0, 900); g.addColorStop(0, '#5b7bd5'); g.addColorStop(1, '#f6b7a0'); c.fillStyle = g; c.fillRect(0, 0, 1600, 900); c.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 8; i++) { c.beginPath(); c.ellipse((i * 263) % 1600, 180 + (i * 131) % 420, 90, 24, 0, 0, 7); c.fill(); } c.fillStyle = '#4a8f5c'; c.fillRect(0, 780, 1600, 120); c.fillStyle = INK; c.fillRect(0, 777, 1600, 7); });

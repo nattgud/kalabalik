@@ -1,6 +1,8 @@
 // Scenen: tar emot lägen från servern, jämnar ut rörelserna och ritar minispelet.
 import { perf, stamp, drawn, COLORS, Fx, canvas, char, label, text, box, circle, INK, TEAM, BODY } from './art.js';
 import { Predict, TURN } from './predict.js';
+import { Clock, between } from './clock.js';
+import { Own } from './own.js';
 import { DRAW } from './games/index.js';
 import { sfx } from './audio.js';
 import { VERSION } from './config.js';
@@ -8,31 +10,34 @@ export const W = 1600, H = 900;
 const TVMODE = new URLSearchParams(location.search).has('tv');
 let LEVEL = /CrKey/.test(navigator.userAgent) ? 1 : 0; try { LEVEL = Math.max(LEVEL, Math.min(4, +localStorage.getItem('kalabalik.level') || 0)); } catch {}
 if (LEVEL) perf.lite = true;
-const DELAY = 80; // samma fördröjning som VIEW_DELAY på servern
 
 export class Stage {
   constructor(cv, { quiet = false, maxPx = 2, fixed = null } = {}) { this.cv = cv; this.c = cv.getContext('2d', { alpha: false }); this.quiet = quiet; this.maxPx = maxPx; this.fixed = fixed; this.q = 1; this.S = null; this.slow = 0; this.level(quiet ? 0 : LEVEL); }
   // Hinner skärmen inte med: först lättläge, sedan lägre upplösning. Nivån minns vi till nästa gång.
   level(n) { this.lv = n; this.q = [1, 1, 0.84, 0.7, 0.6][n]; if (!this.quiet) { perf.lite = n > 0; if (n !== LEVEL) { LEVEL = n; try { localStorage.setItem('kalabalik.level', n); } catch {} } } }
 
-  open({ id, seats, init, snap, count = 0 }, me = -1) {
+  open({ id, seats, init, snap, count = 0, own }, me = -1) {
     const g = DRAW[id]; if (!g) return;
-    this.g = g; this.id = id; this.buf = []; this.off = null; this.evq = []; this.layers = new Map(); this.total = count;
+    this.g = g; this.id = id; this.buf = []; this.clock = new Clock(); this.evq = []; this.layers = new Map(); this.total = count;
     this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
       cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, top: (w, f) => this.top(w, f) };
     this.pre = TURN[id] && me >= 0 && this.steer ? new Predict(TURN[id]) : null;
+    this.own = own && me >= 0 && !this.quiet ? new Own(own, init, me) : null;
     if (snap) this.push(snap);
     this.resize(); if (this.k) this.camera(); g.start?.(this.S);
   }
   close() { this.S = null; this.g = null; this.layers = null; }
   push(s) {
-    if (!this.S) return; const now = performance.now(), o = now - s.T;
-    if (this.off === null || o < this.off) this.off = o; else this.off += (o - this.off) * 0.02;
+    if (!this.S) return; const now = performance.now(); this.clock.push(s.T, now);
     if (this.buf.length && s.T < this.buf[this.buf.length - 1].T) this.buf = [];
     if (this.pre && s.p?.[this.S.me]) this.pre.server(s.p[this.S.me], s.T, now);
-    this.buf.push(s); if (this.buf.length > 12) this.buf.shift();
+    this.buf.push(s); if (this.buf.length > 16) this.buf.shift();
   }
-  events(list) { if (this.S) { const now = performance.now(), at = now + DELAY - 15, own = this.g.press && this.S.me >= 0 ? this.S.me : -9; for (const e of list) if (e.i === own) this.evq.unshift([now, e]); else this.evq.push([at, e]); this.evq.sort((a, b) => a[0] - b[0]); } }
+  mine(d) { if (this.own) this.own.server(d, this.buf[this.buf.length - 1]?.p, performance.now()); }
+  input(e) { // spak eller knapp på den här mobilen
+    const S = this.S; if (!S) return; if (e.d && S.run && !S.s?.W) this.g.press?.(S); if (!this.own) return; const k = this.own.input(e, performance.now()), s = this.own.s; if (k) this.g.ev?.({ k, x: s.x, y: s.y, i: S.me }, S);
+  }
+  events(list) { if (this.S) { const at = this.buf.length ? this.buf[this.buf.length - 1].T : 0, own = this.g.press && !this.g.late && this.S.me >= 0 ? this.S.me : -9; for (const e of list) { if (this.own && e.i === this.S.me && this.own.heard(e.k, performance.now())) continue; if (e.i === own) this.evq.unshift([-1e9, e]); else this.evq.push([at, e]); } this.evq.sort((a, b) => a[0] - b[0]); } }
   get countdown() { return this.S ? Math.max(0, this.total - (this.S.t || 0)) : 0; }
 
   // "Var är jag?": en ring som krymper in mot figuren, med namnet stort
@@ -44,16 +49,8 @@ export class Stage {
 
   // Mellan två lägen från servern: glid mellan positionerna
   sample() {
-    const b = this.buf; if (!b.length) return this.S.s; const T = performance.now() - this.off - DELAY; this.S.t = Math.max(0, T / 1000);
-    let i = b.length - 1; while (i > 0 && b[i].T > T) i--;
-    const a = b[i], z = b[i + 1]; if (!z || a.T >= T) return a;
-    const far = this.g.far || 170, k = Math.min(1, (T - a.T) / (z.T - a.T)), out = { ...a };
-    for (const key of this.g.lerp || ['p']) {
-      const A = a[key], Z = z[key]; if (!A || !Z) continue;
-      const mix = (p, q) => { if (!p || !q) return p; const dx = q[0] - p[0], dy = q[1] - p[1]; if (Math.abs(dx) > far || Math.abs(dy) > far) return p; const r = p.slice(); r[0] += dx * k; r[1] += dy * k; if (p.length > 2 && key === 'p') r[2] = p[2] + ((((q[2] - p[2]) % 360) + 540) % 360 - 180) * k; return r; };
-      if (Array.isArray(A)) out[key] = A.map((p, j) => mix(p, Z[j])); else { out[key] = {}; for (const id in A) out[key][id] = mix(A[id], Z[id]); }
-    }
-    return out;
+    const b = this.buf; if (!b.length) return this.S.s; const T = this.clock.time(performance.now()), far = this.g.far || 170; this.S.t = Math.max(0, T / 1000);
+    return between(b, T, this.g.lerp || ['p'], (p, q, k, key) => { const dx = q[0] - p[0], dy = q[1] - p[1]; if (Math.abs(dx) > far || Math.abs(dy) > far) return k > 1 ? q : p; const r = (k > 1 ? q : p).slice(); r[0] = p[0] + dx * k; r[1] = p[1] + dy * k; if (p.length > 2 && key === 'p') r[2] = p[2] + ((((q[2] - p[2]) % 360) + 540) % 360 - 180) * Math.min(1, k); return r; });
   }
 
   resize() {
@@ -101,11 +98,12 @@ export class Stage {
     const S = this.S; if (!S) return; S.dt = Math.min(dt, 0.1); const c = this.c;
     S.s = this.sample() || S.s; S.raw = null;
     if (this.pre && S.s?.p?.[S.me]) { const q = this.pre.step(this.steer(), performance.now()), o = S.s.p[S.me]; if (q && o[3] !== 1) { S.raw = o; S.live = this.pre.since(S.t * 1000); S.s = { ...S.s, p: S.s.p.slice() }; S.s.p[S.me] = [q[0], q[1], q[2] * 57.3, ...o.slice(3)]; } } S.run = S.t >= this.total;
+    if (this.own && S.s?.p?.[S.me]) { const now = performance.now(), o = S.s.p[S.me], q = this.own.frame(now, o); if (q) { S.raw = o; S.s = { ...this.own.world(S.s, this.buf, now), p: S.s.p.slice() }; S.s.p[S.me] = q; if (this.own.pop) { this.g.ev?.({ k: this.own.pop, x: q[0], y: q[1], i: S.me }, S); this.own.pop = null; } } }
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = typeof this.g.bg === 'function' ? this.g.bg(S) : this.g.bg; c.fillRect(0, 0, this.cv.width, this.cv.height);
     if (!S.s) return;
     this.camera();
-    const now = performance.now();
-    while (this.evq.length && this.evq[0][0] <= now) { const e = this.evq.shift()[1]; if (e.k === 'round') { if (e.r > 1) this.onBanner?.(`Omgång ${e.r}`); } else if (e.k === 'say') this.onBanner?.(e.t); else if (e.k === 'win' && S.seats[e.i]) this.onBanner?.(`${S.seats[e.i].name} vann!`, S.seats[e.i]); this.g.ev?.(e, S); }
+    const T = this.clock.T || 0;
+    while (this.evq.length && this.evq[0][0] <= T) { const e = this.evq.shift()[1]; if (e.k === 'round') { if (e.r > 1) this.onBanner?.(`Omgång ${e.r}`); } else if (e.k === 'say') this.onBanner?.(e.t); else if (e.k === 'win' && S.seats[e.i]) this.onBanner?.(`${S.seats[e.i].name} vann!`, S.seats[e.i]); this.g.ev?.(e, S); }
     drawn.on = true; drawn.at.clear(); this.g.draw(c, S); drawn.on = false; this.aim(c); this.point(c);
     S.fx.draw(c, S.dt, S.px);
     // Svag TV: sänk upplösningen hellre än att hacka
@@ -185,8 +183,8 @@ export function thumb(id) {
   if (!thumbs.has(id)) thumbs.set(id, (async () => {
     const cv = canvas(480, 270), d = new Demo(cv, { fixed: [480, 270] }); await d.start(id); const e = [], secs = { kurva: 9, tornet: 14, farg: 9, race: 5, sumo: 6, rodljus: 7, hinderbana: 5, quiz: 3, sant: 6, minne: 3, siffror: 6, fallgolv: 6, udda: 1, hurmanga: 4, snabbdrag: 30 }[id] || 7;
     const st = d.st; let left = secs * 30;
-    while (left-- > 0 && !d.g.over) { const ev = d.tick(false); st.push(d.snap()); st.S.s = st.buf[st.buf.length - 1]; if (st.S) { st.S.dt = 1 / 30; for (const x of ev) if (x.k !== 'round' || x.r === 1) try { st.g.ev?.(x, st.S); } catch {} if (id === 'kurva') { st.off = performance.now() - st.S.s.T - DELAY; st.resize(); st.frame(1 / 30); } } }
-    void e; st.S.fx.a.length = 0; st.off = performance.now() - st.S.s.T - DELAY; st.resize(); st.frame(0.001); d.stop(); return cv.toDataURL('image/jpeg', 0.82);
+    while (left-- > 0 && !d.g.over) { const ev = d.tick(false); st.push(d.snap()); st.S.s = st.buf[st.buf.length - 1]; if (st.S) { st.S.dt = 1 / 30; for (const x of ev) if (x.k !== 'round' || x.r === 1) try { st.g.ev?.(x, st.S); } catch {} if (id === 'kurva') { st.clock.set(st.S.s.T, performance.now()); st.resize(); st.frame(1 / 30); } } }
+    void e; st.S.fx.a.length = 0; st.clock.set(st.S.s.T, performance.now()); st.resize(); st.frame(0.001); d.stop(); return cv.toDataURL('image/jpeg', 0.82);
   })().catch((e) => { console.error(id, e); return ''; }));
   return thumbs.get(id);
 }
