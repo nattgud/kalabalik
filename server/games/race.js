@@ -19,7 +19,7 @@ function sample(pts, n) {
 }
 const N = 220;
 export default class Race extends Game {
-  static meta = { id: 'race', name: 'Racet', rule: 'Bilen gasar själv. Sväng vänster och höger. Tre varv!', cat: 'fart', pad: 'steer', min: 2, near: true, rot: 'bredd', level: 2 };
+  static meta = { id: 'race', name: 'Racet', rule: 'Följ de gröna pilarna i tre varv! Bilen gasar själv, du svänger.', cat: 'fart', pad: 'steer', min: 2, near: true, rot: 'bredd', level: 2 };
   constructor(s) {
     super(s); this.limit = 100;
     const tr = pick(TRACKS), rev = Math.random() < 0.5;

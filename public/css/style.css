@@ -164,3 +164,4 @@ body:not(.tv) #s-final h1 { max-width: calc(100% - 7.5rem); font-size: min(2.6em
 body:not(.nostage)[data-pad=full] #pad { position: absolute; inset: 0; z-index: 2; } .spottop { flex: none; height: 2.9em; padding: 0 4em; display: flex; flex-direction: column; justify-content: center; gap: .3em; } .spottop .q { min-height: 0; } .spottop i { height: .4em; border-radius: 1em; background: var(--must); transform-origin: 0 50%; }
 .spots { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 6px; } .spot { display: block; touch-action: none; cursor: crosshair; width: min(calc(50vw - 12px), calc(100vh - 4.4em)); height: auto; aspect-ratio: 1; } .frozen .spot { opacity: .6; }
 @media (orientation: portrait) { .spots { flex-direction: column; } .spot { width: min(calc(100vw - .8em), calc(50vh - 2.4em)); } }
+.actbtn.hot { background: var(--must); color: var(--ink); }

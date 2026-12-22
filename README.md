@@ -1,6 +1,6 @@
 # Kalabalik
 
-Ett partyspel i webbläsaren för 2–32 spelare. 24 korta minispel, från hinderbana och sumo till knasiga frågor. Alla går att förstå på några sekunder.
+Ett partyspel i webbläsaren för 2–32 spelare. 25 korta minispel, från hinderbana och sumo till knasiga frågor. Alla går att förstå på några sekunder.
 
 ## Spela
 
@@ -38,6 +38,8 @@ Ett nytt minispel är en fil i `server/games`, en i `public/js/games` och en rad
 ```
 npm test        # alla spel med 2–32 spelare, och en hel match över nätet
 node tools/test-screens.mjs   # letar layoutfel i 18 skärmstorlekar (kräver Chrome och igång server)
+node tools/test-minne.mjs     # Kom ihåg! visar samma mönster som facit (kräver igång server)
+node tools/test-styrning.mjs  # svängen i Kurvkampen och Racet med långsam ledning
 node tools/perf.mjs           # mäter ritningen med strypt processor, som på en äldre Chromecast
 npm run build   # färdiga filer i dist/
 .\deploy.ps1    # publicerar enligt deploy.json (se deploy.example.json)
