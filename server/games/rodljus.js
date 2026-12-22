@@ -11,9 +11,12 @@ export default class Rodljus extends Game {
   }
   init() { return { x0: X0, x1: X1 }; }
   btn(i, d) { this.p[i].go = d; if (!d) this.p[i].rel = this.t; }
+  // Bottar är som folk: sega i starten, stannar ibland av rädsla mitt i det gröna, och springer ibland för länge
   bot(i, sk) {
-    if (this.light === 'g') { this.p[i].go = this.t > this.redAt + 0.6 - sk * 0.5; this.react[i] = rnd(0.05, 0.98 - sk * 0.42); }
-    else if (this.t - this.yel > this.react[i]) this.p[i].go = false;
+    const p = this.p[i]; if (p.lap !== this.redAt) { p.lap = this.redAt; p.wait = rnd(0.3, 1.1 - sk * 0.7); p.scare = Math.random() < 0.4 - sk * 0.5 ? rnd(0.7, 2) : 99; p.pause = rnd(0.4, 0.9); this.react[i] = rnd(0.15, 1.1 - sk * 0.5); }
+    const t = this.t - this.redAt - p.wait;
+    if (this.light === 'g') p.go = t > 0 && !(t > p.scare && t < p.scare + p.pause);
+    else if (this.t - this.yel > this.react[i]) p.go = false;
   }
   update(dt) {
     if (this.t > this.next) {
