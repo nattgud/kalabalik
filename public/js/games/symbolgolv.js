@@ -17,7 +17,7 @@ export default {
       const col = st === 'drop' ? '#fff' : (i + Math.floor(i / C)) % 2 ? '#fff1d6' : '#fbe4bd';
       stamp(c, `platta${v}|${col}|${sx}`, x + sx / 2, y + sy / 2, sx, sy + 4, (q) => {
         const a = -sx / 2, b = -sy / 2; box(q, a + 5, b + 12, sx - 10, sy - 14, 14, '#c9a978', INK, 4); box(q, a + 5, b + 5, sx - 10, sy - 16, 14, col, INK, 4);
-        if (v >= 0) sym(q, v, 0, -4, 62); else text(q, '?', 0, 0, 84, { fill: '#e3c792' });
+        if (v >= 0) sym(q, v, 0, -4, sy * 0.34); else text(q, '?', 0, 0, sy * 0.46, { fill: '#e3c792' });
       });
     }
     crowd(c, S, rad(S));
