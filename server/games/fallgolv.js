@@ -22,7 +22,7 @@ export default class Fallgolv extends Survival(Arena) {
     const b = this.b[i]; if (!b.on) return;
     let best = -1e9, bx = 0, by = 0;
     for (let k = 0; k < 12; k++) {
-      const a = k / 12 * 6.283 + rnd(-0.2, 0.2); let sc = rnd(0, 1.4 - sk);
+      const a = k / 12 * 6.283 + rnd(-0.2, 0.2); let sc = rnd(0, 2.6 - sk * 2.2);
       for (const d of [0.7, 1.4, 2.2, 3]) { const q = this.at(b.x + Math.cos(a) * d * this.sz, b.y + Math.sin(a) * d * this.sz); if (q < 0 || this.tl[q] < 0) sc -= 2.2 / d; else sc += this.tl[q] > 0 ? 0.1 : 0.9 / d; }
       if (sc > best) { best = sc; bx = Math.cos(a); by = Math.sin(a); }
     }

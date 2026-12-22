@@ -1,5 +1,5 @@
 // Kurvkampen: lämna ett spår efter dig och krocka inte med något
-import { Game, rnd, R, clamp, shuffle } from './base.js';
+import { Game, rnd, R, R1, clamp, shuffle } from './base.js';
 const X0 = 20, Y0 = 80, X1 = 1580, Y1 = 880, C = 4, GW = (X1 - X0) / C, GH = (Y1 - Y0) / C;
 export default class Kurva extends Game {
   static meta = { id: 'kurva', name: 'Kurvkampen', rule: 'Sväng vänster och höger. Kör inte in i väggar eller spår. Sist kvar vinner!', cat: 'fart', pad: 'steer', min: 2, near: true, rot: 'bredd', level: 3 };
@@ -22,15 +22,16 @@ export default class Kurva extends Game {
   free(i, a, max) { const p = this.p[i]; for (let d = 12; d < max; d += 6) if (this.solid(p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, i) || (d < 40 && this.solid(p.x + Math.cos(a + 0.35) * d, p.y + Math.sin(a + 0.35) * d, i))) return d; return max; }
   bot(i, sk) {
     const p = this.p[i]; if (!p.on) return;
-    const max = 90 + sk * 130, f = this.free(i, p.a, max);
+    const max = 55 + sk * 170, f = this.free(i, p.a, max);
     if (f >= max && Math.random() > 0.06) { if (Math.random() < 0.3) p.m = 0; return; }
     const l = Math.max(this.free(i, p.a - 0.7, max), this.free(i, p.a - 1.4, max)), r = Math.max(this.free(i, p.a + 0.7, max), this.free(i, p.a + 1.4, max));
     p.m = l === r ? (p.m || (Math.random() < 0.5 ? -1 : 1)) : l > r ? -1 : 1;
   }
+  get v() { return 128 + Math.min(60, (this.t - this.start) * 1.2); }
   update(dt) {
     if (this.wait > 0) { this.wait -= dt; return; }
     this.tick++;
-    const v = 128 + Math.min(60, (this.t - this.start) * 1.2), dead = [];
+    const v = this.v, dead = [];
     this.p.forEach((p, i) => {
       if (!p.on) return;
       p.a += p.m * 2.7 * dt; p.x += Math.cos(p.a) * v * dt; p.y += Math.sin(p.a) * v * dt;
@@ -45,5 +46,5 @@ export default class Kurva extends Game {
     if (left <= 1) { this.p.forEach((p, i) => { if (p.on) { this.pts[i] += this.outN; this.tie[i] = 99; } }); if (this.round >= this.rounds) this.end(); else this.newRound(); }
   }
   finish() { if (this.t >= this.limit) this.p.forEach((p, i) => { if (p.on) { this.pts[i] += this.outN; this.tie[i] = 99; } }); this.pts.forEach((v, i) => { this.scores[i] = v; this.notes[i] = `Överlevde ${v} krascher`; }); }
-  snap() { return { p: this.p.map((p) => [R(p.x), R(p.y), R(p.a * 57.3), p.on ? 0 : 1, p.g ? 1 : 0]), r: this.round, of: this.rounds }; }
+  snap() { return { p: this.p.map((p, i) => [R1(p.x), R1(p.y), R1(p.a * 57.3), p.on ? 0 : 1, p.g ? 1 : 0, this.wait > 0 || !this.tick ? 0 : R(this.v), this.seats[i].q || 0]), r: this.round, of: this.rounds }; }
 }

@@ -10,7 +10,7 @@ export default class Snabbdrag extends Stages {
     if (this.r >= this.rounds) return this.end();
     this.r++; this.res = this.seats.map(() => null); this.word = null; this.plan = []; let at = rnd(1.4, 2.6);
     for (let k = this.fakes; k > 0; k--) { this.plan.push([at, pick(FAKES.filter((f) => !this.plan.some((p) => p[1] === f)))]); at += rnd(1.1, 2.2); }
-    this.goAt = this.t + at; this.plan = this.plan.map(([a, w]) => [this.t + a, w]); this.bt = this.seats.map((q) => (q.bot ? rnd(0.22, 0.62 - q.skill * 0.25) : 0)); this.false = this.seats.map((q) => q.bot && this.plan.length && Math.random() < 0.13 * (1.2 - q.skill) ? pick(this.plan)[0] + 0.3 : 0);
+    this.goAt = this.t + at; this.plan = this.plan.map(([a, w]) => [this.t + a, w]); this.bt = this.seats.map((q) => (q.bot ? rnd(0.4, 0.95 - q.skill * 0.3) : 0)); this.false = this.seats.map((q) => q.bot && this.plan.length && Math.random() < 0.13 * (1.2 - q.skill) ? pick(this.plan)[0] + 0.3 : 0);
     this.padAll({ type: 'button', label: 'NU!', icon: 'bang', key: this.r }); this.stage('wait', at, () => this.go());
   }
   go() { this.word = 'NU!'; this.goAt = this.t; this.ev('now'); this.stage('go', 1.6, () => this.show()); }

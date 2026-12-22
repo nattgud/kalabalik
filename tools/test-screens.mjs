@@ -1,12 +1,12 @@
 // Öppnar spelet i Chrome i många skärmstorlekar och letar efter sådant som hamnar utanför, krockar eller blir för litet.
-// Kräver Chrome och att servern körs.   node tools/test-screens.mjs [egen|tv]   Bilder hamnar i dist/screens.
+// Kräver Chrome och att servern körs.   node tools/test-screens.mjs [egen|tv|slut]   Bilder hamnar i dist/screens.
 import { spawn, execFile } from 'child_process';
 import fs from 'fs'; import os from 'os'; import path from 'path'; import { fileURLToPath } from 'url';
 const ME = fileURLToPath(import.meta.url), MODE = process.argv[2], URL0 = process.env.URL || 'http://localhost:3100/', OUT = path.join(path.dirname(ME), '../dist/screens');
-if (!MODE) { const all = await Promise.all(['egen', 'tv'].map((m) => new Promise((r) => execFile(process.execPath, [ME, m], { maxBuffer: 1e7 }, (e, o, x) => { console.log(o + x); r(!e); })))); process.exit(all.every(Boolean) ? 0 : 1); }
+if (!MODE) { const all = await Promise.all(['egen', 'tv', 'slut'].map((m) => new Promise((r) => execFile(process.execPath, [ME, m], { maxBuffer: 1e7 }, (e, o, x) => { console.log(o + x); r(!e); })))); process.exit(all.every(Boolean) ? 0 : 1); }
 const PHONE = [[320, 568], [344, 882], [360, 640], [375, 667], [390, 844], [430, 932], [568, 320], [667, 375], [740, 360], [932, 430], [768, 1024], [1024, 768], [1280, 800]].filter((x) => !process.env.SIZES || process.env.SIZES.split(',').includes(x.join('x'))), SHOW = (process.env.SHOW || '320x568,568x320,768x1024,960x540,1920x1080').split(',');
 const TVS = [[960, 540], [1280, 720], [1920, 1080], [3840, 2160], [2560, 1080]];
-fs.mkdirSync(OUT, { recursive: true }); const PORT = MODE === 'tv' ? 9378 : 9379, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+fs.mkdirSync(OUT, { recursive: true }); const PORT = { tv: 9378, egen: 9379, slut: 9380 }[MODE], HAS_TV = MODE !== 'egen', wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find((p) => p && fs.existsSync(p));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kalabalik-screens-')), ch = spawn(exe, ['--headless=new', `--remote-debugging-port=${PORT}`, '--user-data-dir=' + dir, '--mute-audio', '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', 'about:blank'], { stdio: 'ignore' });
 for (let i = 0; i < 50; i++) { await wait(200); if (await fetch(`http://127.0.0.1:${PORT}/json`).catch(() => null)) break; }
@@ -17,7 +17,7 @@ async function page(url, touch) {
   const p = { cdp, errs, size: (w, h) => cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: !!touch }),
     run: async (f, ...a) => { const r = await cdp('Runtime.evaluate', { expression: typeof f === 'string' ? f : `(${f})(...${JSON.stringify(a)})`, awaitPromise: true, returnByValue: true, userGesture: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception.description); return r.result.result.value; },
     shot: async (n) => { const r = await cdp('Page.captureScreenshot', { format: 'jpeg', quality: 70 }); fs.writeFileSync(path.join(OUT, n + '.jpg'), Buffer.from(r.result.data, 'base64')); } };
-  await p.size(390, 844); await cdp('Page.navigate', { url }); await wait(1500); return p;
+  await p.size(390, 844); await cdp('Page.navigate', { url }); for (let i = 0; i < 40; i++) { await wait(250); if (await p.run('[...document.querySelectorAll(".screen")].some((e) => !e.hidden)')) break; } await wait(700); return p;
 }
 const check = () => {
   const W = innerWidth, H = innerHeight, bad = [], tv = document.body.classList.contains('tv'), name = (e) => (e.id ? '#' + e.id : e.className ? '.' + String(e.className).trim().split(' ').join('.') : e.tagName) + ' "' + (e.innerText || e.alt || '').slice(0, 16).replace(/\n/g, ' ') + '"';
@@ -41,16 +41,22 @@ let fails = 0, n = 0; const seen = new Map();
 async function sweep(p, label, sizes) { for (const [w, h] of sizes) { await p.size(w, h); await wait(130); n++; const b = await p.run(check); for (const x of b) { fails++; const k = `${label}: ${x.replace(/\([^)]*\)/, '').trim()}`; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(`${w}×${h}${x.match(/\([^)]*\)/)?.[0] || ''}`); } if (SHOW.includes(`${w}x${h}`)) await p.shot(`${MODE}-${label.replace(/\W+/g, '_')}-${w}x${h}`); } }
 const click = (s) => `document.querySelector(${JSON.stringify(s)}).click()`;
 let tv, code, host;
-if (MODE === 'tv') { tv = await page(URL0 + '?tv'); await tv.size(1280, 720); code = await tv.run('new URLSearchParams(location.search).get("tv")'); }
+if (HAS_TV) { tv = await page(URL0 + '?tv'); await tv.size(1280, 720); for (let i = 0; i < 40 && !code; i++) { code = await tv.run('new URLSearchParams(location.search).get("tv")'); if (!code) await wait(250); } if (!code) { console.log('TV:n fick aldrig någon rumskod'); process.exit(1); } }
 host = await page(URL0 + '?slot=' + MODE, true); if (MODE === 'egen') await sweep(host, 'startsidan', PHONE);
 await host.run(`document.querySelector('#m-name').value='Maximiliana Ek'; ${code ? `document.querySelector('#m-code').value='${code}'; ` + click('#m-join button') : click('#m-create')}`); await wait(900);
-for (let i = 0; i < (MODE === 'tv' ? 31 : 11); i++) { await host.run(click('[data-bot="1"]')); await wait(25); } await wait(500); if (await host.run('document.querySelector("#s-lobby").hidden')) { console.log('Kom inte in i lobbyn:', await host.run('document.body.innerText.slice(0, 300)'), host.errs); process.exit(1); } await sweep(host, 'lobbyn', PHONE); if (tv) await sweep(tv, 'TV lobbyn', TVS);
-const games = (process.env.GAMES || (MODE === 'tv' ? 'sumo,quiz,siffror,udda,hurmanga,kurva,flaxa,sant' : 'sumo,quiz,siffror,udda,hurmanga,kurva,flaxa,minne')).split(',');
+for (let i = 0; i < (HAS_TV ? 31 : 11); i++) { await host.run(click('[data-bot="1"]')); await wait(25); } await wait(500); if (await host.run('document.querySelector("#s-lobby").hidden')) { console.log('Kom inte in i lobbyn:', await host.run('document.body.innerText.slice(0, 300)'), host.errs); process.exit(1); } if (tv && !(await tv.run('document.querySelectorAll("#t-players > *").length'))) { console.log('TV:n ser inga spelare'); process.exit(1); } if (MODE !== 'slut') { await sweep(host, 'lobbyn', PHONE); if (tv) await sweep(tv, 'TV lobbyn', TVS); }
+const games = MODE === 'slut' ? [] : (process.env.GAMES || (MODE === 'tv' ? 'sumo,quiz,siffror,udda,hurmanga,kurva,flaxa,sant,femfel' : 'sumo,quiz,siffror,udda,hurmanga,kurva,flaxa,minne,femfel')).split(',');
 for (const g of games) {
   await host.run(click(`[data-id=${g}] .one`)); await wait(700); if (g === 'sumo' || g === 'quiz') { await sweep(host, 'intro ' + g, PHONE); if (tv) await sweep(tv, 'TV intro ' + g, TVS); }
   await host.run(click('#i-ready')); for (let i = 0; i < 40 && (await host.run('document.querySelector("#s-play").hidden || !document.querySelector("#pad").children.length || document.querySelector("#pad").dataset.type === "msg"')); i++) await wait(250);
   await wait(+process.env.WAIT || 0); await sweep(host, 'spel ' + g, PHONE); if (tv && ['quiz', 'sumo'].includes(g)) { await wait(1500); await sweep(tv, 'TV spel ' + g, TVS); }
-  await host.run(click('#sh-stop')); await wait(500); if (g === games[0]) { await sweep(host, 'slutet', PHONE); if (tv) await sweep(tv, 'TV slutet', TVS); } await host.run(click('#f-lobby')); await wait(400);
+  await host.run(click('#sh-stop')); await wait(500); await host.run(click('#f-lobby')); await wait(400);
+}
+// En hel match på ett kort spel, så att resultat och slutskärm kontrolleras med alla spelare
+if (MODE === 'slut') { await host.run(click('[data-id=snabbdrag] .one')); await wait(700); await host.run(click('#i-ready')); }
+if (MODE === 'slut') for (const [id, label] of [['result', 'resultatet'], ['final', 'slutet']]) {
+  const gone = `document.querySelector('#s-${id}').hidden`; for (let i = 0; i < 260 && (await host.run(gone)); i++) await wait(250);
+  if (await host.run(gone)) { fails++; seen.set(`${label} kom aldrig`, ['']); break; } await wait(id === 'final' ? 2500 : 300); await sweep(host, label, PHONE); if (tv) await sweep(tv, 'TV ' + label, TVS);
 }
 for (const p of [host, tv]) for (const e of new Set(p?.errs || [])) { fails++; seen.set('JavaScript-fel: ' + e.split('\n')[0], ['']); }
 for (const [k, v] of seen) console.log(`${k}\n    ${v.length > 4 ? v.slice(0, 4).join(', ') + ` … (${v.length} storlekar)` : v.join(', ')}`);

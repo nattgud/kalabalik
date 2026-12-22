@@ -1,5 +1,6 @@
 // Scenen: tar emot lägen från servern, jämnar ut rörelserna och ritar minispelet.
 import { perf, stamp, drawn, COLORS, Fx, canvas, char, label, text, box, circle, INK, TEAM, BODY } from './art.js';
+import { Predict, TURN } from './predict.js';
 import { DRAW } from './games/index.js';
 import { sfx } from './audio.js';
 import { VERSION } from './config.js';
@@ -19,6 +20,7 @@ export class Stage {
     this.g = g; this.id = id; this.buf = []; this.off = null; this.evq = []; this.layers = new Map(); this.total = count;
     this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
       cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, top: (w, f) => this.top(w, f) };
+    this.pre = TURN[id] && me >= 0 && this.steer ? new Predict(TURN[id]) : null;
     if (snap) this.push(snap);
     this.resize(); if (this.k) this.camera(); g.start?.(this.S);
   }
@@ -27,6 +29,7 @@ export class Stage {
     if (!this.S) return; const now = performance.now(), o = now - s.T;
     if (this.off === null || o < this.off) this.off = o; else this.off += (o - this.off) * 0.02;
     if (this.buf.length && s.T < this.buf[this.buf.length - 1].T) this.buf = [];
+    if (this.pre && s.p?.[this.S.me]) this.pre.server(s.p[this.S.me], s.T, now);
     this.buf.push(s); if (this.buf.length > 12) this.buf.shift();
   }
   events(list) { if (this.S) { const at = performance.now() + DELAY - 15; for (const e of list) this.evq.push([at, e]); } }
@@ -96,7 +99,8 @@ export class Stage {
 
   frame(dt) {
     const S = this.S; if (!S) return; S.dt = Math.min(dt, 0.1); const c = this.c;
-    S.s = this.sample() || S.s; S.run = S.t >= this.total;
+    S.s = this.sample() || S.s; S.raw = null;
+    if (this.pre && S.s?.p?.[S.me]) { const q = this.pre.step(this.steer(), performance.now()), o = S.s.p[S.me]; if (q && o[3] !== 1) { S.raw = o; S.live = this.pre.since(S.t * 1000); S.s = { ...S.s, p: S.s.p.slice() }; S.s.p[S.me] = [q[0], q[1], q[2] * 57.3, ...o.slice(3)]; } } S.run = S.t >= this.total;
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = typeof this.g.bg === 'function' ? this.g.bg(S) : this.g.bg; c.fillRect(0, 0, this.cv.width, this.cv.height);
     if (!S.s) return;
     this.camera();

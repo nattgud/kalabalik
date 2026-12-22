@@ -7,10 +7,11 @@ export default class Sumo extends Survival(Arena) {
   restart() { this.revive(); this.rad = 375; this.t0 = this.t; this.ring(CX, CY, this.n > 12 ? 310 : 250); this.padAll({ type: 'stick', btn: 'Knuffa', icon: 'dash' }); }
   init() { return { cx: CX, cy: CY }; }
   btn(i, d) { if (d) this.doDash(i); }
+  get daze() { return true; }
   bot(i, sk) {
     const b = this.b[i]; if (!b.on) return;
     const out = Math.hypot(b.x + b.vx * 0.4 - CX, b.y + b.vy * 0.4 - CY);
-    if (out > this.rad * (0.55 + 0.2 * sk)) { this.go(i, CX, CY); return; }
+    if (out > this.rad * (1 - 0.3 * sk)) { this.go(i, CX, CY, 0.6 + sk * 0.4); return; }
     const e = this.nearest(i, this.b, (o) => o.on);
     if (e) { this.go(i, e.o.x + rnd(-20, 20), e.o.y + rnd(-20, 20), 0.6 + sk * 0.4); if (e.d < 150 && Math.random() < sk * 0.35) this.doDash(i); }
   }

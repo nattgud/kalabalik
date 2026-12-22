@@ -21,7 +21,7 @@ for (const { id, min } of CATALOG) {
         finite(g.init(), 'init');
         while (!g.over) {
           g.step(TICK); ticks++;
-          if (ticks % 7 === 0) { const s = g.snap(); finite(s, 'snap'); big = Math.max(big, JSON.stringify(s).length); }
+          if (ticks % 7 === 0) { const s = g.snap(); finite(s, 'snap'); if ('l' in s || 'T' in s) throw new Error('fälten l och T i snap() är upptagna av klockan'); big = Math.max(big, JSON.stringify(s).length); }
           g.events.length = 0; g.padOut.clear();
           if (ticks > 250 / TICK) throw new Error('tar aldrig slut');
         }

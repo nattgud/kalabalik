@@ -8,7 +8,7 @@ export default class Minne extends Stages {
   next() {
     if (this.on.filter(Boolean).length <= 1 || this.r >= 11) return this.end();
     this.r++; let c; do c = int(0, 3); while (this.seq.length > 1 && c === this.seq[this.seq.length - 1] && c === this.seq[this.seq.length - 2]); this.seq.push(c);
-    this.at = this.seats.map(() => 0); this.done = this.on.map((o) => !o); this.bt = this.seats.map(() => rnd(0.5, 1.2)); this.err = this.seats.map((q) => (q.bot && Math.random() < (0.02 + (1 - q.skill) * 0.035) * this.seq.length ? int(0, this.seq.length - 1) : -1));
+    this.at = this.seats.map(() => 0); this.done = this.on.map((o) => !o); this.bt = this.seats.map(() => rnd(0.5, 1.2)); this.err = this.seats.map((q) => (q.bot && Math.random() < (0.03 + (1 - q.skill) * 0.045) * this.seq.length ? int(0, this.seq.length - 1) : -1));
     this.on.forEach((o, i) => { if (o) this.pad(i, { type: 'msg', big: 'Titta!', text: `${this.seq.length} steg` }); });
     this.stage('look', 0.9 + this.seq.length * this.gap(), () => this.ask());
   }
@@ -26,5 +26,5 @@ export default class Minne extends Stages {
   show() { this.on.forEach((o, i) => { if (o && !this.done[i]) this.fail(i, 'Tiden tog slut.'); }); this.stage('show', 2.2, () => this.next()); }
   // Längst vinner. Åker de sista ut samtidigt vinner den som kom flest steg, sedan den som var snabbast.
   finish() { this.on.forEach((o, i) => { this.scores[i] = (o ? 1e6 : 0) + this.got[i]; this.tie[i] = -this.time[i]; this.notes[i] = `Klarade ${this.ok[i] ? this.ok[i] + 2 : 0} steg`; }); }
-  snap() { const k = this.st === 'look' ? (this.stT - 0.7) / this.gap() : -1; return { st: this.st, r: this.r, n: this.seq.length, l: k >= 0 && k % 1 < 0.72 && k < this.seq.length ? this.seq[Math.floor(k)] : -1, s: Math.floor(k), a: this.at, on: this.on.map(Number), sq: this.st === 'show' ? this.seq : null }; }
+  snap() { const k = this.st === 'look' ? (this.stT - 0.7) / this.gap() : -1; return { st: this.st, r: this.r, n: this.seq.length, lit: k >= 0 && k % 1 < 0.72 && k < this.seq.length ? this.seq[Math.floor(k)] : -1, s: Math.floor(k), a: this.at, on: this.on.map(Number), sq: this.st === 'show' ? this.seq : null }; }
 }

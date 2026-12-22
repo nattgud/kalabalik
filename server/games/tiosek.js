@@ -5,7 +5,7 @@ export default class Tiosek extends Stages {
   constructor(s) { super(s); this.r = 0; this.err = s.map(() => 0); this.best = s.map(() => 99); this.botRate = [0.02, 0.03]; this.next(); }
   next() {
     if (this.r >= 3) return this.end(); this.r++; this.goal = R(rnd([5, 7, 9][this.r - 1], [7, 10, 13][this.r - 1]) * 2) / 2; this.res = this.seats.map(() => null);
-    this.plan = this.seats.map((q) => this.goal + rnd(-1, 1) * (0.2 + (1 - q.skill) * 2)); this.padAll({ type: 'msg', big: sec(this.goal), text: 'Gör dig redo …' }); this.stage('ready', 2.8, () => this.run());
+    this.plan = this.seats.map((q) => this.goal + (Math.random() < 0.5 ? -1 : 1) * rnd(0.15, 0.6 + (1 - q.skill) * 2)); this.padAll({ type: 'msg', big: sec(this.goal), text: 'Gör dig redo …' }); this.stage('ready', 2.8, () => this.run());
   }
   run() { this.padAll({ type: 'button', label: 'Stopp!', sub: `Mål: ${sec(this.goal)}`, icon: 'stop', key: this.r }); this.ev('go'); this.stage('run', this.goal + 4, () => this.show()); }
   show() { this.res.forEach((v, i) => { if (v === null) this.tie[i] -= 5; const e = v === null ? 5 : Math.min(5, Math.abs(v - this.goal)); this.err[i] += e; this.best[i] = Math.min(this.best[i], e); if (v === null) this.pad(i, { type: 'msg', tone: 'bad', big: 'Försent!', text: '' }); }); this.ev('show'); this.stage('show', 4.5, () => this.next()); }

@@ -6,7 +6,7 @@ export default class Udda extends Stages {
   constructor(s) { super(s); this.r = 0; this.sum = s.map(() => 0); this.found = s.map(() => 0); this.pairs = shuffle(PAIRS); this.next(); }
   next() {
     if (this.r >= 5) return this.end(); this.r++; const [c, r] = [[4, 4], [5, 5], [6, 6], [6, 7], [7, 8]][this.r - 1], p = shuffle(this.pairs[this.r]); this.c = c; this.k = int(0, c * r - 1);
-    this.g = Array(c * r).fill(p[0]); this.g[this.k] = p[1]; this.res = this.seats.map(() => null); this.freeze = this.seats.map(() => 0); this.plan = this.seats.map((q) => rnd(1.2, 3) + this.r * rnd(0.3, 1.7) * (1.4 - q.skill));
+    this.g = Array(c * r).fill(p[0]); this.g[this.k] = p[1]; this.res = this.seats.map(() => null); this.freeze = this.seats.map(() => 0); this.plan = this.seats.map((q) => rnd(2.2, 4.5) + this.r * rnd(0.5, 2) * (1.4 - q.skill));
     this.padAll({ type: 'choice', q: 'Vilken är udda?', opts: this.g, style: 'emoji', cols: c, key: this.r }); this.stage('find', 14, () => this.show());
   }
   answer(i, v) {

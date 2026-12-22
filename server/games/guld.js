@@ -5,10 +5,11 @@ export default class Guld extends Arena {
   constructor(s) { super(s); this.limit = 50; this.speed = 340; this.dashV = 760; this.dashCd = 1.3; this.gold = s.map(() => 0); this.c = new Map(); this.id = 0; this.spawn = 0; this.spread(80, 120, 1520, 850); for (let i = 0; i < this.n + 8; i++) this.coin(); this.padAll({ type: 'stick', btn: 'Rusa', icon: 'dash' }); }
   coin(x = rnd(70, 1530), y = rnd(125, 840), k = Math.random() < 0.08 ? 5 : 1, tx = x, ty = y, own = -1) { this.c.set(++this.id, { x, y, k, tx: clamp(tx, 60, 1540), ty: clamp(ty, 115, 850), t: this.t + 0.35, own }); }
   btn(i, d) { if (d) this.doDash(i); }
+  get daze() { return true; }
   bot(i, sk) {
     const e = this.nearest(i, this.b, (o) => this.gold[this.b.indexOf(o)] > 2);
     if (e && e.d < 170 && this.b[i].cd <= 0 && Math.random() < sk * 0.5) { this.go(i, e.o.x, e.o.y); this.b[i].a = R(Math.atan2(e.o.y - this.b[i].y, e.o.x - this.b[i].x) * 57.3); this.doDash(i); return; }
-    const c = this.nearest(i, [...this.c.values()], (o) => o.k > 1 || Math.random() < 0.75); if (c) this.go(i, c.o.x, c.o.y, 0.6 + sk * 0.4);
+    const c = this.nearest(i, [...this.c.values()], (o) => o.k > 1 || Math.random() < 0.75); if (c) this.go(i, c.o.x, c.o.y, 0.5 + sk * 0.5);
   }
   touch(i, j, rel) {
     for (const [a, b] of [[i, j], [j, i]]) {

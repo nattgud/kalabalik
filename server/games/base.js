@@ -18,6 +18,7 @@ export const int = (a, b) => Math.floor(rnd(a, b + 1));
 export const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = int(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export const R = Math.round;
+export const R1 = (v) => Math.round(v * 10) / 10; // en decimal: hela steg syns som hack i kurvor
 // Figurernas storlek i spelen uppifrån. Ska synas från soffan även på en 35-tums TV med 32 spelare.
 export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 36 : 31);
 export const sec = (s, d = 1) => s.toFixed(d).replace('.', ',') + ' s';
@@ -44,6 +45,7 @@ export class Game {
   move() {}
   btn() {}
   answer() {}
+  get daze() { return false; } // sant i spel där en bot ibland får stå och glo utan att det avgör allt direkt
   bot() {}
   finish() {}
 
@@ -63,7 +65,9 @@ export class Game {
     for (let i = 0; i < this.n; i++) {
       if (!this.seats[i].bot || this.t < this.botAt[i]) continue;
       this.botAt[i] = this.t + rnd(...this.botRate);
-      this.bot(i, this.seats[i].skill);
+      const sk = this.seats[i].skill;
+      if (this.daze && Math.random() < 0.07 * (1.1 - sk)) { this.botAt[i] = this.t + rnd(0.35, 1.1); continue; } // tappar koncentrationen en stund
+      this.bot(i, sk);
     }
     this.update(dt);
     if (!this.over && this.t >= this.limit) this.end();

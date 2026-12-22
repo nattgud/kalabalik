@@ -19,6 +19,7 @@ export default class Fotboll extends Arena {
     for (const q of this.balls) { const dx = q.x - b.x, dy = q.y - b.y, l = Math.hypot(dx, dy); if (l < b.r + 74) { const a = b.a / 57.3, x = dx / (l || 1) * 0.5 + Math.cos(a), y = dy / (l || 1) * 0.5 + Math.sin(a), m = Math.hypot(x, y) || 1; q.vx = x / m * 930; q.vy = y / m * 930; q.last = i; hit = true; this.ev('kick', { x: R(q.x), y: R(q.y) }); } }
     if (hit) this.kick[i] = this.t + 0.35; else this.doDash(i);
   }
+  get daze() { return true; }
   bot(i, sk) {
     const b = this.b[i], t = this.team[i], gx = t ? X0 : X1, q = this.nearest(i, this.balls)?.o; if (!q) return;
     const mates = this.b.map((o, j) => [Math.hypot(o.x - q.x, o.y - q.y), j]).filter(([, j]) => this.team[j] === t).sort((a, c) => a[0] - c[0]).slice(0, 3).some(([, j]) => j === i);

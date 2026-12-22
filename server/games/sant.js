@@ -9,7 +9,7 @@ export default class Sant extends Survival(Arena) {
   next() {
     if (this.r >= MAX) return this.end();
     [this.q, this.k] = this.qs[this.r++]; this.st = 'run'; this.until = this.t + (this.r === 1 ? 9 : 8);
-    this.plan = this.seats.map((x) => { const right = Math.random() < 0.52 + x.skill * 0.33, left = !!this.k === right; return { at: this.t + rnd(0.6, 4.5), x: left ? rnd(110, 660) : rnd(940, 1490), y: rnd(Y0 + 70, Y1 - 70) }; });
+    this.plan = this.seats.map((x) => { const right = Math.random() < 0.5 + x.skill * 0.3, left = !!this.k === right; return { at: this.t + rnd(0.6, 4.5), x: left ? rnd(110, 660) : rnd(940, 1490), y: rnd(Y0 + 70, Y1 - 70) }; });
     this.alive.forEach((a, i) => { if (a) this.pad(i, { type: 'stick', hint: this.q }); }); this.ev('ask');
   }
   bot(i) { const p = this.plan[i]; if (!this.alive[i] || this.st !== 'run') return; if (this.t > p.at) this.go(i, p.x, p.y); else if (Math.random() < 0.1) this.move(i, rnd(-0.4, 0.4), rnd(-0.4, 0.4)); }

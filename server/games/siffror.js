@@ -16,7 +16,7 @@ export default class Siffror extends Stages {
     this.tm[i] = Math.max(0.1, this.now - this.stStart); const first = this.tm.filter((y) => y !== null).length === 1; if (first) { this.wins[i]++; this.stEnd = Math.min(this.stEnd, this.t + 10); }
     this.pad(i, { type: 'msg', tone: 'good', big: first ? 'Först!' : 'Klar!', text: sec(this.tm[i], 2) }); this.ev('done', { i }); if (this.tm.every((y) => y !== null)) this.hurry(0.8);
   }
-  bot(i, sk) { if (this.st === 'run' && this.tm[i] === null && this.stT > this.bt[i]) { this.bt[i] = this.stT + rnd(0.35, 1.3 - sk * 0.6); this.answer(i, this.g.indexOf(this.k[i] + 1)); } }
+  bot(i, sk) { if (this.st === 'run' && this.tm[i] === null && this.stT > this.bt[i]) { this.bt[i] = this.stT + rnd(0.6, 1.9 - sk * 0.8); this.answer(i, this.g.indexOf(this.k[i] + 1)); } }
   // Den som inte hann klart får rundans tid plus tillägg för varje tal som saknas
   show() { this.tm.forEach((y, i) => { this.sum[i] += y ?? this.stT + (this.m - this.k[i]); if (y === null) this.pad(i, { type: 'msg', tone: 'bad', big: 'Tiden är ute', text: `Du kom till ${this.k[i]} av ${this.m}.` }); }); this.ev('show'); this.stage('show', 2.8, () => this.next()); }
   finish() { this.sum.forEach((v, i) => { this.scores[i] = -v; this.notes[i] = `${sec(v)} totalt`; }); }

@@ -97,7 +97,7 @@ class Room {
   addBot() {
     if (this.players.length >= MAX) return;
     const name = pick(BOT_NAMES.filter((n) => !this.players.some((p) => p.name === n))) || 'Bot';
-    this.players.push({ id: nextId++, cid: null, name, ...this.freeLook(), bot: true, skill: 0.35 + Math.random() * 0.6, total: 0, wins: 0, on: true });
+    this.players.push({ id: nextId++, cid: null, name, ...this.freeLook(), bot: true, skill: 0.1 + Math.random() * 0.5, total: 0, wins: 0, on: true });
   }
 
   // ---------- Vad klienterna får veta ----------
@@ -342,7 +342,7 @@ export class Lobby {
     // Inmatning i spelet
     const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over || g.t === 0) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
-    s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) mv(g, i, d); } });
+    s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) { g.seats[i].q = d.q | 0; mv(g, i, d); } } });
     on('b', seat((g, i, d) => g.btn(i, !!d.d)));
     on('a', seat((g, i, d) => g.answer(i, d.v, d.k)));
   }

@@ -17,7 +17,9 @@ document.body.classList.toggle('tv', TV);
 const sock = io(SOCKET_URL || undefined, { path: SOCKET_PATH, transports: ['websocket', 'polling'], reconnectionDelayMax: 3000 });
 const call = (ev, d = {}) => new Promise((res) => sock.timeout(8000).emit(ev, d, (e, r) => res(e ? { ok: false, error: 'Servern svarar inte. Försök igen.' } : r || { ok: false })));
 const stage = new Stage($('#cv'), { maxPx: TV ? 1 : 2 });
+// Styr figuren direkt på den egna skärmen (predict.js)
 const pads = new Pads($('#pad'), (ev, d) => sock.emit(ev, d), () => { const m = me(); return !watching() && m ? `<img src="${faceURL(m.c, m.h)}" alt=""><b>${esc(m.name)}<small>Var är jag?</small></b>` : ''; });
+stage.steer = () => pads.axis[0]; pads.onSteer = (q) => { const m = stage.pre?.sent; if (m) { m.set(q, performance.now()); if (m.size > 60) m.delete(m.keys().next().value); } };
 const player = (id) => app.room?.players.find((p) => p.id === id), me = () => player(app.me), isHost = () => !!app.me && app.room?.host === app.me;
 const watching = () => TV || !!app.scene?.watch;
 const screen_ = window.screen; // screen() är vår egen funktion för att byta skärm

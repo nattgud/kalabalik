@@ -16,11 +16,13 @@ export default class Snoboll extends Survival(Arena) {
     let best = 0.38, to = a; this.b.forEach((o, j) => { if (j === i || !o.on) return; const d2 = Math.hypot(o.x - b.x, o.y - b.y); if (d2 > 620) return; const q = Math.atan2(o.y + o.vy * d2 / 700 - b.y, o.x + o.vx * d2 / 700 - b.x), e = Math.abs(Math.atan2(Math.sin(q - a), Math.cos(q - a))); if (e < best) { best = e; to = q; } }); a = to;
     this.balls.set(++this.id, { x: b.x + Math.cos(a) * b.r, y: b.y + Math.sin(a) * b.r, vx: Math.cos(a) * 690, vy: Math.sin(a) * 690, i, t: this.t + 1.05 }); this.ev('throw', { x: R(b.x), y: R(b.y) });
   }
+  get daze() { return true; }
   bot(i, sk) {
     const b = this.b[i]; if (!b.on) return;
     const e = this.nearest(i, this.b, (o) => o.on); if (!e) return;
+    if (Math.random() > 0.35 + sk) { this.move(i, 0, 0); return; } // tvekar
     const s = Math.sin(this.t * 1.3 + i * 2) > 0 ? 1 : -1, dx = (e.o.x - b.x) / e.d, dy = (e.o.y - b.y) / e.d;
-    if (e.d < 480 && Math.random() < 0.18 + sk * 0.3) { this.move(i, dx, dy); b.a = R(Math.atan2(dy, dx) * 57.3 + rnd(-24, 24) * (1.1 - sk)); this.btn(i, true); } else if (e.d < 280) this.move(i, -dy * s - dx * 0.3, dx * s - dy * 0.3); else this.move(i, dx - dy * s * 0.6, dy + dx * s * 0.6);
+    if (e.d < 480 && Math.random() < 0.18 + sk * 0.3) { this.move(i, dx, dy); b.a = R(Math.atan2(dy, dx) * 57.3 + rnd(-34, 34) * (1.1 - sk)); this.btn(i, true); } else if (e.d < 280) this.move(i, -dy * s - dx * 0.3, dx * s - dy * 0.3); else this.move(i, dx - dy * s * 0.6, dy + dx * s * 0.6);
   }
   solids(o, r) { for (const c of this.cover) { const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy); if (d < c.r + r) return [dx / (d || 1), dy / (d || 1), c]; } return null; }
   update(dt) {

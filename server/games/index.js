@@ -23,8 +23,9 @@ import quiz from './quiz.js';
 import sant from './sant.js';
 import minne from './minne.js';
 import siffror from './siffror.js';
+import femfel from './femfel.js';
 import duell from './duell.js';
 
-const all = [hinderbana, sumo, quiz, fallgolv, race, fotboll, snabbdrag, sant, flaxa, bomb, farg, udda, rodljus, kurva, symbolgolv, tornet, minne, guld, hopprep, hurmanga, dragkamp, tiosek, snoboll, siffror];
+const all = [hinderbana, sumo, quiz, fallgolv, race, fotboll, snabbdrag, sant, flaxa, bomb, farg, udda, femfel, rodljus, kurva, symbolgolv, tornet, minne, guld, hopprep, hurmanga, dragkamp, tiosek, snoboll, siffror];
 export const GAMES = Object.fromEntries([...all, duell].map((G) => [G.meta.id, G])); // duell avgör vid lika och kan inte väljas
 export const CATALOG = all.map((G) => G.meta);

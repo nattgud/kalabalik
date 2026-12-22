@@ -1,5 +1,5 @@
 // Racet: tre varv, gasen är alltid i botten
-import { Game, rnd, pick, R, sec, clamp } from './base.js';
+import { Game, rnd, pick, R, R1, sec, clamp } from './base.js';
 const TRACKS = [
   [[250, 200], [650, 170], [900, 300], [1180, 180], [1430, 270], [1440, 560], [1230, 740], [930, 620], [660, 770], [300, 750], [170, 480]],
   [[230, 230], [560, 190], [700, 420], [900, 460], [1000, 210], [1370, 190], [1450, 470], [1300, 750], [900, 760], [560, 700], [240, 770], [160, 500]],
@@ -44,8 +44,8 @@ export default class Race extends Game {
       let dk = bk - c.k; if (dk > N / 2) dk -= N; if (dk < -N / 2) dk += N; c.k = bk; c.prog += dk;
       const off = bd > HALF + 6;
       c.bst -= dt;
-      // Lite medvind för den som halkat efter
-      const max = c.done ? 120 : (off ? 120 : c.bst > 0 ? 500 : 300) + clamp((lead - c.prog) * 0.35, 0, 35);
+      // Bottar lättar på gasen. Lite medvind för den som halkat efter
+      const max = c.done ? 120 : (off ? 120 : c.bst > 0 ? 500 : this.seats[i].bot ? 258 + this.seats[i].skill * 50 : 300) + clamp((lead - c.prog) * 0.35, 0, 35);
       c.v += (max - c.v) * Math.min(1, dt * (max < c.v ? 3 : 1.6));
       if (c.done) c.m = clamp(Math.atan2(Math.sin(this.dir(c.k + 6) - c.a), Math.cos(this.dir(c.k + 6) - c.a)) * 2, -1, 1);
       c.a += c.m * 2.9 * dt * clamp(c.v / 160, 0.25, 1);
@@ -58,5 +58,5 @@ export default class Race extends Game {
     for (let i = 0; i < this.n; i++) for (let j = i + 1; j < this.n; j++) { const p = this.c[i], q = this.c[j], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy); if (d > 0.1 && d < 40) { const o = (40 - d) / 2 * 0.6; p.x -= dx / d * o; p.y -= dy / d * o; q.x += dx / d * o; q.y += dy / d * o; } }
   }
   finish() { this.c.forEach((c, i) => { if (!c.done) { this.scores[i] = c.prog; this.notes[i] = `Varv ${clamp(Math.floor(c.prog / N) + 1, 1, LAPS)}`; } }); }
-  snap() { return { p: this.c.map((c) => [R(c.x), R(c.y), R(c.a * 57.3), c.done ? 4 : c.bst > 0 ? 3 : 0, clamp(Math.floor(c.prog / N) + 1, 1, LAPS)]), top: this.c.map((c, i) => [c.done ? 1e5 - c.done : c.prog, i]).sort((a, b) => b[0] - a[0]).slice(0, 5).map((x) => x[1]) }; }
+  snap() { return { p: this.c.map((c, i) => [R1(c.x), R1(c.y), R1(c.a * 57.3), c.done ? 4 : c.bst > 0 ? 3 : 0, clamp(Math.floor(c.prog / N) + 1, 1, LAPS), R(c.v), this.seats[i].q || 0]), top: this.c.map((c, i) => [c.done ? 1e5 - c.done : c.prog, i]).sort((a, b) => b[0] - a[0]).slice(0, 5).map((x) => x[1]) }; }
 }

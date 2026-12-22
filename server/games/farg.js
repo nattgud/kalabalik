@@ -10,11 +10,12 @@ export default class Farg extends Arena {
     this.ring(800, 476, 300); this.padAll((i) => ({ type: 'stick', team: this.team[i], hint: `Du målar ${['rött', 'blått', 'gult', 'grönt'][this.team[i]]}` }));
   }
   init() { return { team: this.team, k: this.k, c: C, r: RW, s: S, x0: X0, y0: Y0, g: [...this.g] }; }
+  get daze() { return true; }
   bot(i, sk) {
-    const p = this.nearest(i, [...this.pw.values()]); if (p && p.d < 320) { this.go(i, p.o.x, p.o.y); return; }
+    const p = this.nearest(i, [...this.pw.values()]); if (p && p.d < 80 + sk * 300) { this.go(i, p.o.x, p.o.y); return; }
     const a = this.aim[i], b = this.b[i];
     if (!a || Math.hypot(a.x - b.x, a.y - b.y) < 50 || Math.random() < 0.02) { let best = -1e9; for (let k = 0; k < 6 + sk * 10; k++) { const c = Math.floor(rnd(C * RW)); if (this.g[c] === this.team[i]) continue; const x = X0 + (c % C + 0.5) * S, y = Y0 + (Math.floor(c / C) + 0.5) * S, v = -Math.hypot(x - b.x, y - b.y) + rnd(0, 200); if (v > best) { best = v; this.aim[i] = { x, y }; } } }
-    if (this.aim[i]) this.go(i, this.aim[i].x, this.aim[i].y, 0.75 + sk * 0.25);
+    if (this.aim[i]) this.go(i, this.aim[i].x, this.aim[i].y, 0.5 + sk * 0.5);
   }
   update(dt) {
     this.physics(dt); this.walls(X0, Y0, X0 + C * S, Y0 + RW * S);

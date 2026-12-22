@@ -22,5 +22,6 @@ import tornet from './tornet.js';
 import sant from './sant.js';
 import minne from './minne.js';
 import siffror from './siffror.js';
+import femfel from './femfel.js';
 import udda from './udda.js';
-export const DRAW = { bomb, dragkamp, fallgolv, farg, flaxa, fotboll, guld, hinderbana, hopprep, hurmanga, kurva, quiz, race, rodljus, snabbdrag, snoboll, sumo, symbolgolv, tiosek, tornet, udda, sant, minne, siffror, duell: snabbdrag };
+export const DRAW = { bomb, dragkamp, fallgolv, farg, flaxa, fotboll, guld, hinderbana, hopprep, hurmanga, kurva, quiz, race, rodljus, snabbdrag, snoboll, sumo, symbolgolv, tiosek, tornet, udda, sant, minne, siffror, femfel, duell: snabbdrag };
