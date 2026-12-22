@@ -121,6 +121,8 @@ dialog { margin: auto; border: 5px solid var(--ink); border-radius: 22px; backgr
 
 /* TV: läsbart från soffan på en 35-tums TV. 1em = 1,25 % av bredden (ca 10 mm), så ingen text under 1.4em. */
 .tv .btn, .tv .wait, .tv .kick { font-size: 1.7em; } .tv #h-time { font-size: 3.6em; } .tv #h-banner { font-size: 8em; } .tv #h-count { font-size: 20em; }
+/* Ny omgång: texten överst, siffran under */
+.counting #h-banner { top: 22%; } .counting #h-banner:not([hidden]) + #h-count { top: 64%; font-size: min(10em, 36vw); } .tv.counting #h-banner:not([hidden]) + #h-count { font-size: 15em; }
 .tv .tvleft p { font-size: 1.6em; line-height: 1.25; } .tv .tvright h2 { font-size: 3.4em; } .tv .tvright .folk { gap: 1em .7em; font-size: 2em; } .tv .tvright .folk[data-n=l] { font-size: 1.6em; gap: .8em .6em; } .tv .tvright .folk[data-n=xl] { font-size: 1.42em; gap: .35em 0; } .tv .folk[data-n=xl] .p { width: 12.4%; } .tv .folk[data-n=xl] img { height: 3.7em; } .tv .folk:is([data-n=xl], [data-n=l]) .p b { font-size: 1em; } .tv .folk[data-n=xl] .p i { display: none; } .tv .tvright .wait { font-size: 1.8em; }
 .tv .itext { flex-basis: 31em; gap: 1.2em; } .tv .itext h1 { font-size: 4.4em; } .tv .rule { font-size: 2.2em; } .tv .padpic { font-size: 1.6em; } .tv .padpic svg { height: 4em; } .tv #s-intro .wait { text-align: left; }
 .tv #s-vote h1 { font-size: 4em; } .tv .vote { width: 100%; } .tv .vote b { font-size: 2.3em; } .tv .vote small { font-size: 1.6em; line-height: 1.25; }

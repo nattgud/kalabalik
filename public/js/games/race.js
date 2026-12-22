@@ -29,11 +29,11 @@ export default {
       const [x, y, a, st] = P[i], col = COLORS[S.seats[i].c], car = (c) => {
         c.fillStyle = INK; for (const [wx, wy] of [[-13, -16], [11, -16], [-13, 10], [11, 10]]) c.fillRect(wx - 6, wy, 13, 7); box(c, -21, -12, 43, 24, 8, col, INK, 4); box(c, 5, -8, 9, 16, 3, CREAM, INK, 3); box(c, -24, -13, 7, 26, 2, shade(col, -0.3), INK, 3);
       }; c.save(); c.translate(x, y); c.rotate(a / 57.3); c.scale(1.45, 1.45); if (!perf.lite) { c.fillStyle = 'rgba(29,34,51,.25)'; c.fillRect(-19, -9, 42, 26); } if (st === 3) poly(c, [[-20, -8], [-44 - Math.random() * 16, 0], [-20, 8]], MUSTARD, TOMATO, 4);
-      if (!perf.lite) car(c); c.restore(); if (perf.lite) { const d = Math.round((((a % 360) + 360) % 360) / 12) % 30; stamp(c, `bil${col}|${d}`, x, y, 88, 88, (q) => { q.rotate(d * 12 / 57.3); q.scale(1.45, 1.45); q.fillStyle = 'rgba(29,34,51,.25)'; q.fillRect(-19, -9, 42, 26); car(q); }); } char(c, S.seats[i], x, y - 10, 18, { px: S.px, face: Math.cos(a / 57.3) < 0 ? -1 : 1 }); list.push([i, x, y + 44]); if (i === S.me) me(c, S, x, y - 52);
+      if (!perf.lite) car(c); c.restore(); if (perf.lite) { const d = Math.round((((a % 360) + 360) % 360) / 12) % 30; stamp(c, `bil${col}|${d}`, x, y, 88, 88, (q) => { q.rotate(d * 12 / 57.3); q.scale(1.45, 1.45); q.fillStyle = 'rgba(29,34,51,.25)'; q.fillRect(-19, -9, 42, 26); car(q); }); } char(c, S.seats[i], x, y - 10, 18, { px: S.px, face: Math.cos(a / 57.3) < 0 ? -1 : 1 }); if (i !== S.me || !S.zoom) list.push([i, x, y + 44]); // egen skylt skulle täcka bilen: den gula pilen räcker if (i === S.me) me(c, S, x, y - 52);
     });
-    if (mine) { // stor pil vid den egna bilen mot nästa del av banan, och varning när man kör åt fel håll
-      const [x, y, a] = mine, g = t[(at + 9) % n], w = Math.atan2(g[1] - y, g[0] - x), off = Math.abs(Math.atan2(Math.sin(a / 57.3 - dirAt(t, at)), Math.cos(a / 57.3 - dirAt(t, at)))); S.v.wrong = S.run && off > 1.9 ? (S.v.wrong || 0) + S.dt : 0; const bad = S.v.wrong > 0.5, b = Math.sin(S.t * 9) * 6;
-      c.save(); c.translate(x, y); c.rotate(w); c.translate(b, 0); poly(c, [[138, 0], [92, -34], [92, -14], [54, -14], [54, 14], [92, 14], [92, 34]], bad ? TOMATO : GUIDE, INK, 6); c.restore();
+    if (mine) { // stor pil dit den egna bilen kör just nu, och varning när man kör åt fel håll
+      const [x, y, a] = mine, w = a / 57.3, off = Math.abs(Math.atan2(Math.sin(a / 57.3 - dirAt(t, at)), Math.cos(a / 57.3 - dirAt(t, at)))); S.v.wrong = S.run && off > 1.9 ? (S.v.wrong || 0) + S.dt : 0; const bad = S.v.wrong > 0.5, b = Math.sin(S.t * 9) * 6;
+      c.save(); c.translate(x, y); c.rotate(w); c.translate(b, 0); poly(c, [[138, 0], [92, -34], [92, -14], [54, -14], [54, 14], [92, 14], [92, 34]], bad ? TOMATO : '#fff', INK, 6); c.restore();
       if (bad) { const z = S.zoom ? 1 : 1.6; text(c, 'FEL HÅLL!', S.view[0], S.view[1] - S.vh2 * 0.42, 92 * z * (1 + 0.08 * Math.sin(S.t * 14)), { fill: TOMATO, stroke: '#fff', sw: 20 * z }); }
     }
     // I trängsel skymmer namnen bilarna: visa dem bara vid starten när många kör

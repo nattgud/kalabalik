@@ -19,6 +19,7 @@ export default class Hopprep extends Survival(Game) {
     if (left < AIR / 2 + p.err && left > 0.02) this.btn(i, true);
   }
   update(dt) {
+    if (this.pause) return this.checkEnd(); // repet vilar mellan omgångarna
     this.per += (this.target - this.per) * dt * 2;
     const before = Math.floor(this.ph); this.ph += dt / this.per;
     if (Math.floor(this.ph) > before) {

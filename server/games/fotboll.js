@@ -18,8 +18,7 @@ export default class Fotboll extends Arena {
   init() { return { team: this.team, box: [X0, Y0, X1, Y1], gh: this.gh, cut: CUT }; }
   lineup() { for (const t of [0, 1]) { const m = this.b.filter((_, i) => this.team[i] === t), c = Math.ceil(m.length / 6); m.forEach((b, k) => { const col = Math.floor(k / 6), inCol = Math.min(6, m.length - col * 6); b.x = t ? X1 - 230 - col * 90 : X0 + 230 + col * 90; b.y = Y0 + (k % 6 + 0.5) * (Y1 - Y0) / inCol; b.vx = b.vy = 0; b.stun = b.dash = b.cd = 0; b.a = t ? 180 : 0; }); void c; } }
   // Efter mål: med en boll står alla still en stund före avspark, och klockan med. Med flera bollar väntar bara den nya bollen.
-  kickoff(k) { this.place(k); if (this.balls.length > 1) this.balls[k].wait = PAUS; else { this.lineup(); this.hold = PAUS; this.limit += PAUS; this.balls[k].wait = 0; } }
-  get left() { return Math.max(0, this.limit - this.t - (this.hold || 0)); }
+  kickoff(k) { this.place(k); if (this.balls.length > 1) this.balls[k].wait = PAUS; else { this.lineup(); this.hold = PAUS; this.balls[k].wait = 0; } }
   place(k) { const q = this.balls[k]; q.x = 800; q.y = CY + (k - (this.balls.length - 1) / 2) * 190; q.vx = q.vy = 0; q.last = -1; q.wait = 0.8; if (q.own >= 0) this.give(q, -1); q.own = -1; }
   btn(i, d) {
     const b = this.b[i], q = this.ball(i); if (!d || b.stun > 0 || this.hold > 0) return; if (!q) { this.doDash(i); return; }
@@ -47,7 +46,6 @@ export default class Fotboll extends Arena {
     for (const [x, y, sx, sy] of [[X0, Y0, 1, 1], [X1, Y0, -1, 1], [X0, Y1, 1, -1], [X1, Y1, -1, -1]]) { const d = ((o.x - x) * sx + (o.y - y) * sy - CUT) * 0.7071 - r; if (d < 0) { o.x -= d * 0.7071 * sx; o.y -= d * 0.7071 * sy; const v = (o.vx * sx + o.vy * sy) * 0.7071; if (v < 0) { o.vx -= 1.6 * v * 0.7071 * sx; o.vy -= 1.6 * v * 0.7071 * sy; } } }
   }
   update(dt) {
-    if (this.hold > 0) { this.hold -= dt; return; }
     if (this.t + dt >= this.limit && !this.golden && this.goals[0] === this.goals[1]) { this.golden = true; this.limit += 25; this.ev('say', { t: 'Nästa mål vinner!' }); }
     this.b.forEach((b, i) => { b.boost = this.slow[i] * (this.ball(i) ? 0.88 : 1); }); // med bollen springer man lite långsammare, så att någon hinner ikapp
     this.physics(dt); this.walls(X0, Y0, X1, Y1); this.b.forEach((b) => this.corner(b, b.r));
@@ -66,5 +64,5 @@ export default class Fotboll extends Arena {
     });
   }
   finish() { this.team.forEach((t, i) => { this.scores[i] = this.goals[t]; this.notes[i] = `${t ? 'Blå' : 'Röd'} · ${this.goals[t]}–${this.goals[1 - t]}${this.mine[i] ? ` · ${this.mine[i]} mål` : ''}`; }); }
-  snap() { return { p: this.bodies(), q: this.balls.map((o) => [R(o.x), R(o.y), o.own, this.goals[0] + this.goals[1] ? Math.ceil(Math.max(0, this.hold || 0, o.wait || 0)) : 0]), s: this.goals }; }
+  snap() { return { p: this.bodies(), q: this.balls.map((o) => [R(o.x), R(o.y), o.own, this.goals[0] + this.goals[1] ? Math.ceil(Math.max(0, o.wait || 0)) : 0]), s: this.goals }; }
 }

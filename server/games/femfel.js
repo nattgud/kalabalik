@@ -32,7 +32,7 @@ export default class Femfel extends Stages {
     if (this.r >= 2) return this.end();
     this.m = motiv(this.teman[this.r++]); this.f = this.seats.map(() => []); this.freeze = this.seats.map(() => 0); this.nt = this.seats.map((q) => 1 + this.wait(q.skill, 0)); this.ev('pic', this.pic);
     this.padAll({ type: 'msg', big: `Bild ${this.r} av 2`, text: 'Fem saker skiljer …' });
-    this.stage('ready', 1.4, () => { this.stage('find', 45, () => this.show()); this.seats.forEach((_, i) => this.tell(i)); this.ev('go'); });
+    this.stage('ready', this.r > 1 ? 2.6 : 1.4, () => { this.stage('find', 45, () => this.show()); this.seats.forEach((_, i) => this.tell(i)); this.ev('go'); });
   }
   // Den första skillnaden går ganska fort att se, sedan blir det svårare och svårare
   wait(sk, k) { return 2.5 - Math.log(1 - Math.random()) * (8 + k * 6) * (1.5 - sk); }

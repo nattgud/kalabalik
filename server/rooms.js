@@ -226,7 +226,7 @@ class Room {
       if (g.over && ending <= 0) { if (duel) { this.stop(); duel.done(g.seats[g.scores.indexOf(Math.max(...g.scores))].p); } else this.result(id, g); }
     }, 1000 / 60);
   }
-  fullSnap() { const g = this.game; return { ...g.snap(), T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10 }; }
+  fullSnap() { const g = this.game; return { ...g.snap(), T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10, W: g.hold > 0 ? Math.ceil(g.hold) : 0 }; }
   flush(g) {
     if (g.events.length) { this.io.to(this.code + ':v').emit('ev', g.events.splice(0)); }
     for (const [i, pad] of g.padOut) g.seats[i].p.sock?.emit('pad', pad);
@@ -343,7 +343,7 @@ export class Lobby {
     // Inmatning i spelet
     const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over || g.t === 0) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
     // Hur gammal var bilden som spelaren såg vid trycket? T är tiden på mobilens bild.
-    const aged = (f) => seat((g, i, d) => { const age = s.data.room.clock() + g.now - g.t - d.T / 1000; g.seats[i].age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; f(g, i, d); });
+    const aged = (f) => seat((g, i, d) => { if (g.hold > 0 && d.d !== 0) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000; g.seats[i].age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; f(g, i, d); });
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
     s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) { g.seats[i].q = d.q | 0; mv(g, i, d); } } });
     on('b', aged((g, i, d) => g.btn(i, !!d.d)));

@@ -18,13 +18,16 @@ export class Pads {
     addEventListener('blur', () => { this.keys.clear(); this.steer(); this.press(false); });
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     setInterval(() => this.flush(), 40);
+    setInterval(() => { const a = this.axis[0]; if (this.p?.soft && a && Math.abs(a) < 1) this.axis = [Math.sign(a) * Math.min(1, Math.abs(a) + 0.07), 0]; }, 16);
   }
   get live() { return this.p && !this.root.closest('[hidden]'); }
   key(e, d) {
     if (!this.live || e.target.matches?.('input,textarea')) return; const k = e.key.toLowerCase(), t = this.p.type;
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(k) && (t === 'stick' || t === 'steer')) { e.preventDefault(); if (d) this.keys.add(k); else this.keys.delete(k); this.steer(); } else if ((k === ' ' || k === 'enter' || (t === 'button' && k === 'arrowup')) && (t === 'button' || t === 'stick')) { e.preventDefault(); if (!e.repeat) this.press(d); } else if (d && !e.repeat && t === 'choice' && /^[1-9]$/.test(k)) this.root.querySelectorAll('.opt')[k - 1]?.click();
   }
-  steer() { const h = (...a) => a.some((k) => this.keys.has(k)); this.axis = [(h('arrowright', 'd') ? 1 : 0) - (h('arrowleft', 'a') ? 1 : 0), (h('arrowdown', 's') ? 1 : 0) - (h('arrowup', 'w') ? 1 : 0)]; this.knob(); this.flush(true); }
+  steer() { const h = (...a) => a.some((k) => this.keys.has(k)); this.axis = [(h('arrowright', 'd') ? 1 : 0) - (h('arrowleft', 'a') ? 1 : 0), (h('arrowdown', 's') ? 1 : 0) - (h('arrowup', 'w') ? 1 : 0)]; this.ease(); this.knob(); this.flush(true); }
+  // Racet: en kort tryckning svänger lite, håller man inne svänger bilen fullt efter en knapp fjärdedels sekund
+  ease() { if (this.p?.soft && this.axis[0]) this.axis[0] = Math.sign(this.axis[0]) * (Math.sign(this.sent[0]) === Math.sign(this.axis[0]) ? Math.abs(this.sent[0]) : 0.4); }
   // Högst 25 gånger i sekunden, men direkt när man släpper
   flush(now) { const [x, y] = this.axis, [a, b] = this.sent; if (Math.abs(x - a) < 0.04 && Math.abs(y - b) < 0.04 && !(x === 0 && y === 0 && (a || b))) return; if (!now && performance.now() - this.sentAt < 38) return; this.sent = [x, y]; this.sentAt = performance.now(); this.seq = (this.seq || 0) + 1; this.onSteer?.(this.seq); this.send('m', { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, q: this.seq }); }
   press(d) { if (d === this.down) return; this.down = d; this.send('b', { d: d ? 1 : 0 }); this.root.querySelector('.bigbtn,.actbtn')?.classList.toggle('on', d); if (d) buzz(12); }
@@ -83,7 +86,7 @@ export class Pads {
     const r = el('div', 'numrow'); for (const d of [-1, 1]) { const b = el('button', 'btn alt', d < 0 ? '–' : '+'); b.onclick = () => { s.value = +s.value + d; set(); }; r.append(b); if (d < 0) r.append(v); } ok.onclick = () => this.send('a', { v: +s.value }); this.root.append(el('p', 'q', p.q), r, s, ok);
   }
 }
-Pads.prototype.steerPad = function () { const st = [0, 0]; ['left', 'right'].forEach((k, i) => { const b = el('button', 'steer ' + k); b.innerHTML = svg(i ? '<path d="m22 8 26 24-26 24"/>' : '<path d="M42 8 16 32l26 24"/>'); b.setAttribute('aria-label', i ? 'Höger' : 'Vänster'); const go = (v) => { st[i] = v; b.classList.toggle('on', !!v); this.axis = [st[1] - st[0], 0]; this.flush(true); if (v) buzz(8); }; this.bind(b, () => go(1), null, () => go(0)); this.root.append(b); }); };
+Pads.prototype.steerPad = function () { const st = [0, 0]; ['left', 'right'].forEach((k, i) => { const b = el('button', 'steer ' + k); b.innerHTML = svg(i ? '<path d="m22 8 26 24-26 24"/>' : '<path d="M42 8 16 32l26 24"/>'); b.setAttribute('aria-label', i ? 'Höger' : 'Vänster'); const go = (v) => { st[i] = v; b.classList.toggle('on', !!v); this.axis = [st[1] - st[0], 0]; this.ease(); this.flush(true); if (v) buzz(8); }; this.bind(b, () => go(1), null, () => go(0)); this.root.append(b); }); };
 
 // Bild på introskärmen: så här styr du
 export function padPicture(type) {

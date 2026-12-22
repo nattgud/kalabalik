@@ -16,10 +16,10 @@ export default class Sant extends Survival(Arena) {
   bot(i) { const p = this.plan[i]; if (!this.alive[i] || this.st !== 'run') return; if (p.look && this.t > p.look) { p.look = 0; const o = this.b.filter((b, j) => j !== i && this.alive[j]), l = o.filter((b) => b.x < 800).length / (o.length || 1); if (Math.abs(l - 0.5) > 0.15 && Math.random() < 0.5) p.left = l > 0.5; }
     if (this.t > p.at) this.go(i, p.left ? p.x : 1600 - p.x, p.y); else if (Math.random() < 0.1) this.move(i, rnd(-0.4, 0.4), rnd(-0.4, 0.4)); }
   update(dt) {
-    if (this.st === 'show') for (const b of this.b) { b.mx = b.my = 0; }
+    if (this.st !== 'run') for (const b of this.b) { b.mx = b.my = 0; }
     this.physics(dt); this.walls(X0, Y0, X1, Y1);
     if (this.t < this.until) return;
-    if (this.st === 'run') this.judge(); else if (this.aliveCount <= 1) this.end(); else this.next();
+    if (this.st === 'run') this.judge(); else if (this.aliveCount <= 1 || this.r >= MAX) this.end(); else if (this.st === 'show') { this.st = 'rest'; this.hold = 2; } else this.next();
   }
   judge() {
     this.st = 'show'; this.until = this.t + 3.4; const live = [...this.alive.keys()].filter((i) => this.alive[i]), wrong = live.filter((i) => (this.b[i].x < 800) !== !!this.k);
@@ -35,6 +35,6 @@ export default class Sant extends Survival(Arena) {
   edge(i) { return this.lives[i] / 10; }
   finish() { super.finish(); this.alive.forEach((a, i) => { this.notes[i] = a ? `${this.lives[i]} liv kvar` : `Ute efter ${sec(this.outT[i] / 30)}`; }); }
   get left() { return Math.max(0, this.until - this.t); }
-  snap() { return { p: this.bodies((b, i) => [this.lives[i]]), st: this.st, q: this.q, r: this.r, k: this.st === 'show' ? this.k : -1 }; }
+  snap() { return { p: this.bodies((b, i) => [this.lives[i]]), st: this.st === 'run' ? 'run' : 'show', q: this.q, r: this.r, k: this.st === 'run' ? -1 : this.k }; }
 }
 const sec = (s) => `${R(s)} s`;

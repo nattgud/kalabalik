@@ -13,10 +13,7 @@ export default {
     S.s.q.forEach(([x, y], i) => { const k = 'r' + i; S.v[k] = (S.v[k] || 0) + (x - (S.v[k + 'x'] ?? x)) / 32; S.v[k + 'x'] = x; c.fillStyle = 'rgba(29,34,51,.25)'; c.beginPath(); c.ellipse(x + 3, y + 29, 30, 10, 0, 0, 7); c.fill(); circle(c, x, y, 32, '#fff', INK, 6); c.save(); c.translate(x, y); c.rotate(S.v[k]); star(c, 0, 0, 16, INK, null, 0, 5, 0.75); for (let a = 0; a < 5; a++) { c.rotate(1.2566); c.fillStyle = INK; c.fillRect(-2.5, -27, 5, 12); } c.restore(); });
     S.top(380, (c) => { box(c, 620, 6, 360, 92, 30, '#fff1d6', INK, 7); text(c, String(S.s.s[0]), 705, 56, 84, { fill: TEAM[0] }); text(c, '–', 800, 50, 60); text(c, String(S.s.s[1]), 895, 56, 84, { fill: TEAM[1] }); });
     if (S.v.goal > 0) { S.v.goal -= S.dt; const [vx, vy, z] = S.view, k = S.zoom ? 0.45 / z * 0.9 : 1; text(c, 'MÅÅÅL!', vx, vy, 210 * k * (1 + 0.1 * Math.sin(S.t * 20)), { fill: TEAM[S.v.gt], stroke: '#fff', sw: 34 * k }); }
-    // Nedräkning till avspark: mitt i bilden när alla väntar, annars på bollen
-    const one = S.s.q.length === 1; S.s.q.forEach(([x, y, , w = 0], i) => {
-      const k = 'w' + i; if (w !== (S.v[k] || 0)) { S.sfx(w ? 'tick' : 'go'); S.v[k] = w; } if (!w || (one && (w > 2 || S.v.goal > 0))) return;
-      const [vx, vy, z] = S.view, u = S.zoom ? 0.45 / z * 0.9 : 1; if (one) { text(c, 'Avspark om', vx, vy - 150 * u, 90 * u, { fill: '#fff', stroke: INK, sw: 18 * u }); text(c, String(w), vx, vy + 10 * u, 240 * u, { fill: MUSTARD, stroke: INK, sw: 34 * u }); } else text(c, String(w), x, y - 82, 90, { fill: MUSTARD, stroke: INK, sw: 18 });
-    });
+    // Flera bollar: den nya bollen räknar ner medan de andra spelar vidare
+    S.s.q.forEach(([x, y, , w = 0]) => { if (w) text(c, String(w), x, y - 82, 90, { fill: MUSTARD, stroke: INK, sw: 18 }); });
   },
 };

@@ -121,7 +121,9 @@ function sprite(col, h, mood, px) {
 const baked = new Map();
 function bake(col, h, mood, r, face, rot, px) {
   const z = Math.max(8, Math.round(r * px)), a = Math.round(rot * 5), key = `${col}|${h}|${mood}|${z}|${face}|${a}`; let im = baked.get(key);
-  if (!im) { if (baked.size > 700) baked.clear(); const s = sprite(col, h, mood, z), R = a ? 2.55 : 0; im = a ? canvas(z * R * 2, z * R * 2) : canvas(z * 3, z * 3.6); im.w = im.width / px; im.h = im.height / px; im.ox = (a ? R : 1.5) * z / px; im.oy = (a ? R : 2.34) * z / px; const q = im.getContext('2d'); q.translate(im.ox * px, im.oy * px); q.rotate(a / 5); q.scale(face, 1); q.drawImage(s, -1.5 * z, -2.34 * z, 3 * z, 3.6 * z); baked.set(key, im); }
+  if (!im) { if (baked.size > 700) baked.clear(); const s = sprite(col, h, mood, z), R = a ? 2.55 : 0; im = a ? canvas(z * R * 2, z * R * 2) : canvas(z * 3, z * 3.6); im.cx = (a ? R : 1.5) * z; im.cy = (a ? R : 2.34) * z; const q = im.getContext('2d'); q.translate(im.cx, im.cy); q.rotate(a / 5); q.scale(face, 1); q.drawImage(s, -1.5 * z, -2.34 * z, 3 * z, 3.6 * z); baked.set(key, im); }
+  // Bilden delas mellan zoomnivåer, så måtten måste räknas om för den zoom som gäller nu
+  im.w = im.width / px; im.h = im.height / px; im.ox = im.cx / px; im.oy = im.cy / px;
   return im;
 }
 // face: 1 höger, -1 vänster. sq: 1 normal, <1 hopklämd. px: skärmpixlar per enhet

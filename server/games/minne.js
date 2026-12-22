@@ -31,7 +31,7 @@ export default class Minne extends Stages {
   }
   fail(i, text) { this.on[i] = false; this.time[i] += this.now - this.stStart; this.pad(i, { type: 'msg', tone: 'bad', big: 'Ute!', text }); this.ev('out', { i }); }
   bot(i) { if (this.st !== 'go' || this.done[i] || !this.on[i] || this.stT < this.bt[i]) return; const k = this.at[i], m = this.mind[i]; this.bt[i] = this.stT + rnd(0.3, 0.65) + (k % 3 === 2 ? rnd(0, 0.5) : 0) + (k + 2 === m.at ? rnd(0.5, 1.6) : 0); this.answer(i, m.s[k]); }
-  show() { this.on.forEach((o, i) => { if (o && !this.done[i]) this.fail(i, 'Tiden tog slut.'); }); this.stage('show', 2.2, () => this.next()); }
+  show() { this.on.forEach((o, i) => { if (o && !this.done[i]) this.fail(i, 'Tiden tog slut.'); }); this.stage('show', 2.2, () => this.breath(this.on.filter(Boolean).length <= 1 || this.r >= 11)); }
   // Längst vinner. Åker de sista ut samtidigt vinner den som kom flest steg, sedan den som var snabbast.
   finish() { this.on.forEach((o, i) => { this.scores[i] = (o ? 1e6 : 0) + this.got[i]; this.tie[i] = -this.time[i]; this.notes[i] = `Klarade ${this.ok[i] ? this.ok[i] + 2 : 0} steg`; }); }
   snap() { const k = this.st === 'look' ? (this.stT - 0.7) / this.gap() : -1; return { st: this.st, r: this.r, n: this.seq.length, lit: k >= 0 && k % 1 < 0.72 && k < this.seq.length ? this.seq[Math.floor(k)] : -1, s: Math.floor(k), a: this.at, on: this.on.map(Number), sq: this.st === 'show' ? this.seq : null }; }

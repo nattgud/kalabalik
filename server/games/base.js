@@ -32,6 +32,7 @@ export class Game {
     this.n = seats.length;
     this.t = 0;
     this.limit = 60;
+    this.hold = 0; // paus före nästa omgång: speltiden står still och skärmen räknar ner (skickas som W)
     this.over = false;
     this.events = [];
     this.padOut = new Map();
@@ -65,6 +66,7 @@ export class Game {
   step(dt) {
     if (this.over) return;
     this.wall = performance.now();
+    if (this.hold > 0) { this.hold -= dt; return; }
     this.t += dt;
     for (let i = 0; i < this.n; i++) {
       if (!this.seats[i].bot || this.t < this.botAt[i]) continue;
@@ -96,7 +98,7 @@ export const Survival = (Base) => class extends Base {
     v.forEach((x, i) => { this.pts[i] += v.filter((y) => y < x).length; if (x === m) this.wins[i]++; });
   }
   checkEnd() {
-    if (this.pause) { if (this.t >= this.pause) { this.pause = 0; this.round++; this.alive.fill(true); this.outT.fill(0); this.restart(); this.ev('round', { r: this.round }); } return; }
+    if (this.pause) { if (this.t >= this.pause) { this.pause = 0; this.round++; this.alive.fill(true); this.outT.fill(0); this.restart(); this.hold = 3; this.ev('round', { r: this.round }); } return; }
     if (this.aliveCount > 1 || this.over) return;
     if (!this.restart || this.round >= 3 || this.t > 30) return this.end();
     this.award(); this.pause = this.t + 2.2;
@@ -214,6 +216,8 @@ export class Stages extends Game {
   hurry(s = 0.6) { this.stEnd = Math.min(this.stEnd, this.t + s); }
   update(dt) { this.tick(dt); if (this.t >= this.stEnd && !this.over) { const f = this.onEnd; this.onEnd = null; f?.(); } }
   tick() {}
+  // En kort paus innan nästa omgång. Var det den sista (last) går spelet vidare direkt.
+  breath(last) { if (last) return this.next(); this.hold = 2; this.stage('show', 0, () => this.next()); }
 }
 
 // Lag: jämna lag, bottar sprids ut

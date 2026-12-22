@@ -174,7 +174,7 @@ export class Demo {
     this.G = G; this.id = id; this.again(); return this;
   }
   again() { this.g = new this.G(FOLK.map((f, i) => ({ name: f.name, bot: true, skill: 0.55 + i * 0.06, rtt: () => 0 }))); this.acc = 0; this.T = 0; for (let k = 0; k < 20; k++) this.tick(false); this.st.open({ id: this.id, seats: FOLK, init: this.g.init(), snap: this.snap() }); }
-  snap() { return JSON.parse(JSON.stringify({ ...this.g.snap(), T: Math.round(this.T * 1000), l: this.g.left })); }
+  snap() { return JSON.parse(JSON.stringify({ ...this.g.snap(), T: Math.round(this.T * 1000), l: this.g.left, W: 0 })); }
   tick(push = true) { this.g.step(1 / 30); this.T += 1 / 30; this.g.padOut.clear(); const e = JSON.parse(JSON.stringify(this.g.events.splice(0))); if (push) { this.st.events(e); this.st.push(this.snap()); } else return e; }
   frame(dt) { if (!this.g || this.dead) return; this.acc += Math.min(dt, 0.1); while (this.acc > 1 / 30) { this.acc -= 1 / 30; this.tick(); if (this.g.over) { this.again(); break; } } this.st.frame(dt); }
   stop() { this.dead = true; this.st.close(); }

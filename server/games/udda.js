@@ -16,7 +16,7 @@ export default class Udda extends Stages {
     if (this.res.every((x) => x !== null)) this.hurry();
   }
   bot(i, sk) { if (this.st !== 'find' || this.stT < this.plan[i] || this.res[i] !== null) return; if (Math.random() < 0.13 - sk * 0.12) { this.plan[i] = this.stT + rnd(1.8, 4); this.answer(i, int(0, this.g.length - 1)); } else this.answer(i, this.k); }
-  show() { this.res.forEach((v, i) => { if (v === null) this.pad(i, { type: 'msg', tone: 'bad', big: 'Tiden är ute', text: '' }); }); this.stage('show', 2.4, () => this.next()); }
+  show() { this.res.forEach((v, i) => { if (v === null) this.pad(i, { type: 'msg', tone: 'bad', big: 'Tiden är ute', text: '' }); }); this.stage('show', 2.4, () => this.breath(this.r >= 5)); }
   finish() { this.sum.forEach((v, i) => { this.scores[i] = v; this.notes[i] = `${this.found[i]} av 5 hittade`; }); }
   snap() { return { st: this.st, r: this.r, c: this.c, g: this.g, k: this.st === 'show' ? this.k : -1, res: this.res }; }
 }

@@ -20,7 +20,7 @@ export default class Siffror extends Stages {
     if (Math.random() < 0.035 * (1.3 - sk)) { this.bt[i] = this.stT + rnd(1.2, 2); this.answer(i, Math.floor(rnd(this.m))); return; }
     this.bt[i] = this.stT + rnd(0.65, 1.8 - sk * 0.7) + (Math.random() < 0.14 ? rnd(0.8, 2.6) : 0); this.answer(i, this.g.indexOf(this.k[i] + 1)); } }
   // Den som inte hann klart får rundans tid plus tillägg för varje tal som saknas
-  show() { this.tm.forEach((y, i) => { this.sum[i] += y ?? this.stT + (this.m - this.k[i]); if (y === null) this.pad(i, { type: 'msg', tone: 'bad', big: 'Tiden är ute', text: `Du kom till ${this.k[i]} av ${this.m}.` }); }); this.ev('show'); this.stage('show', 2.8, () => this.next()); }
+  show() { this.tm.forEach((y, i) => { this.sum[i] += y ?? this.stT + (this.m - this.k[i]); if (y === null) this.pad(i, { type: 'msg', tone: 'bad', big: 'Tiden är ute', text: `Du kom till ${this.k[i]} av ${this.m}.` }); }); this.ev('show'); this.stage('show', 2.8, () => this.breath(this.r >= SIZE.length)); }
   finish() { this.sum.forEach((v, i) => { this.scores[i] = -v; this.notes[i] = `${sec(v)} totalt`; }); }
   snap() { return { st: this.st, r: this.r, m: this.m, k: this.k, tm: this.tm.map((y) => (y === null ? null : Math.round(y * 100) / 100)) }; }
 }

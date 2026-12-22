@@ -5,7 +5,7 @@ export default class Kurva extends Game {
   static meta = { id: 'kurva', name: 'Kurvkampen', rule: 'Sväng vänster och höger. Kör inte in i väggar eller spår. Sist kvar vinner!', cat: 'fart', pad: 'steer', min: 2, near: true, rot: 'bredd', level: 3 };
   constructor(s) { super(s); this.limit = 200; this.rounds = this.n <= 6 ? 3 : 2; this.round = 0; this.pts = Array(this.n).fill(0); this.botRate = [0.05, 0.09]; this.newRound(); }
   newRound() {
-    this.round++; this.own = new Uint8Array(GW * GH); this.when = new Float32Array(GW * GH); this.path = this.seats.map(() => []); this.wait = this.round > 1 ? 1.6 : 0.4; this.start = this.t; this.tick = 0; this.outN = 0;
+    this.round++; this.own = new Uint8Array(GW * GH); this.when = new Float32Array(GW * GH); this.path = this.seats.map(() => []); this.wait = 0.4; if (this.round > 1) this.hold = 3; this.start = this.t; this.tick = 0; this.outN = 0;
     const k = shuffle([...Array(this.n).keys()]), cols = Math.ceil(Math.sqrt(this.n * 1.9)), rows = Math.ceil(this.n / cols);
     this.p = k.map((q) => { const x = X0 + ((q % cols) + 0.5) * (X1 - X0) / cols, y = Y0 + (Math.floor(q / cols) + 0.5) * (Y1 - Y0) / rows; return { x, y, a: Math.atan2(480 - y, 800 - x) + rnd(-1, 1), m: 0, on: true, gap: rnd(1.5, 3), g: false }; });
     this.padAll({ type: 'steer' });

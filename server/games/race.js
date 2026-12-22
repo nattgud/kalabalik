@@ -26,7 +26,7 @@ export default class Race extends Game {
     const o = sample(rev ? [...tr].reverse() : tr, N); this.tr = o.pts; this.seg = o.len / N; this.fin = 0;
     this.boosts = [55, 120, 180].map((k) => ({ k: k + R(rnd(-12, 12)), o: rnd(-35, 35) })).map(({ k, o: off }) => { const a = this.dir(k), p = this.tr[k]; return [R(p[0] - Math.sin(a) * off), R(p[1] + Math.cos(a) * off), R(a * 57.3)]; });
     this.c = s.map((_, i) => { const back = 3 + Math.floor(i / 4) * (66 / this.seg), lane = (i % 4 - 1.5) * 38, k = R(N - back) % N, a = this.dir(k), p = this.tr[k]; return { x: p[0] - Math.sin(a) * lane, y: p[1] + Math.cos(a) * lane, a, v: 0, m: 0, k, prog: -back, done: 0, bst: 0, lane: rnd(-30, 30), lost: 0 }; });
-    this.padAll({ type: 'steer' });
+    this.padAll({ type: 'steer', soft: 1 });
   }
   dir(k) { const a = this.tr[(k + N) % N], b = this.tr[(k + 1) % N]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }
   init() { return { track: this.tr.map((p) => p.map(R)), half: HALF, boosts: this.boosts, laps: LAPS }; }
@@ -45,7 +45,7 @@ export default class Race extends Game {
       const off = bd > HALF + 6;
       c.bst -= dt;
       // Bottar lättar på gasen. Lite medvind för den som halkat efter
-      const max = c.done ? 120 : (off ? 120 : c.bst > 0 ? 500 : this.seats[i].bot ? 258 + this.seats[i].skill * 50 : 300) + clamp((lead - c.prog) * 0.35, 0, 35);
+      const max = c.done ? 120 : (off ? 170 : c.bst > 0 ? 500 : this.seats[i].bot ? 258 + this.seats[i].skill * 50 : 300) + clamp((lead - c.prog) * 0.35, 0, 35);
       c.v += (max - c.v) * Math.min(1, dt * (max < c.v ? 3 : 1.6));
       if (c.done) c.m = clamp(Math.atan2(Math.sin(this.dir(c.k + 6) - c.a), Math.cos(this.dir(c.k + 6) - c.a)) * 2, -1, 1);
       c.a += c.m * 2.9 * dt * clamp(c.v / 160, 0.25, 1);

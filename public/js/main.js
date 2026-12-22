@@ -195,7 +195,7 @@ function tick(now) {
   clearTimeout(raf); const dt = Math.max(0.001, (now - last) / 1000); last = now;
   try {
     if (app.scr === 'play' && stage.S) {
-      stage.frame(dt); const c = Math.ceil(stage.countdown), S = stage.S, C = $('#h-count'); if (c !== cnt) { cnt = c; C.hidden = !(c > 0); if (c > 0) { C.textContent = c; C.style.animation = 'none'; void C.offsetWidth; C.style.animation = ''; if (loud()) sfx('tick'); } else if (stage.total && loud()) sfx('go'); }
+      stage.frame(dt); const S = stage.S, c = Math.ceil(stage.countdown) || (S.v.goal > 0 ? 0 : S.s?.W || 0), C = $('#h-count'); if (c !== cnt) { cnt = c; C.hidden = !(c > 0); document.body.classList.toggle('counting', c > 0); if (c > 0) { C.textContent = c; C.style.animation = 'none'; void C.offsetWidth; C.style.animation = ''; if (loud()) sfx('tick'); } else if (stage.total && loud()) sfx('go'); }
       const l = S.s?.l > 0 && S.s.l < 400 && S.run ? Math.ceil(S.s.l) : 0, t = l ? String(l) : ''; if (t !== tm) { if (l > (+tm || 0)) span = l; tm = t; hurry(l > 0 && l <= 10 && span > 20); $('#h-time').textContent = t; $('#h-time').hidden = !t; $('#h-time').classList.toggle('low', l <= 5); if (l && l <= 5 && l < lead && loud()) sfx('tick'); lead = l || 99; }
     } else cnt = -1;
     if (app.demo && (app.scr === 'intro' || app.scr === 'menu')) app.demo.frame(dt);
