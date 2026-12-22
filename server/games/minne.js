@@ -7,7 +7,7 @@ export default class Minne extends Stages {
   gap() { return Math.max(0.3, 0.68 - this.r * 0.045); }
   next() {
     if (this.on.filter(Boolean).length <= 1 || this.r >= 11) return this.end();
-    this.r++; let c; do c = int(0, 3); while (this.seq.length > 1 && c === this.seq.at(-1) && c === this.seq.at(-2)); this.seq.push(c);
+    this.r++; let c; do c = int(0, 3); while (this.seq.length > 1 && c === this.seq[this.seq.length - 1] && c === this.seq[this.seq.length - 2]); this.seq.push(c);
     this.at = this.seats.map(() => 0); this.done = this.on.map((o) => !o); this.bt = this.seats.map(() => rnd(0.5, 1.2)); this.err = this.seats.map((q) => (q.bot && Math.random() < (0.02 + (1 - q.skill) * 0.035) * this.seq.length ? int(0, this.seq.length - 1) : -1));
     this.on.forEach((o, i) => { if (o) this.pad(i, { type: 'msg', big: 'Titta!', text: `${this.seq.length} steg` }); });
     this.stage('look', 0.9 + this.seq.length * this.gap(), () => this.ask());

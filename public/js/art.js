@@ -7,6 +7,8 @@ export const OPT = ['#ff5a43', '#3d8bff', '#f2a900', '#2a9d5c'];
 // Spelarfärgerna är valda för att skilja sig så mycket som möjligt. De åtta första delas ut först.
 export const COLORS = ['#f0322f', '#2f7bff', '#ffd21f', '#1fa64a', '#ff8fc7', '#8a3ffc', '#ff8a1f', '#25d3e6', '#ffffff', '#3a3f52', '#8a5230', '#b6ea2a', '#d4148a', '#98a3b5', '#1b3a9c', '#8ff0c0'];
 const TAU = Math.PI * 2;
+// lite: lättläge för svaga skärmar (äldre Chromecast), px: skärmpixlar per enhet just nu. Scenen sätter båda.
+export const perf = { lite: false, px: 1 };
 
 // Äldre webbläsare (t.ex. på Chromecast) saknar roundRect
 if (!CanvasRenderingContext2D.prototype.roundRect) {
@@ -44,14 +46,24 @@ export function wrap(c, s, x, y, w, h, size, o = {}) { // radbryter och krymper 
 }
 const labels = new Map();
 export function label(c, s, x, y, size, fill = '#fff', px = 1) { // samma text ritas ofta: spara som bild
-  const k = Math.min(2, Math.max(0.5, Math.ceil(px * 4) / 4)), key = `${s}|${size}|${fill}|${k}`; let im = labels.get(key);
+  const k = perf.lite ? px : Math.min(2, Math.max(0.5, Math.ceil(px * 4) / 4)), key = `${s}|${size}|${fill}|${k}`; let im = labels.get(key);
   if (!im) {
     if (labels.size > 400) labels.clear();
-    const m = canvas(4, 4).getContext('2d'); m.font = `800 ${size}px ${BODY}`; const w = m.measureText(s).width + size * 0.6, h = size * 1.5; im = canvas(w * k, h * k); im.w = w; im.h = h;
+    const m = canvas(4, 4).getContext('2d'); m.font = `800 ${size}px ${BODY}`; const w = m.measureText(s).width + size * 0.6, h = size * 1.5; im = canvas(w * k, h * k); im.w = im.width / k; im.h = im.height / k;
     const q = im.getContext('2d'); q.scale(k, k); text(q, s, w / 2, h / 2, size, { fill, stroke: INK, sw: size * 0.26, font: BODY, weight: 800 }); labels.set(key, im);
   }
-  c.drawImage(im, x - im.w / 2, y - im.h / 2, im.w, im.h);
+  put(c, im, x - im.w / 2, y - im.h / 2, px);
 }
+// Lägg en färdig bild på hela pixlar, så att den kan kopieras rakt av utan omräkning
+function put(c, im, x, y, px) { if (perf.lite) { x = Math.round(x * px) / px; y = Math.round(y * px) / px; } c.drawImage(im, x, y, im.w, im.h); }
+// Små saker som ritas många gånger per bild (hjärtan, mynt, plattor): måla en gång, kopiera sedan. f ritar med mitten i 0,0.
+const stamps = new Map();
+export function stamp(c, key, x, y, w, h, f) {
+  const px = perf.px, k = `${key}|${px}`; let im = stamps.get(k);
+  if (!im) { if (stamps.size > 900) stamps.clear(); im = canvas(w * px, h * px); im.w = im.width / px; im.h = im.height / px; const q = im.getContext('2d'); q.scale(px, px); q.translate(im.w / 2, im.h / 2); f(q); stamps.set(k, im); }
+  put(c, im, x - im.w / 2, y - im.h / 2, px);
+}
+export const heart = (c, x, y, r) => stamp(c, 'liv' + r, x, y, r * 2 + 6, r * 2 + 6, (q) => circle(q, 0, 0, r, '#ff5a43', INK, 3));
 
 // ---------- Figurerna ----------
 function hat(c, h, col) {
@@ -105,11 +117,19 @@ function sprite(col, h, mood, px) {
     s = canvas(m.width, m.height); const c = s.getContext('2d'), e = px * 0.1; for (let i = 0; i < 12; i++) c.drawImage(w, Math.cos(i / 12 * TAU) * e, Math.sin(i / 12 * TAU) * e); c.drawImage(m, 0, 0); sprites.set(key, s); }
   return s;
 }
+// Lättläget: figuren färdigvriden och i exakt storlek. Att vrida bilder är det dyraste en svag TV kan göra.
+const baked = new Map();
+function bake(col, h, mood, r, face, rot, px) {
+  const z = Math.max(8, Math.round(r * px)), a = Math.round(rot * 5), key = `${col}|${h}|${mood}|${z}|${face}|${a}`; let im = baked.get(key);
+  if (!im) { if (baked.size > 700) baked.clear(); const s = sprite(col, h, mood, z), R = a ? 2.55 : 0; im = a ? canvas(z * R * 2, z * R * 2) : canvas(z * 3, z * 3.6); im.w = im.width / px; im.h = im.height / px; im.ox = (a ? R : 1.5) * z / px; im.oy = (a ? R : 2.34) * z / px; const q = im.getContext('2d'); q.translate(im.ox * px, im.oy * px); q.rotate(a / 5); q.scale(face, 1); q.drawImage(s, -1.5 * z, -2.34 * z, 3 * z, 3.6 * z); baked.set(key, im); }
+  return im;
+}
 // face: 1 höger, -1 vänster. sq: 1 normal, <1 hopklämd. px: skärmpixlar per enhet
 export function char(c, who, x, y, r, { face = 1, mood = 'ok', sq = 1, rot = 0, alpha = 1, px = 1, col } = {}) {
+  if (drawn.on) { const o = drawn.at.get(who); if (!o || r >= o[2]) drawn.at.set(who, [x, y, r]); }
+  if (perf.lite && Math.abs(rot) < 0.8 && sq > 0.8) { const im = bake(col || COLORS[who.c], who.h, mood, r, face, rot, px), a = c.globalAlpha; if (alpha < 1) c.globalAlpha = a * alpha; put(c, im, x - im.ox, y - im.oy, px); c.globalAlpha = a; return; }
   const im = sprite(col || COLORS[who.c], who.h, mood, r * px);
   c.save(); if (alpha < 1) c.globalAlpha *= alpha; c.translate(x, y); if (rot) c.rotate(rot); c.scale(face * (2 - sq), sq); c.drawImage(im, -1.5 * r, -2.34 * r, 3 * r, 3.6 * r); c.restore();
-  if (drawn.on) { const o = drawn.at.get(who); if (!o || r >= o[2]) drawn.at.set(who, [x, y, r]); }
 }
 // Var figurerna ritades senast, så att scenen kan peka ut en spelare i vilket spel som helst
 export const drawn = { on: false, at: new Map() };

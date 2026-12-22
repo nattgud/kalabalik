@@ -1,13 +1,17 @@
 // Scenen: tar emot lägen från servern, jämnar ut rörelserna och ritar minispelet.
-import { drawn, COLORS, Fx, canvas, char, label, text, box, circle, INK, TEAM, BODY } from './art.js';
+import { perf, stamp, drawn, COLORS, Fx, canvas, char, label, text, box, circle, INK, TEAM, BODY } from './art.js';
 import { DRAW } from './games/index.js';
 import { sfx } from './audio.js';
 import { VERSION } from './config.js';
 export const W = 1600, H = 900;
+let LEVEL = /CrKey/.test(navigator.userAgent) ? 1 : 0; try { LEVEL = Math.max(LEVEL, Math.min(4, +localStorage.getItem('kalabalik.level') || 0)); } catch {}
+if (LEVEL) perf.lite = true;
 const DELAY = 80; // samma fördröjning som VIEW_DELAY på servern
 
 export class Stage {
-  constructor(cv, { quiet = false, maxPx = 2, fixed = null } = {}) { this.cv = cv; this.c = cv.getContext('2d'); this.quiet = quiet; this.maxPx = maxPx; this.fixed = fixed; this.q = 1; this.S = null; this.slow = 0; }
+  constructor(cv, { quiet = false, maxPx = 2, fixed = null } = {}) { this.cv = cv; this.c = cv.getContext('2d', { alpha: false }); this.quiet = quiet; this.maxPx = maxPx; this.fixed = fixed; this.q = 1; this.S = null; this.slow = 0; this.level(quiet ? 0 : LEVEL); }
+  // Hinner skärmen inte med: först lättläge, sedan lägre upplösning. Nivån minns vi till nästa gång.
+  level(n) { this.lv = n; this.q = [1, 1, 0.84, 0.7, 0.6][n]; if (!this.quiet) { perf.lite = n > 0; if (n !== LEVEL) { LEVEL = n; try { localStorage.setItem('kalabalik.level', n); } catch {} } } }
 
   open({ id, seats, init, snap, count = 0 }, me = -1) {
     const g = DRAW[id]; if (!g) return;
@@ -15,8 +19,7 @@ export class Stage {
     this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
       cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet) sfx(n); } };
     if (snap) this.push(snap);
-    g.start?.(this.S);
-    this.resize();
+    this.resize(); if (this.k) this.camera(); g.start?.(this.S);
   }
   close() { this.S = null; this.g = null; this.layers = null; }
   push(s) {
@@ -62,7 +65,7 @@ export class Stage {
       const f = this.g.focus ? this.g.focus(S) : S.s?.p?.[S.me]; z = Math.max(fit, Math.min(0.56, Math.max(this.vh / H, this.vw / 1000)));
       if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, cl = (v, a, s) => (a * 2 >= s ? s / 2 : Math.max(a, Math.min(s - a, v))); if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * 7); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W); y = cl(this.cam[1], hh, H); } else z = fit;
     }
-    S.px = z * this.k; S.view = [x, y, z]; S.vh2 = this.vh / 2 / z;
+    S.px = perf.px = z * this.k; S.view = [x, y, z]; S.vh2 = this.vh / 2 / z;
     this.c.setTransform(S.px, 0, 0, S.px, this.cv.width / 2 - x * S.px, this.cv.height / 2 - y * S.px);
   }
   cache(key, f) { // stillastående bakgrund som bild
@@ -70,7 +73,11 @@ export class Stage {
     if (!im) { for (const q of this.layers.keys()) if (q.startsWith(key + '|')) this.layers.delete(q); im = canvas(W * px, H * px); const c = im.getContext('2d'); c.scale(px, px); f(c); this.layers.set(k, im); }
     this.c.drawImage(im, 0, 0, W, H);
   }
-  layer(key, f) { let im = this.layers.get(key); if (!im) { im = canvas(W, H); im.c = im.getContext('2d'); f?.(im.c); this.layers.set(key, im); } return im; }
+  // En yta som spelet målar vidare på (i spelets enheter). Samma upplösning som skärmen, så att den kan kopieras rakt av.
+  layer(key, f) {
+    const px = Math.min(this.S.px, 1.4); let im = this.layers.get(key); if (im && Math.abs(im.px - px) < 0.01) return im; const old = im;
+    im = canvas(W * px, H * px); im.px = px; im.c = im.getContext('2d'); if (old) im.c.drawImage(old, 0, 0, im.width, im.height); im.c.scale(px, px); if (!old) f?.(im.c); this.layers.set(key, im); return im;
+  }
 
   frame(dt) {
     const S = this.S; if (!S) return; S.dt = Math.min(dt, 0.1); const c = this.c;
@@ -83,7 +90,7 @@ export class Stage {
     drawn.on = true; drawn.at.clear(); this.g.draw(c, S); drawn.on = false; this.point(c);
     S.fx.draw(c, S.dt, S.px);
     // Svag TV: sänk upplösningen hellre än att hacka
-    if (!this.fixed && !this.quiet && S.run) { this.slow = dt > 0.03 ? this.slow + 1 : Math.max(0, this.slow - 0.25); if (this.slow > 60 && this.q > 0.5) { this.q -= 0.17; this.slow = 0; this.resize(); } }
+    if (!this.fixed && !this.quiet && S.run) { this.slow = dt > (this.lv ? 0.038 : 0.026) ? this.slow + 1 : Math.max(0, this.slow - 0.5); if (this.slow > 40 && this.lv < 4) { this.slow = 0; this.level(this.lv + 1); this.resize(); } }
   }
 }
 
@@ -95,10 +102,10 @@ export const short = (S, i, max = S.n <= 8 ? 14 : S.n <= 16 ? 10 : 8) => { const
 // Figurer sedda uppifrån. p[i] = [x, y, vinkel, läge, höjd]
 export function crowd(c, S, r, { team, extra, under } = {}) {
   const P = S.s.p, o = [...P.keys()].filter((i) => P[i][3] !== 1).sort((a, b) => P[a][1] - P[b][1]);
-  c.fillStyle = 'rgba(29,34,51,.22)'; for (const i of o) { c.beginPath(); c.ellipse(P[i][0], P[i][1] + r * 0.92, r * 0.95, r * 0.36, 0, 0, 7); c.fill(); }
+  for (const i of o) stamp(c, 'sk' + r, P[i][0], P[i][1] + r * 0.92, r * 2, r * 0.8, (q) => { q.fillStyle = 'rgba(29,34,51,.22)'; q.beginPath(); q.ellipse(0, 0, r * 0.95, r * 0.36, 0, 0, 7); q.fill(); });
   for (const i of o) {
     const [x, y, a, st, z = 0] = P[i];
-    if (team) { c.beginPath(); c.ellipse(x, y + r * 0.92, r * 1.18, r * 0.5, 0, 0, 7); c.fillStyle = TEAM[team[i]]; c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); }
+    if (team) stamp(c, 'lag' + team[i] + '|' + r, x, y + r * 0.92, r * 2.4 + 6, r + 8, (q) => { q.beginPath(); q.ellipse(0, 0, r * 1.18, r * 0.5, 0, 0, 7); q.fillStyle = TEAM[team[i]]; q.fill(); q.strokeStyle = INK; q.lineWidth = 3; q.stroke(); });
     if (i === S.me) { c.beginPath(); c.ellipse(x, y + r * 0.92, r * 1.32, r * 0.58, 0, 0, 7); c.strokeStyle = '#fff'; c.lineWidth = 5; c.stroke(); }
     under?.(i, x, y);
     const px = S.v['x' + i] ?? x, py = S.v['y' + i] ?? y, mv = Math.hypot(x - px, y - py) / Math.max(0.008, S.dt); S.v['x' + i] = x; S.v['y' + i] = y;

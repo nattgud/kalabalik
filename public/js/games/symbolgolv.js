@@ -1,4 +1,4 @@
-import { INK, box, circle, poly, star, text, CREAM } from '../art.js';
+import { stamp, INK, box, circle, poly, star, text, CREAM } from '../art.js';
 import { crowd } from '../stage.js';
 import { rad } from './sumo.js';
 const COL = ['#ffc233', '#ff5a7a', '#8f6bff', '#3d9bff', '#2fb56a', '#ff9838'];
@@ -13,9 +13,12 @@ export default {
   draw(c, S) {
     const { c: C, r: RW, sx, sy, x0, y0 } = S.init, { g, st, k } = S.s;
     for (let i = 0; i < C * RW; i++) {
-      const x = x0 + (i % C) * sx, y = y0 + Math.floor(i / C) * sy, v = g ? g[i] : -1; if (st === 'drop' && v !== k) { box(c, x + 12, y + 12, sx - 24, sy - 24, 14, '#1b3d53'); continue; }
-      box(c, x + 5, y + 12, sx - 10, sy - 14, 14, '#c9a978', INK, 4); box(c, x + 5, y + 5, sx - 10, sy - 16, 14, st === 'drop' ? '#fff' : (i + Math.floor(i / C)) % 2 ? '#fff1d6' : '#fbe4bd', INK, 4);
-      if (v >= 0) sym(c, v, x + sx / 2, y + sy / 2 - 4, 62); else text(c, '?', x + sx / 2, y + sy / 2, 84, { fill: '#e3c792' });
+      const x = x0 + (i % C) * sx, y = y0 + Math.floor(i / C) * sy, v = g ? g[i] : -1; if (st === 'drop' && v !== k) { stamp(c, 'hal' + sx, x + sx / 2, y + sy / 2, sx, sy, (q) => box(q, 12 - sx / 2, 12 - sy / 2, sx - 24, sy - 24, 14, '#1b3d53')); continue; }
+      const col = st === 'drop' ? '#fff' : (i + Math.floor(i / C)) % 2 ? '#fff1d6' : '#fbe4bd';
+      stamp(c, `platta${v}|${col}|${sx}`, x + sx / 2, y + sy / 2, sx, sy + 4, (q) => {
+        const a = -sx / 2, b = -sy / 2; box(q, a + 5, b + 12, sx - 10, sy - 14, 14, '#c9a978', INK, 4); box(q, a + 5, b + 5, sx - 10, sy - 16, 14, col, INK, 4);
+        if (v >= 0) sym(q, v, 0, -4, 62); else text(q, '?', 0, 0, 84, { fill: '#e3c792' });
+      });
     }
     crowd(c, S, rad(S));
     if (st === 'look') { box(c, 510, 10, 580, 90, 45, CREAM, INK, 6); text(c, 'Minns symbolerna!', 800, 58, 56); } else if (k >= 0) { const a = Math.max(0, 1 - (S.t - (S.v.call || 0)) / 0.7), z = 1 + a * a * 1.6; c.save(); c.translate(800, 56 + a * a * 330); c.scale(z, z); box(c, -250, -48, 500, 98, 49, CREAM, INK, 7); sym(c, k, -180, 1, 40); text(c, NAME[k], 40, 4, 62); c.restore(); }

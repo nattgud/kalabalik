@@ -1,4 +1,4 @@
-import { INK, COLORS, box, poly, circle, char, label, text, shade, MUSTARD, TOMATO, CREAM } from '../art.js';
+import { perf, stamp, INK, COLORS, box, poly, circle, char, label, text, shade, MUSTARD, TOMATO, CREAM } from '../art.js';
 import { tags, me } from '../stage.js';
 const path = (c, t) => { c.beginPath(); t.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
 export default {
@@ -14,8 +14,10 @@ export default {
     });
     for (const [x, y, a] of boosts) { c.save(); c.translate(x, y); c.rotate(a / 57.3); const o = (S.t * 40) % 16; for (const d of [-18, 0, 18]) poly(c, [[d + o - 8, -19], [d + o + 6, 0], [d + o - 8, 19], [d + o - 17, 19], [d + o - 3, 0], [d + o - 17, -19]], MUSTARD); c.restore(); }
     const list = []; [...P.keys()].sort((a) => (a === S.me ? 1 : -1)).forEach((i) => {
-      const [x, y, a, st] = P[i], col = COLORS[S.seats[i].c]; c.save(); c.translate(x, y); c.rotate(a / 57.3); c.scale(1.45, 1.45); c.fillStyle = 'rgba(29,34,51,.25)'; c.fillRect(-19, -9, 42, 26); if (st === 3) poly(c, [[-20, -8], [-44 - Math.random() * 16, 0], [-20, 8]], MUSTARD, TOMATO, 4);
-      c.fillStyle = INK; for (const [wx, wy] of [[-13, -16], [11, -16], [-13, 10], [11, 10]]) c.fillRect(wx - 6, wy, 13, 7); box(c, -21, -12, 43, 24, 8, col, INK, 4); box(c, 5, -8, 9, 16, 3, CREAM, INK, 3); box(c, -24, -13, 7, 26, 2, shade(col, -0.3), INK, 3); c.restore(); char(c, S.seats[i], x, y - 10, 18, { px: S.px, face: Math.cos(a / 57.3) < 0 ? -1 : 1 }); list.push([i, x, y + 44]); if (i === S.me) me(c, S, x, y - 52);
+      const [x, y, a, st] = P[i], col = COLORS[S.seats[i].c], car = (c) => {
+        c.fillStyle = INK; for (const [wx, wy] of [[-13, -16], [11, -16], [-13, 10], [11, 10]]) c.fillRect(wx - 6, wy, 13, 7); box(c, -21, -12, 43, 24, 8, col, INK, 4); box(c, 5, -8, 9, 16, 3, CREAM, INK, 3); box(c, -24, -13, 7, 26, 2, shade(col, -0.3), INK, 3);
+      }; c.save(); c.translate(x, y); c.rotate(a / 57.3); c.scale(1.45, 1.45); if (!perf.lite) { c.fillStyle = 'rgba(29,34,51,.25)'; c.fillRect(-19, -9, 42, 26); } if (st === 3) poly(c, [[-20, -8], [-44 - Math.random() * 16, 0], [-20, 8]], MUSTARD, TOMATO, 4);
+      if (!perf.lite) car(c); c.restore(); if (perf.lite) { const d = Math.round((((a % 360) + 360) % 360) / 12) % 30; stamp(c, `bil${col}|${d}`, x, y, 88, 88, (q) => { q.rotate(d * 12 / 57.3); q.scale(1.45, 1.45); q.fillStyle = 'rgba(29,34,51,.25)'; q.fillRect(-19, -9, 42, 26); car(q); }); } char(c, S.seats[i], x, y - 10, 18, { px: S.px, face: Math.cos(a / 57.3) < 0 ? -1 : 1 }); list.push([i, x, y + 44]); if (i === S.me) me(c, S, x, y - 52);
     });
     // I trängsel skymmer namnen bilarna: visa dem bara vid starten när många kör
     tags(c, S, S.n <= 12 || S.t < 9 ? list : list.filter(([i]) => i === S.me));

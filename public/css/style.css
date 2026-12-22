@@ -132,9 +132,9 @@ dialog { margin: auto; border: 5px solid var(--ink); border-radius: 22px; backgr
 .tv .rows.n4 { width: 100%; font-size: 1.4em; gap: .28em .5em; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); grid-auto-columns: 1fr; } .tv .rows.n4 small { display: none; } .tv .rows.n4 b { flex: 1; } .tv .rows.n4 .r { gap: .35em; padding: 0 .5em 0 .2em; }
 .tv #s-result .rows.n4 { gap: .5em; } .tv #s-result .rows.n4 .r { padding-block: .1em; }
 .tv .podium.low { font-size: 1.5em; width: 42em; } .tv .podium.low .pod img, .tv .podium.low .pod.p1 img { height: 3.7em; } .tv .podium.low .pod div, .tv .podium.low .pod.p1 div { height: 2.4em; display: flex; justify-content: center; align-items: center; gap: .6em; padding: 0; } .tv .podium.low .pod i { font-size: 1.8em; } .tv .podium.low .pod small { font-size: 1.2em; }
-.tv #s-final { gap: .5em; justify-content: center; overflow: hidden; } .tv #s-final:has(.low) h1 { font-size: 3.2em; } .tv #s-final:has(.low) .r img { height: 1.9em; } .tv #s-final .r { border-width: 2px; }
+.tv #s-final { gap: .5em; justify-content: center; overflow: hidden; } .tv #s-final.many h1 { font-size: 3.2em; } .tv #s-final.many .r img { height: 1.9em; } .tv #s-final .r { border-width: 2px; }
 .tv #s-result { overflow: hidden; gap: .4em; } .tv #s-result h1 { font-size: 3.4em; } .tv #s-result .rows.n4 { gap: .36em .5em; }
-.tv .podium.low .pod b { font-size: 1.45em; line-height: 1.2; } .tv #s-final:has(.low) h1 { font-size: 2.9em; } .tv #s-final { padding-block: .6em; } .tv #s-final:has(.low) #f-list { gap: .2em .5em; } .tv #s-final:has(.low) #f-wait { font-size: 1.4em; margin: 0; }
+.tv .podium.low .pod b { font-size: 1.45em; line-height: 1.2; } .tv #s-final.many h1 { font-size: 2.9em; } .tv #s-final { padding-block: .6em; } .tv #s-final.many #f-list { gap: .2em .5em; } .tv #s-final.many #f-wait { font-size: 1.4em; margin: 0; }
 /* Mobil på höjden med svarsknappar: tiden och menyn får en egen rad så att de inte skymmer frågan */
 @media (orientation: portrait) { body:not(.nostage):not(.tv)[data-pad=panel] #s-play { padding-top: calc(4em + env(safe-area-inset-top)); } }
 .tog { display: flex !important; flex-direction: column; justify-content: flex-start; align-items: stretch; }

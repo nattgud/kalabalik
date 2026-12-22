@@ -4,6 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { transform } from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -40,6 +41,12 @@ for (const f of walk(client)) {
     s = s.replace(/(\bimport\s*['"])(\.{1,2}\/[^'"?]+\.js)(['"])/g, (m, a, url, b) => { n++; return `${a}${url}?v=${TS}${b}`; });
     fs.writeFileSync(f, s);
   }
+}
+
+// Översätt till äldre JavaScript och CSS, så att även gamla Chromecast-versioner av Chrome förstår, och krymp filerna
+for (const f of walk(client)) if (/\.(js|css)$/.test(f)) {
+  const r = await transform(fs.readFileSync(f, 'utf8'), { loader: f.endsWith('.css') ? 'css' : 'js', target: 'chrome66', minify: true, charset: 'utf8', supported: { 'dynamic-import': true, 'import-meta': true } });
+  fs.writeFileSync(f, r.code);
 }
 
 fs.writeFileSync(path.join(client, 'version.json'), JSON.stringify({ version: TS }));

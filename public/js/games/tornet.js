@@ -1,11 +1,16 @@
 import { short } from '../stage.js';
-import { INK, COLORS, box, char, label, shade, MUSTARD } from '../art.js';
+import { perf, canvas, INK, COLORS, box, char, label, shade, MUSTARD } from '../art.js';
 function tower(c, S, i, x, w, base, bh, show, big, top = 80) {
   const b = S.v.b[i], [sx, , wait] = S.s.p[i], n = b.length - 1, col = COLORS[S.seats[i].c], half = w * (big ? 0.33 : 0.42), key = 'cam' + i, want = Math.max(0, b.length - show); S.v[key] = (S.v[key] ?? want) + (want - (S.v[key] ?? want)) * Math.min(1, S.dt * 6); const cam = S.v[key];
-  c.save(); c.beginPath(); c.rect(x - w / 2, top, w, base - top + 4); c.clip();
-  for (let k = Math.max(0, Math.floor(cam) - 1); k < b.length; k++) { const [bx, bw] = b[k], y = base - (k - cam + 1) * bh; const ww = bw / 1000 * half, cx = x + bx / 1000 * half; box(c, cx - ww / 2, y, ww, bh, big ? 7 : 3, k ? shade(col, ((k * 37) % 5) / 5 * 0.4 - 0.12) : '#7a8699', INK, big ? 5 : 3); }
+  // Själva tornet ändras sällan: spara det som bild och måla om bara när en kloss landar eller kameran rör sig
+  const T = (S.v.im = S.v.im || {}), px = perf.px, sig = `${n}|${b[n][0]}|${b[n][1]}|${cam.toFixed(2)}|${px}|${x}|${w}`, tx = Math.round((x - w / 2) * px), ty = Math.round(top * px); let im = T[i];
+  if (!im || im.sig !== sig) {
+    const cw = Math.ceil(w * px), chh = Math.ceil((base - top + 4) * px); if (!im || im.width !== cw || im.height !== chh) im = T[i] = canvas(cw, chh); im.sig = sig; const q = im.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, cw, chh); q.setTransform(px, 0, 0, px, -tx, -ty); blocks(q);
+  }
+  c.drawImage(im, tx / px, ty / px, im.width / px, im.height / px);
+  function blocks(c) { for (let k = Math.max(0, Math.floor(cam) - 1); k < b.length; k++) { const [bx, bw] = b[k], y = base - (k - cam + 1) * bh; const ww = bw / 1000 * half, cx = x + bx / 1000 * half; box(c, cx - ww / 2, y, ww, bh, big ? 7 : 3, k ? shade(col, ((k * 37) % 5) / 5 * 0.4 - 0.12) : '#7a8699', INK, big ? 5 : 3); } }
   if (!wait) { const tw = b[b.length - 1][1] / 1000 * half; box(c, x + sx / 1000 * half - tw / 2, base - (b.length - cam + 1) * bh - bh * 0.5, tw, bh, big ? 7 : 3, '#fff', INK, big ? 5 : 3); }
-  c.restore(); label(c, String(n), x, top + (big ? 40 : 26), big ? 80 : w < 120 ? 44 : 60, n === S.v.top && n ? '#ffe27a' : '#fff', S.px);
+  label(c, String(n), x, top + (big ? 40 : 26), big ? 80 : w < 120 ? 44 : 60, n === S.v.top && n ? '#ffe27a' : '#fff', S.px);
 }
 export default {
   bg: '#5b7bd5', follow: true, focus: () => [280, 482], // liten skärm: visa det egna tornet stort

@@ -1,4 +1,4 @@
-import { INK, CREAM, box, circle, text, wrap } from '../art.js';
+import { INK, CREAM, box, heart, text, wrap } from '../art.js';
 import { crowd, bodyR } from '../stage.js';
 export default {
   bg: '#33415f',
@@ -10,7 +10,7 @@ export default {
       text(c, t, x + 385, 565, 170, { fill: pit ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.55)' });
     }
     c.strokeStyle = INK; c.lineWidth = 10; c.strokeRect(30, 250, 1540, 630); c.fillStyle = INK; c.fillRect(794, 250, 12, 630);
-    crowd(c, S, r, { extra: (i, x, y, p) => { for (let k = 0; k < p[5]; k++) circle(c, x + (k - (p[5] - 1) / 2) * 20, y - r * 2.25, 8, '#ff5a43', INK, 3); } });
+    crowd(c, S, r, { extra: (i, x, y, p) => { for (let k = 0; k < p[5]; k++) heart(c, x + (k - (p[5] - 1) / 2) * 20, y - r * 2.25, 8); } });
     box(c, 230, 12, 1340, 218, 34, CREAM, INK, 8); wrap(c, s.q, 900, 112, 1240, 170, 74);
     if (show) { box(c, 700, 178, 400, 104, 52, s.k ? '#1f9d58' : '#e5432e', '#fff', 8); text(c, s.k ? 'SANT!' : 'BLUFF!', 900, 232, 78, { fill: '#fff' }); }
     S.v.dur = Math.max(S.v.dur || 1, S.s.l); if (!show) { box(c, 270, 200, 1260, 18, 9, 'rgba(29,34,51,.2)'); box(c, 270, 200, Math.max(18, 1260 * S.s.l / S.v.dur), 18, 9, '#ff5a43'); }
