@@ -1,0 +1,78 @@
+// Handkontrollen: olika knappar beroende på minispel. send(händelse, data) skickar till servern.
+import { OPT, TEAM } from './art.js';
+import { sfx } from './audio.js';
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const svg = (d) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  up: '<path d="M32 54V12M14 30 32 12l18 18"/>', dash: '<path d="M8 20h18M8 32h26M8 44h18M38 14l18 18-18 18"/>', run: '<circle cx="38" cy="11" r="6" fill="currentColor" stroke="none"/><path d="M34 24 22 28l-6 10M34 24l-6 16 12 8v12M28 40l-6 10H10M36 28l8 6h8"/>', throw: '<circle cx="46" cy="18" r="10" fill="currentColor" stroke="none"/><path d="M8 54 32 32M8 38l12-10M24 56l12-10"/>',
+  kick: '<circle cx="32" cy="32" r="22"/><path d="m32 22 10 7-4 12H26l-4-12Z" fill="currentColor"/>', pull: '<path d="M54 32H12M28 14 10 32l18 18"/>', bang: '<path d="M32 8v30"/><circle cx="32" cy="54" r="4.5" fill="currentColor" stroke="none"/>', drop: '<path d="M32 8v28M18 24l14 14 14-14M10 54h44"/>', stop: '<rect x="14" y="14" width="36" height="36" rx="5" fill="currentColor"/>',
+};
+const buzz = (p) => { try { navigator.vibrate?.(p); } catch {} };
+
+export class Pads {
+  constructor(root, send, who = () => '') {
+    this.who = who;
+    this.root = root; this.send = send; this.p = null; this.keys = new Set(); this.axis = [0, 0]; this.sent = [0, 0]; this.sentAt = 0; this.down = false;
+    addEventListener('keydown', (e) => this.key(e, true)); addEventListener('keyup', (e) => this.key(e, false));
+    addEventListener('blur', () => { this.keys.clear(); this.steer(); this.press(false); });
+    root.addEventListener('contextmenu', (e) => e.preventDefault());
+    setInterval(() => this.flush(), 40);
+  }
+  get live() { return this.p && !this.root.closest('[hidden]'); }
+  key(e, d) {
+    if (!this.live || e.target.matches?.('input,textarea')) return; const k = e.key.toLowerCase(), t = this.p.type;
+    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(k) && (t === 'stick' || t === 'steer')) { e.preventDefault(); if (d) this.keys.add(k); else this.keys.delete(k); this.steer(); } else if ((k === ' ' || k === 'enter' || (t === 'button' && k === 'arrowup')) && (t === 'button' || t === 'stick')) { e.preventDefault(); if (!e.repeat) this.press(d); } else if (d && !e.repeat && t === 'choice' && /^[1-9]$/.test(k)) this.root.querySelectorAll('.opt')[k - 1]?.click();
+  }
+  steer() { const h = (...a) => a.some((k) => this.keys.has(k)); this.axis = [(h('arrowright', 'd') ? 1 : 0) - (h('arrowleft', 'a') ? 1 : 0), (h('arrowdown', 's') ? 1 : 0) - (h('arrowup', 'w') ? 1 : 0)]; this.knob(); this.flush(true); }
+  // Högst 25 gånger i sekunden, men direkt när man släpper
+  flush(now) { const [x, y] = this.axis, [a, b] = this.sent; if (Math.abs(x - a) < 0.04 && Math.abs(y - b) < 0.04 && !(x === 0 && y === 0 && (a || b))) return; if (!now && performance.now() - this.sentAt < 38) return; this.sent = [x, y]; this.sentAt = performance.now(); this.send('m', { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }); }
+  press(d) { if (d === this.down) return; this.down = d; this.send('b', { d: d ? 1 : 0 }); this.root.querySelector('.bigbtn,.actbtn')?.classList.toggle('on', d); if (d) buzz(12); }
+  knob() { if (this.kn) this.kn.style.transform = `translate(${this.axis[0] * 46}%,${this.axis[1] * 46}%)`; }
+  clear() { this.show(null); }
+
+  show(p) {
+    const old = this.p; this.p = p; this.root.dataset.type = p?.type || '';
+    document.body.dataset.pad = !p ? '' : ['stick', 'steer', 'button'].includes(p.type) ? 'over' : p.type === 'msg' ? 'msg' : 'panel';
+    if (p && old && p.type === old.type && p.key !== undefined && p.key === old.key && p.type === 'choice') return this.updChoice(p);
+    clearInterval(this.auto); this.axis = [0, 0]; this.keys.clear(); if (this.down) { this.down = false; this.send('b', { d: 0 }); } this.flush(true); this.kn = null; this.root.innerHTML = ''; this.root.className = p?.tone ? 'tone-' + p.tone : ''; this.root.style.removeProperty('--team');
+    if (!p) return; if (p.team !== undefined) this.root.style.setProperty('--team', TEAM[p.team]);
+    if (p.type === 'msg' && old && p.tone) buzz(p.tone === 'bad' ? [60, 40, 60] : 35);
+    if (p.type === 'steer') this.steerPad(); else this[p.type]?.(p);
+    // Handkontrollen visar vilken figur på TV:n som är din
+    const w = this.who(); if (w) { const d = el('button', 'whoami'); d.setAttribute('aria-label', 'Visa min figur på TV:n'); d.innerHTML = w; this.root.append(d); }
+    dispatchEvent(new Event('resize'));
+  }
+
+  bind(e, down, move, up) {
+    let id = null; e.addEventListener('pointerdown', (v) => { if (id !== null) return; v.preventDefault(); id = v.pointerId; try { e.setPointerCapture(id); } catch {} down(v); }); e.addEventListener('pointermove', (v) => { if (v.pointerId === id) move?.(v); });
+    const end = (v) => { if (v.pointerId === id) { id = null; up?.(v); } }; e.addEventListener('pointerup', end); e.addEventListener('pointercancel', end); e.addEventListener('lostpointercapture', end);
+  }
+  stick(p) {
+    const z = el('div', 'stickzone'), b = el('div', 'joy'), k = (this.kn = el('div', 'knob')); b.append(k); z.append(b); if (p.hint) z.append(el('p', 'hint', p.hint)); this.root.append(z); let o = null;
+    this.bind(z, (v) => { const r = z.getBoundingClientRect(); o = [v.clientX, v.clientY]; b.style.left = v.clientX - r.left + 'px'; b.style.top = v.clientY - r.top + 'px'; b.classList.add('on'); }, (v) => { const R = b.offsetWidth * 0.46, dx = (v.clientX - o[0]) / R, dy = (v.clientY - o[1]) / R, l = Math.hypot(dx, dy); if (l > 1.25) { o[0] += (dx / l) * (l - 1.25) * R; o[1] += (dy / l) * (l - 1.25) * R; } this.axis = l < 0.14 ? [0, 0] : l > 1 ? [dx / l, dy / l] : [dx, dy]; this.knob(); this.flush(); }, () => { this.axis = [0, 0]; this.knob(); this.flush(true); b.classList.remove('on'); b.style.left = b.style.top = ''; });
+    if (p.btn) { const a = el('button', 'actbtn'); a.innerHTML = svg(ICON[p.icon] || ICON.dash); a.append(el('span', '', p.btn)); this.bind(a, () => this.press(true), null, () => this.press(false)); const w = el('div', 'actzone'); w.append(a); this.root.append(w); }
+  }
+  button(p) { const b = el('button', 'bigbtn'); b.innerHTML = svg(ICON[p.icon] || ICON.up); b.append(el('span', '', p.label)); if (p.sub) b.append(el('small', '', p.sub)); this.bind(b, () => this.press(true), null, () => this.press(false)); this.root.append(b); }
+  msg(p) { const d = el('div', 'msg'); d.append(el('b', '', p.big)); if (p.text) d.append(el('p', '', p.text)); this.root.append(d); }
+
+  choice(p) {
+    if (p.q) this.root.append((this.qe = el('p', 'q', p.q))); const g = el('div', 'opts ' + p.style); g.style.setProperty('--cols', p.cols); g.style.setProperty('--rows', Math.ceil(p.opts.length / p.cols));
+    p.opts.forEach((o, i) => { const b = el('button', 'opt', o); if (p.style.startsWith('color')) b.style.setProperty('--c', OPT[i]); b.onclick = () => { if (this.cool > performance.now()) return; buzz(12); sfx('pop'); this.send('a', { v: i }); }; g.append(b); }); this.root.append(g); this.cool = 0; if (p.done) this.gone(p);
+  }
+  gone(p) { this.root.querySelectorAll('.opt').forEach((b) => b.classList.toggle('done', +b.textContent <= p.done)); }
+  updChoice(p) { if (p.done !== undefined) this.gone(p); if (this.qe && p.q) this.qe.textContent = p.q; if (p.bad !== undefined) { const b = this.root.querySelectorAll('.opt')[p.bad]; b?.classList.add('bad'); buzz([60, 40, 60]); this.cool = performance.now() + p.cool; this.root.classList.add('frozen'); setTimeout(() => { this.root.classList.remove('frozen'); if (this.p === p && this.qe) this.qe.textContent = p.q0 || p.q; }, p.cool); } }
+  number(p) {
+    const v = el('output', 'num', '?'), s = el('input'); s.type = 'range'; s.min = p.min; s.max = p.max; s.value = Math.round(p.max / 3); s.setAttribute('aria-label', p.q); const ok = el('button', 'btn big', 'Lås gissningen'); ok.disabled = true; const set = () => { v.textContent = s.value; ok.disabled = false; }; s.oninput = set;
+    const r = el('div', 'numrow'); for (const d of [-1, 1]) { const b = el('button', 'btn alt', d < 0 ? '–' : '+'); b.onclick = () => { s.value = +s.value + d; set(); }; r.append(b); if (d < 0) r.append(v); } ok.onclick = () => this.send('a', { v: +s.value }); this.root.append(el('p', 'q', p.q), r, s, ok);
+  }
+}
+Pads.prototype.steerPad = function () { const st = [0, 0]; ['left', 'right'].forEach((k, i) => { const b = el('button', 'steer ' + k); b.innerHTML = svg(i ? '<path d="m22 8 26 24-26 24"/>' : '<path d="M42 8 16 32l26 24"/>'); b.setAttribute('aria-label', i ? 'Höger' : 'Vänster'); const go = (v) => { st[i] = v; b.classList.toggle('on', !!v); this.axis = [st[1] - st[0], 0]; this.flush(true); if (v) buzz(8); }; this.bind(b, () => go(1), null, () => go(0)); this.root.append(b); }); };
+
+// Bild på introskärmen: så här styr du
+export function padPicture(type) {
+  const P = {
+    stick: ['<circle cx="52" cy="50" r="30" class="a"/><circle cx="62" cy="42" r="15" class="b mv"/><circle cx="150" cy="50" r="24" class="c"/>', 'Dra för att springa. Knappen gör något extra.'], button: ['<circle cx="100" cy="50" r="36" class="c pr"/>', 'En enda stor knapp.'], steer: ['<rect x="18" y="16" width="76" height="68" rx="16" class="c"/><rect x="106" y="16" width="76" height="68" rx="16" class="c"/><path d="M66 32 46 50l20 18M134 32l20 18-20 18" class="l"/>', 'Vänster och höger.'],
+    choice: ['<rect x="24" y="12" width="152" height="20" rx="8" class="c"/><rect x="24" y="40" width="152" height="20" rx="8" class="b"/><rect x="24" y="68" width="152" height="20" rx="8" class="a"/>', 'Välj ett av svaren.'], number: ['<path d="M24 60h152" class="l"/><circle cx="96" cy="60" r="17" class="c"/>', 'Dra till din gissning.'],
+  };
+  const [d, t] = type === 'stick0' ? ['<circle cx="100" cy="50" r="36" class="a"/><circle cx="112" cy="40" r="17" class="b mv"/>', 'Dra för att springa.'] : P[type]; const vb = { button: '58 8 84 84', stick0: '64 14 72 72' }[type] || (type === 'stick' ? '18 14 160 72' : '14 4 172 92'); return `<svg viewBox="${vb}" aria-hidden="true">${d}</svg><span>${t}</span>`;
+}

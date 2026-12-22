@@ -1,0 +1,15 @@
+import { INK, box, circle, text, star, TEAM, MUSTARD } from '../art.js';
+import { crowd } from '../stage.js';
+import { rad } from './sumo.js';
+export default {
+  bg: '#3fa35b', follow: true, lerp: ['p', 'q'],
+  ev(e, S) { if (e.k === 'kick') { S.sfx('kick'); S.fx.ring(e.x, e.y, '#fff', 60, 0.25); } if (e.k === 'tap') S.sfx('bump'); if (e.k === 'dash') S.sfx('dash'); if (e.k === 'goal') { S.sfx('goal'); S.v.goal = 1.3; S.v.gt = e.t; S.fx.burst(e.x, e.y, [TEAM[e.t], '#fff', MUSTARD], 50, 620, { k: 'conf', l: 1.3, r: 12 }); } },
+  draw(c, S) {
+    const { team, box: [x0, y0, x1, y1], gh } = S.init, cy = (y0 + y1) / 2;
+    S.cache('bg', (c) => { c.fillStyle = '#3fa35b'; c.fillRect(0, 0, 1600, 900); for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? '#4bb268' : '#45aa61'; c.fillRect(x0 + i * 142, y0, 142, y1 - y0); } for (const [x, t] of [[x0 - 62, 0], [x1, 1]]) { box(c, x, cy - gh, 62, gh * 2, 8, 'rgba(255,255,255,.3)', INK, 7); c.strokeStyle = '#fff'; c.lineWidth = 2; for (let y = cy - gh + 14; y < cy + gh; y += 20) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + 62, y); c.stroke(); } c.fillStyle = TEAM[t]; c.fillRect(t ? x1 - 5 : x0 - 5, cy - gh, 11, gh * 2); } c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 7; c.strokeRect(x0, y0, x1 - x0, y1 - y0); c.beginPath(); c.moveTo(800, y0); c.lineTo(800, y1); c.stroke(); circle(c, 800, cy, 115, null, 'rgba(255,255,255,.85)', 7); });
+    crowd(c, S, rad(S), { team });
+    S.s.q.forEach(([x, y], i) => { const k = 'r' + i; S.v[k] = (S.v[k] || 0) + (x - (S.v[k + 'x'] ?? x)) / 32; S.v[k + 'x'] = x; c.fillStyle = 'rgba(29,34,51,.25)'; c.beginPath(); c.ellipse(x + 3, y + 29, 30, 10, 0, 0, 7); c.fill(); circle(c, x, y, 32, '#fff', INK, 6); c.save(); c.translate(x, y); c.rotate(S.v[k]); star(c, 0, 0, 16, INK, null, 0, 5, 0.75); for (let a = 0; a < 5; a++) { c.rotate(1.2566); c.fillStyle = INK; c.fillRect(-2.5, -27, 5, 12); } c.restore(); });
+    box(c, 620, 6, 360, 92, 30, '#fff1d6', INK, 7); text(c, String(S.s.s[0]), 705, 56, 84, { fill: TEAM[0] }); text(c, '–', 800, 50, 60); text(c, String(S.s.s[1]), 895, 56, 84, { fill: TEAM[1] });
+    if (S.v.goal > 0) { S.v.goal -= S.dt; const [vx, vy, z] = S.view, k = S.zoom ? 0.45 / z * 0.9 : 1; text(c, 'MÅÅÅL!', vx, vy, 210 * k * (1 + 0.1 * Math.sin(S.t * 20)), { fill: TEAM[S.v.gt], stroke: '#fff', sw: 34 * k }); }
+  },
+};

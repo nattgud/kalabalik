@@ -1,0 +1,177 @@
+// Klienten: start, lobby, TV-skärm och matchens skärmar
+import { io } from '../vendor/socket.io.esm.min.js';
+import { SOCKET_URL, SOCKET_PATH } from './config.js';
+import { faceURL, Fx, COLORS } from './art.js';
+import { Stage, Demo, thumb } from './stage.js';
+import { Pads, padPicture } from './pads.js';
+import { sfx, music, unlock, isMuted, setMuted } from './audio.js';
+
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const q = new URLSearchParams(location.search), TV = q.has('tv'), SLOT = q.get('slot') || '';
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k, d = '') { try { return localStorage.getItem('kalabalik.' + k + SLOT) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kalabalik.' + k + SLOT, v); } catch {} } };
+let cid = store.get('cid'); if (!cid) { cid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); store.set('cid', cid); }
+const app = { room: null, me: 0, code: null, scene: null, cat: {}, list: [], demo: null, base: location.origin + location.pathname, joined: false };
+document.body.classList.toggle('tv', TV);
+
+const sock = io(SOCKET_URL || undefined, { path: SOCKET_PATH, transports: ['websocket', 'polling'], reconnectionDelayMax: 3000 });
+const call = (ev, d = {}) => new Promise((res) => sock.timeout(8000).emit(ev, d, (e, r) => res(e ? { ok: false, error: 'Servern svarar inte. Försök igen.' } : r || { ok: false })));
+const stage = new Stage($('#cv'), { maxPx: TV ? 1 : 2 });
+const pads = new Pads($('#pad'), (ev, d) => sock.emit(ev, d), () => { const m = me(); return !watching() && m ? `<img src="${faceURL(m.c, m.h)}" alt=""><b>${esc(m.name)}<small>Var är jag?</small></b>` : ''; });
+const player = (id) => app.room?.players.find((p) => p.id === id), me = () => player(app.me), isHost = () => !!app.me && app.room?.host === app.me;
+const watching = () => TV || !!app.scene?.watch;
+
+// ---------- Skärmar ----------
+function screen(id) { for (const s of $$('.screen')) s.hidden = s.id !== 's-' + id; app.scr = id; document.body.dataset.s = id; $('#menubtn').hidden = !app.me || TV || id === 'menu'; if (id !== 'play') { stage.close(); pads.clear(); } if (id !== 'intro' && id !== 'menu') stopDemo(); scrollTo(0, 0); $('#s-' + id).scrollTop = 0; }
+function stopDemo() { app.demo?.stop(); app.demo = null; }
+async function runDemo(cv, id) { stopDemo(); const d = (app.demo = new Demo(cv, { maxPx: TV ? 1 : 1.5 })); try { await d.start(id); } catch (e) { console.error(e); } }
+const face = (p, mood) => `<img src="${faceURL(p.c, p.h, mood)}" alt="">`;
+const ord = (n) => n + (n % 10 === 1 || n % 10 === 2 ? (n % 100 === 11 || n % 100 === 12 ? ':e' : ':a') : ':e');
+let lead = 0;
+async function wake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && app.room) wake(); });
+
+// ---------- Rum ----------
+async function enter(ev, extra = {}) {
+  const name = $('#m-name').value.trim() || store.get('name'); if (!name) { $('#m-err').textContent = 'Skriv ditt namn först.'; $('#m-name').focus(); return; }
+  store.set('name', name); unlock(); const look = store.get('look'), [c, h] = look ? look.split(',').map(Number) : [];
+  const r = await call(ev, { cid, name, c, h, view: store.get('view', 'tv'), ...extra });
+  if (!r.ok) { $('#m-err').textContent = r.error || 'Det gick inte.'; if (app.scr !== 'menu') menu(); return; }
+  app.me = r.id; app.code = r.code; app.joined = true; document.body.classList.toggle('ishost', isHost()); $('#m-err').textContent = ''; $('#sheet').close?.();
+  const u = new URLSearchParams(location.search); u.set('room', r.code); history.replaceState(null, '', '?' + u); wake(); if (app.scene) onScene(app.scene);
+}
+function menu(msg) { app.me = 0; app.room = null; app.code = null; app.scene = null; app.joined = false; const u = new URLSearchParams(location.search); u.delete('room'); history.replaceState(null, '', location.pathname + (u.size ? '?' + u : '')); screen('menu'); music(null); runDemo($('#menu-demo'), ['guld', 'sumo', 'farg', 'bomb'][Math.floor(Math.random() * 4)]); if (msg) $('#m-err').textContent = msg; }
+$('#m-name').value = store.get('name'); $('#m-name').oninput = () => { $('#m-err').textContent = ''; };
+$('#m-create').onclick = () => enter('create');
+$('#m-join').onsubmit = (e) => { e.preventDefault(); const c = $('#m-code').value.trim(); if (c.length !== 4) { $('#m-err').textContent = 'Koden har fyra bokstäver.'; return; } enter('join', { code: c }); };
+
+sock.on('connect', async () => {
+  $('#net').hidden = true;
+  if (TV) { const r = await call('tv', { code: app.code || q.get('tv') || '' }); if (r.ok) { app.code = r.code; history.replaceState(null, '', '?tv=' + r.code); } return; }
+  const code = app.code || q.get('room'); if (!code) { if (!app.scr) menu(); return; }
+  $('#m-code').value = code.toUpperCase(); if (store.get('name')) await enter('join', { code }); else { if (!app.scr) menu(); $('#m-err').textContent = `Skriv ditt namn för att gå med i rum ${code.toUpperCase()}.`; $('#m-name').focus(); }
+});
+sock.on('disconnect', () => { $('#net').hidden = false; });
+sock.on('connect_error', () => { $('#net').hidden = false; if (!app.scr && !TV) menu(); });
+sock.on('hb', (cb) => cb?.());
+sock.on('kicked', (d) => menu(d.why));
+sock.on('catalog', (c) => { app.list = c; app.cat = Object.fromEntries(c.map((g) => [g.id, g])); if (app.scr === 'lobby') lobby(); });
+sock.on('room', (r) => { const n = app.room?.players.length || 0; app.room = r; document.body.classList.toggle('ishost', isHost()); if (r.players.length > n && r.ph === 'lobby' && (TV || !r.tv)) sfx('pop'); if (r.ph === 'lobby') { if (TV) tvLobby(); else if (app.scr === 'lobby') lobby(); } if (app.scr === 'final') finalWait(); });
+sock.on('scene', (s) => onScene(s));
+sock.on('s', (s) => { if (app.scr === 'play') stage.push(s); });
+sock.on('ev', (l) => stage.events(l));
+sock.on('pad', (p) => { if (app.scr === 'play') pads.show(p); else app.latePad = p; });
+sock.on('ping', (i) => { if (app.scr === 'play') stage.ping(i); });
+sock.on('over', () => { if (!TV) pads.show({ type: 'msg', big: 'Slut!', text: 'Räknar poäng …' }); if (watching()) { banner('SLUT!'); sfx('over'); } });
+sock.on('ready', (d) => { $('#i-count').textContent = `${d.r} av ${d.n} är redo`; });
+sock.on('votes', (d) => $$('#v-opts button').forEach((b, i) => { b.querySelector('.n').textContent = d.c[i] || ''; }));
+
+function onScene(s) {
+  app.scene = s; document.body.classList.toggle('ctrl', !TV && !s.watch && !!app.room?.tv); if (!TV && !app.me) return;
+  const snd = watching();
+  if (s.ph === 'lobby') { screen(TV ? 'tv' : 'lobby'); if (TV) tvLobby(); else lobby(); music(snd ? 'lobby' : null); } else if (s.ph === 'vote') vote(s); else if (s.ph === 'intro') intro(s); else if (s.ph === 'play') play(s); else if (s.ph === 'result') result(s); else if (s.ph === 'final') final(s);
+}
+
+// ---------- Lobby ----------
+const tag = (p) => `<div class="p${p.on ? '' : ' off'}${p.id === app.me ? ' me' : ''}" ${isHost() && p.id !== app.me ? `data-kick="${p.id}" title="Ta bort ${esc(p.name)}"` : ''}>${face(p)}<b>${esc(p.name)}</b>${p.id === app.room.host ? '<i>Värd</i>' : p.bot ? '<i>Bot</i>' : ''}</div>`;
+function lobby() {
+  const r = app.room, m = me(); if (!r || !m) return; const st = r.settings;
+  $('#l-code').textContent = r.code; $('#l-me').src = faceURL(m.c, m.h, 'happy'); $('#l-players').innerHTML = r.players.map(tag).join('');
+  const on = r.players.filter((p) => p.on || p.bot).length; $('#l-start').disabled = on < 2;
+  $('#l-wait').textContent = isHost() ? (on < 2 ? 'Bjud in någon, eller lägg till en bot.' : `${on} spelare är med.`) : `Väntar på att ${player(r.host)?.name || 'värden'} startar.`;
+  for (const b of $$('#l-rounds button')) b.classList.toggle('sel', +b.dataset.r === st.rounds); for (const b of $$('#l-mode button')) b.classList.toggle('sel', b.dataset.m === st.mode);
+  if (!$('#l-games').children.length && app.list.length) { $('#l-games').innerHTML = app.list.map((g) => `<div class="g" data-id="${g.id}"><button class="tog" aria-pressed="true"><img alt=""><b>${esc(g.name)}</b><small>${['', 'Lätt', 'Medel', 'Svårt'][g.level]}${g.team ? ' · lag' : ''}${g.min > 2 ? ` · minst ${g.min}` : ''}</small></button><button class="one host" aria-label="Spela bara ${esc(g.name)}">▶</button></div>`).join(''); thumbs(); }
+  for (const e of $$('#l-games .g')) { const off = st.off.includes(e.dataset.id); e.classList.toggle('off', off); e.firstChild.setAttribute('aria-pressed', !off); }
+  tvBox();
+}
+async function thumbs() { for (const e of $$('#l-games .g')) { await new Promise((f) => setTimeout(f, 30)); const u = await thumb(e.dataset.id); if (u) e.querySelector('img').src = u; } }
+$('#l-games').onclick = async (e) => { const g = e.target.closest('.g'); if (!g || !isHost()) return; const id = g.dataset.id; if (e.target.closest('.one')) return begin(id); const s = new Set(app.room.settings.off); if (s.has(id)) s.delete(id); else s.add(id); sock.emit('set', { off: [...s] }); };
+$('#l-players').onclick = (e) => { const k = e.target.closest('[data-kick]'); if (!k) return; const p = player(+k.dataset.kick); if (p?.bot || confirm(`Ta bort ${p?.name} från rummet?`)) sock.emit('kick', { id: +k.dataset.kick }); };
+$('#l-rounds').onclick = (e) => e.target.dataset.r && sock.emit('set', { rounds: +e.target.dataset.r }); $('#l-mode').onclick = (e) => e.target.dataset.m && sock.emit('set', { mode: e.target.dataset.m });
+$('#l-bots').onclick = (e) => e.target.dataset.bot && sock.emit('bots', { n: +e.target.dataset.bot });
+const look = async (d) => { const r = await call('look', d); if (r.ok && r.c !== undefined) store.set('look', `${r.c},${r.h}`); }; for (const b of $$('.arrow')) b.onclick = () => look({ c: +b.dataset.c }); $('#l-hat').onclick = () => look({ h: 1 });
+async function begin(id) { unlock(); const r = await call('start', id ? { id } : {}); $('#l-err').textContent = r.ok ? '' : r.error || ''; }
+$('#l-start').onclick = () => begin();
+const roomUrl = () => `${app.base}?room=${app.room.code}`;
+$('#l-share').onclick = async () => { const url = roomUrl(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: 'Kalabalik', text: `Spela Kalabalik med mig! Kod: ${app.room.code}`, url }); await navigator.clipboard.writeText(url); $('#l-share').textContent = 'Länken är kopierad'; } catch (e) { if (e?.name !== 'AbortError') $('#l-share').textContent = url; } setTimeout(() => { $('#l-share').textContent = 'Bjud in'; }, 2500); };
+for (const b of $$('#l-view button')) b.onclick = () => setView(b.dataset.view); function setView(v) { store.set('view', v); sock.emit('view', { v }); tvBox(); }
+
+// ---------- TV: Google Cast via den publika mottagaren DashCast ----------
+const cast = { ctx: null, ok: false };
+if (!TV && window.chrome && !/iPhone|iPad|iPod/.test(navigator.userAgent)) { window.__onGCastApiAvailable = (ok) => { if (!ok || !window.cast?.framework) return; const f = window.cast.framework; cast.ctx = f.CastContext.getInstance(); cast.ctx.setOptions({ receiverApplicationId: '84912283', autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED }); cast.ctx.addEventListener(f.CastContextEventType.CAST_STATE_CHANGED, tvBox); cast.ok = true; tvBox(); }; const s = document.createElement('script'); s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; document.head.append(s); }
+function tvBox() {
+  if (!app.room) return; const st = cast.ok && cast.ctx.getCastState(), can = cast.ok && st !== window.cast.framework.CastState.NO_DEVICES_AVAILABLE, tv = app.room.tv > 0, v = store.get('view', 'tv'); $('#l-cast').hidden = !can || tv; $('#l-view').hidden = !tv; for (const b of $$('#l-view button')) b.classList.toggle('sel', b.dataset.view === v);
+  $('#l-tv').innerHTML = tv ? (v === 'tv' ? 'En TV är ansluten. Mobilen blir handkontroll.' : 'En TV är ansluten, men du ser spelet här.') : `${can ? 'Eller öppna' : 'Vill ni spela på en TV? Öppna'} <b>${esc(app.base.replace(/^https?:\/\//, ''))}?tv=${app.room.code}</b> i TV:ns webbläsare.`;
+}
+$('#l-cast').onclick = async () => { try { if (!cast.ctx.getCurrentSession()) await cast.ctx.requestSession(); const s = cast.ctx.getCurrentSession(); if (!s) return; await s.sendMessage('urn:x-cast:com.madmod.dashcast', { url: `${app.base}?tv=${app.room.code}`, force: true, reload: false, reload_time: 0 }); $('#l-tv').textContent = 'Startar på TV:n …'; } catch (e) { if (e !== 'cancel' && e !== window.chrome?.cast?.ErrorCode?.CANCEL) $('#l-tv').textContent = `Det gick inte att starta på TV:n (${e?.message || e}).`; } };
+function tvLobby() {
+  const r = app.room; if (!r || app.scr !== 'tv') return; const u = `${app.base}?room=${r.code}`; $('#t-code').textContent = r.code; $('#t-url').textContent = app.base.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  if (app.qr !== u) { app.qr = u; try { const k = window.qrcode(0, 'M'); k.addData(u); k.make(); $('#t-qr').innerHTML = k.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { console.error(e); } }
+  const n = r.players.length; $('#t-count').textContent = n ? `${n} ${n === 1 ? 'spelare' : 'spelare'} är här` : 'Kom och spela!'; $('#t-players').innerHTML = r.players.map(tag).join(''); $('#t-players').dataset.n = n > 18 ? 'xl' : n > 8 ? 'l' : ''; $('#t-hint').textContent = n < 2 ? 'Det behövs minst två spelare.' : `${player(r.host)?.name || 'Värden'} startar från sin mobil.`;
+}
+
+// ---------- Matchen ----------
+const roundText = (s) => (s.rounds > 1 ? `Runda ${s.round} av ${s.rounds}${s.final ? ' · dubbla poäng!' : ''}` : 'Ett enda spel');
+function vote(s) { screen('vote'); music(watching() ? 'tank' : null); $('#v-round').textContent = roundText(s); $('#v-opts').innerHTML = s.opts.map((id, i) => `<button data-i="${i}" ${TV ? 'disabled' : ''}><img alt=""><b>${esc(app.cat[id].name)}</b><small>${esc(app.cat[id].rule)}</small><span class="n"></span></button>`).join(''); s.opts.forEach(async (id, i) => { const u = await thumb(id), b = $$('#v-opts img')[i]; if (b && u) b.src = u; }); }
+$('#v-opts').onclick = (e) => { const b = e.target.closest('button'); if (!b || TV) return; sock.emit('vote', { i: +b.dataset.i }); for (const x of $$('#v-opts button')) x.classList.toggle('sel', x === b); sfx('pop'); };
+
+function intro(s) {
+  screen('intro'); const g = app.cat[s.id], w = watching(); music(w ? (['quiz', 'klurigt', 'socialt', 'tajming'].includes(g.cat) ? 'tank' : ['fart', 'bana'].includes(g.cat) ? 'fart' : 'arena') : null);
+  const m = me(); $('#i-you').innerHTML = m && !TV ? `${face(m, 'happy')}<b>Det här är du</b>` : '';
+  $('#i-round').textContent = roundText(s); $('#i-name').textContent = g.name; $('#i-rule').textContent = g.rule; $('#i-pad').innerHTML = padPicture(g.pad === 'stick' && ['farg', 'symbolgolv'].includes(g.id) ? 'stick0' : g.pad); $('#i-ready').hidden = TV; $('#i-ready').disabled = false; $('#i-ready').textContent = 'Redo!'; $('#i-count').textContent = TV ? 'Tryck Redo på mobilen' : '';
+  const still = s.id === 'quiz'; $('#i-demo').hidden = still; $('#i-img').hidden = !still; stopDemo(); if (still) thumb(s.id).then((u) => { $('#i-img').src = u; }); else if (w) runDemo($('#i-demo'), s.id); if (w) sfx('go');
+}
+$('#i-ready').onclick = () => { sock.emit('ready', {}); $('#i-ready').disabled = true; $('#i-ready').textContent = 'Väntar på de andra …'; };
+
+$('#pad').addEventListener('click', (e) => { if (e.target.closest('.whoami')) { sock.emit('ping', {}); sfx('pop'); } });
+function play(s) {
+  screen('play'); const seat = s.seats.findIndex((p) => p.id === app.me); document.body.classList.toggle('nostage', !watching()); $('#h-banner').hidden = true; lead = 99;
+  if (watching()) stage.open(s, seat); pads.show(app.latePad && seat >= 0 ? app.latePad : seat < 0 && !TV ? s.duel ? { type: 'msg', big: 'Avgörande!', text: `${s.seats.length} ligger lika. Först att trycka vinner.` } : { type: 'msg', big: 'Du är med snart', text: 'Du får vara med i nästa minispel.' } : null); app.latePad = null; if (TV) pads.show(null); requestAnimationFrame(() => stage.S && stage.resize());
+}
+let bt = 0; function banner(t, who) { const b = $('#h-banner'); b.innerHTML = (who ? face(who, 'happy') : '') + esc(t); b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; clearTimeout(bt); bt = setTimeout(() => { b.hidden = true; }, 1900); } stage.onBanner = banner;
+
+function result(s) {
+  screen('result'); const mine = s.rows.find((r) => r.id === app.me), g = app.cat[s.id]; $('#r-round').textContent = `${g.name}${s.mul > 1 ? ' · dubbla poäng' : ''}`; $('#r-title').textContent = 'Resultat'; music(watching() ? 'lobby' : null);
+  const m = $('#r-me'); m.hidden = !mine; if (mine) { const p = me(); m.innerHTML = `${face(p, mine.place <= Math.ceil(s.rows.length / 2) ? 'happy' : 'ok')}<div><b>${ord(mine.place)} plats</b><small>${esc(mine.note)}</small></div><strong>+${mine.pts}</strong>`; } if (watching()) sfx('win');
+  const rows = (list, f) => { const cols = TV && list.length > 24 ? 4 : list.length > 16 ? 3 : list.length > 8 ? 2 : 1; $('#r-list').className = 'rows n' + cols; $('#r-list').style.setProperty('--rows', Math.ceil(list.length / cols)); $('#r-list').innerHTML = list.map((r, i) => { const p = player(r.id) || { c: 0, h: 0, name: '–' }; return `<div class="r${r.id === app.me ? ' me' : ''}${r.place === 1 ? ' first' : ''}" style="--i:${i}">${f(r, p)}</div>`; }).join(''); };
+  rows(s.rows, (r, p) => `<i>${r.place}</i>${face(p, r.place === 1 ? 'happy' : 'ok')}<b>${esc(p.name)}</b><small>${esc(r.note)}</small><strong>+${r.pts}</strong>`); clearTimeout(app.rt);
+  if (s.rounds > 1 && (s.left || 9e3) > 6000) app.rt = setTimeout(() => { if (app.scene !== s) return; const t = [...s.rows].sort((a, b) => b.total - a.total); t.forEach((r) => { r.place = 1 + t.filter((x) => x.total > r.total).length; }); $('#r-title').textContent = 'Ställningen'; $('#r-round').textContent = roundText(s); rows(t, (r, p) => `<i>${r.place}</i>${face(p, r.place === 1 ? 'happy' : 'ok')}<b>${esc(p.name)}</b><small></small><strong>${r.total}</strong>`); const x = t.find((r) => r.id === app.me); if (x) m.innerHTML = `${face(me(), 'ok')}<div><b>${ord(x.place)} totalt</b><small>efter ${s.round} av ${s.rounds} rundor</small></div><strong>${x.total}</strong>`; if (watching()) sfx('pop'); }, 5200);
+}
+$('#r-next').onclick = () => sock.emit('skip', {});
+
+let conf = null;
+function final(s) {
+  screen('final'); const w = s.rows.filter((r) => r.place === 1); $('#f-title').textContent = !s.rows.length ? 'Matchen är slut' : !s.done ? 'Matchen avbröts' : w.length > 1 ? 'Laget vinner!' : `${w[0].name} vinner!`; $('#f-podium').innerHTML = [1, 0, 2].map((i) => { const r = s.rows[i]; return r ? `<div class="pod p${r.place}">${face(r, i === 0 ? 'happy' : 'ok')}<b>${esc(r.name)}</b><div><i>${r.place}</i><small>${r.total} p</small></div></div>` : ''; }).join('');
+  const rest = s.rows.slice(3), cols = TV && rest.length > 20 ? 4 : rest.length > 12 ? 3 : rest.length > 5 ? 2 : 1; $('#f-podium').classList.toggle('low', rest.length > 12); $('#f-list').className = 'rows n' + cols; $('#f-list').style.setProperty('--rows', Math.ceil(rest.length / cols)); $('#f-list').innerHTML = rest.map((r, i) => `<div class="r${r.id === app.me ? ' me' : ''}" style="--i:${i}"><i>${r.place}</i>${face(r)}<b>${esc(r.name)}</b><small></small><strong>${r.total}</strong></div>`).join(''); finalWait(); music(watching() ? 'lobby' : null); if (watching()) sfx('win'); conf = { fx: new Fx(), t: 0, n: 0 };
+}
+function finalWait() { $('#f-wait').textContent = isHost() ? '' : `${player(app.room?.host)?.name || 'Värden'} väljer vad som händer nu.`; }
+$('#f-again').onclick = () => begin(); $('#f-lobby').onclick = () => sock.emit('lobby', {});
+
+// ---------- Meny under spelet ----------
+const sh = $('#sheet'); $('#menubtn').onclick = () => { $('#sh-title').textContent = `Rum ${app.room?.code || ''}`; $('#sh-view').hidden = !app.room?.tv; $('#sh-view').textContent = store.get('view', 'tv') === 'tv' ? 'Visa spelet på mobilen' : 'Spela på TV:n'; $('#sh-mute').textContent = isMuted() ? 'Slå på ljudet' : 'Stäng av ljudet'; const l = app.scene?.ph === 'lobby'; $('#sh-skip').classList.toggle('gone', l || app.scene?.ph === 'final'); $('#sh-stop').classList.toggle('gone', l); $('#sh-close').textContent = l ? 'Stäng' : 'Fortsätt spela'; sh.showModal(); };
+$('#sh-close').onclick = () => sh.close(); $('#sh-skip').onclick = () => { sock.emit('skip', {}); sh.close(); }; $('#sh-stop').onclick = () => { sock.emit('stop', {}); sh.close(); }; $('#sh-mute').onclick = () => { setMuted(!isMuted()); sh.close(); }; $('#sh-view').onclick = () => { setView(store.get('view', 'tv') === 'tv' ? 'phone' : 'tv'); sh.close(); }; $('#sh-leave').onclick = async () => { sh.close(); await call('leave'); menu(); };
+
+// ---------- Bildloop ----------
+let last = performance.now(), raf = 0, cnt = -1, tm = '';
+function tick(now) {
+  clearTimeout(raf); const dt = Math.max(0.001, (now - last) / 1000); last = now;
+  try {
+    if (app.scr === 'play' && stage.S) {
+      stage.frame(dt); const c = Math.ceil(stage.countdown), S = stage.S, C = $('#h-count'); if (c !== cnt) { cnt = c; C.hidden = !(c > 0); if (c > 0) { C.textContent = c; C.style.animation = 'none'; void C.offsetWidth; C.style.animation = ''; sfx('tick'); } else if (stage.total) sfx('go'); }
+      const l = S.s?.l > 0 && S.s.l < 400 && S.run ? Math.ceil(S.s.l) : 0, t = l ? String(l) : ''; if (t !== tm) { tm = t; $('#h-time').textContent = t; $('#h-time').hidden = !t; $('#h-time').classList.toggle('low', l <= 5); if (l && l <= 5 && l < lead) sfx('tick'); lead = l || 99; }
+    } else cnt = -1;
+    if (app.demo && (app.scr === 'intro' || app.scr === 'menu')) app.demo.frame(dt);
+    if (app.scr === 'final' && conf) { const cv = $('#f-cv'), c = cv.getContext('2d'); if (cv.width !== cv.clientWidth || cv.height !== cv.clientHeight) { cv.width = cv.clientWidth; cv.height = cv.clientHeight; } c.clearRect(0, 0, cv.width, cv.height); conf.t -= dt; if (conf.t <= 0 && conf.n < 40) { conf.t = 0.3; conf.n++; conf.fx.burst(Math.random() * cv.width, -20, COLORS, 12, 180, { k: 'conf', g: 260, l: 3.4, r: 9 }); } conf.fx.draw(c, Math.min(dt, 0.05), 1); }
+  } catch (e) { console.error(e); }
+  schedule();
+}
+// Vissa webbläsare (t.ex. i en iframe på en Chromecast) slutar ge bildrutor: då tar en timer över
+let rid = 0; function schedule() { cancelAnimationFrame(rid); rid = requestAnimationFrame(tick); raf = setTimeout(() => tick(performance.now()), 120); }
+addEventListener('resize', () => { if (stage.S) stage.resize(); if (app.demo?.st.S) app.demo.st.resize(); });
+if (window.ResizeObserver) new ResizeObserver(() => stage.S && stage.resize()).observe($('#stagebox'));
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlock);
+if (TV) { unlock(); wake(); screen('tv'); }
+document.fonts?.load('40px "Bagel Fat One"').catch(() => {}); document.fonts?.load('800 20px Figtree').catch(() => {});
+if (/^(localhost|127\.)/.test(location.hostname)) fetch('lan.json').then((r) => r.json()).then((d) => { if (d.host) { app.base = `http://${d.host}/`; if (TV) tvLobby(); else tvBox(); } }).catch(() => {});
+window.kalabalik = { app, stage, sock }; // för felsökning
+schedule();

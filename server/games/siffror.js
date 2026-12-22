@@ -1,0 +1,24 @@
+// Sifferjakten: tryck på talen i ordning, snabbast totalt vinner
+import { Stages, rnd, shuffle, sec } from './base.js';
+const SIZE = [[3, 12], [4, 16], [4, 20]], MAX = 30;
+export default class Siffror extends Stages {
+  static meta = { id: 'siffror', name: 'Sifferjakten', rule: 'Tryck på 1, 2, 3 och så vidare i rätt ordning. Snabbast vinner!', cat: 'fart', pad: 'choice', min: 2, level: 1 };
+  constructor(s) { super(s); this.r = 0; this.sum = s.map(() => 0); this.wins = s.map(() => 0); this.next(); }
+  next() {
+    if (this.r >= SIZE.length) return this.end(); const [c, n] = SIZE[this.r++]; this.c = c; this.m = n; this.g = shuffle([...Array(n).keys()]).map((x) => x + 1);
+    this.k = this.seats.map(() => 0); this.tm = this.seats.map(() => null); this.ice = this.seats.map(() => 0); this.bt = this.seats.map(() => rnd(0.4, 1.2)); this.seats.forEach((_, i) => this.tell(i)); this.stage('run', MAX, () => this.show());
+  }
+  tell(i, x) { this.pad(i, { type: 'choice', q: `Tryck på ${this.k[i] + 1}`, opts: this.g.map(String), style: 'nums', cols: this.c, key: this.r, done: this.k[i], ...x }); }
+  answer(i, v) {
+    if (this.st !== 'run' || this.tm[i] !== null || this.ice[i] > this.t || !(v >= 0 && v < this.m)) return; const x = this.g[v]; if (x <= this.k[i]) return;
+    if (x !== this.k[i] + 1) { this.ice[i] = this.t + 0.9; return this.tell(i, { bad: v, cool: 900 }); }
+    if (++this.k[i] < this.m) return this.tell(i);
+    this.tm[i] = Math.max(0.1, this.now - this.stStart); const first = this.tm.filter((y) => y !== null).length === 1; if (first) { this.wins[i]++; this.stEnd = Math.min(this.stEnd, this.t + 10); }
+    this.pad(i, { type: 'msg', tone: 'good', big: first ? 'Först!' : 'Klar!', text: sec(this.tm[i], 2) }); this.ev('done', { i }); if (this.tm.every((y) => y !== null)) this.hurry(0.8);
+  }
+  bot(i, sk) { if (this.st === 'run' && this.tm[i] === null && this.stT > this.bt[i]) { this.bt[i] = this.stT + rnd(0.35, 1.3 - sk * 0.6); this.answer(i, this.g.indexOf(this.k[i] + 1)); } }
+  // Den som inte hann klart får rundans tid plus tillägg för varje tal som saknas
+  show() { this.tm.forEach((y, i) => { this.sum[i] += y ?? this.stT + (this.m - this.k[i]); if (y === null) this.pad(i, { type: 'msg', tone: 'bad', big: 'Tiden är ute', text: `Du kom till ${this.k[i]} av ${this.m}.` }); }); this.ev('show'); this.stage('show', 2.8, () => this.next()); }
+  finish() { this.sum.forEach((v, i) => { this.scores[i] = -v; this.notes[i] = `${sec(v)} totalt`; }); }
+  snap() { return { st: this.st, r: this.r, m: this.m, k: this.k, tm: this.tm.map((y) => (y === null ? null : Math.round(y * 100) / 100)) }; }
+}

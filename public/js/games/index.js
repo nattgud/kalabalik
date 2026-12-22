@@ -1,0 +1,26 @@
+// Hur varje minispel ritas. Samma namn som i server/games.
+import bomb from './bomb.js';
+import dragkamp from './dragkamp.js';
+import fallgolv from './fallgolv.js';
+import farg from './farg.js';
+import flaxa from './flaxa.js';
+import fotboll from './fotboll.js';
+import guld from './guld.js';
+import hinderbana from './hinderbana.js';
+import hopprep from './hopprep.js';
+import hurmanga from './hurmanga.js';
+import kurva from './kurva.js';
+import quiz from './quiz.js';
+import race from './race.js';
+import rodljus from './rodljus.js';
+import snabbdrag from './snabbdrag.js';
+import snoboll from './snoboll.js';
+import sumo from './sumo.js';
+import symbolgolv from './symbolgolv.js';
+import tiosek from './tiosek.js';
+import tornet from './tornet.js';
+import sant from './sant.js';
+import minne from './minne.js';
+import siffror from './siffror.js';
+import udda from './udda.js';
+export const DRAW = { bomb, dragkamp, fallgolv, farg, flaxa, fotboll, guld, hinderbana, hopprep, hurmanga, kurva, quiz, race, rodljus, snabbdrag, snoboll, sumo, symbolgolv, tiosek, tornet, udda, sant, minne, siffror, duell: snabbdrag };

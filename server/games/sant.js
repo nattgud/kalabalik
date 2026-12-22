@@ -1,0 +1,38 @@
+// Sant eller bluff: spring till rätt sida innan golvet öppnas på den andra
+import { Arena, Survival, R, rnd, shuffle } from './base.js';
+import { SANT } from '../data/sant.js';
+const X0 = 30, Y0 = 250, X1 = 1570, Y1 = 880, MAX = 10;
+let deck = [];
+export default class Sant extends Survival(Arena) {
+  static meta = { id: 'sant', name: 'Sant eller bluff', rule: 'Är det sant? Spring till rätt sida, för på den andra öppnas golvet!', cat: 'quiz', pad: 'stick', min: 2, level: 1 };
+  constructor(s) { super(s); this.limit = 600; this.speed = 430; this.bounce = 0.4; this.lives = s.map(() => (this.n <= 4 ? 3 : 2)); this.r = 0; if (deck.length < MAX) deck = shuffle(SANT); this.qs = deck.splice(0, MAX); this.spread(430, 280, 1170, 860); this.next(); }
+  next() {
+    if (this.r >= MAX) return this.end();
+    [this.q, this.k] = this.qs[this.r++]; this.st = 'run'; this.until = this.t + (this.r === 1 ? 9 : 8);
+    this.plan = this.seats.map((x) => { const right = Math.random() < 0.52 + x.skill * 0.33, left = !!this.k === right; return { at: this.t + rnd(0.6, 4.5), x: left ? rnd(110, 660) : rnd(940, 1490), y: rnd(Y0 + 70, Y1 - 70) }; });
+    this.alive.forEach((a, i) => { if (a) this.pad(i, { type: 'stick', hint: this.q }); }); this.ev('ask');
+  }
+  bot(i) { const p = this.plan[i]; if (!this.alive[i] || this.st !== 'run') return; if (this.t > p.at) this.go(i, p.x, p.y); else if (Math.random() < 0.1) this.move(i, rnd(-0.4, 0.4), rnd(-0.4, 0.4)); }
+  update(dt) {
+    if (this.st === 'show') for (const b of this.b) { b.mx = b.my = 0; }
+    this.physics(dt); this.walls(X0, Y0, X1, Y1);
+    if (this.t < this.until) return;
+    if (this.st === 'run') this.judge(); else if (this.aliveCount <= 1) this.end(); else this.next();
+  }
+  judge() {
+    this.st = 'show'; this.until = this.t + 3.4; const live = [...this.alive.keys()].filter((i) => this.alive[i]), wrong = live.filter((i) => (this.b[i].x < 800) !== !!this.k);
+    // Alla fel: då åker ingen ut, så att det alltid finns någon kvar som kan vinna
+    const all = wrong.length === live.length; if (all) this.ev('say', { t: 'Alla hade fel!' });
+    for (const i of live) {
+      if (!wrong.includes(i)) { this.pad(i, { type: 'msg', tone: 'good', big: 'Rätt!', text: '' }); continue; }
+      if (!all) this.lives[i]--; this.b[i].stun = 3.2; this.ev('fall', { x: R(this.b[i].x), y: R(this.b[i].y), i });
+      if (this.lives[i]) this.pad(i, { type: 'msg', tone: 'bad', big: 'Fel!', text: all ? 'Men det hade alla. Ingen åker ut.' : `${this.lives[i]} liv kvar.` }); else { this.b[i].on = false; this.out(i, 'Fel sida.'); }
+    }
+    this.ev('show');
+  }
+  edge(i) { return this.lives[i] / 10; }
+  finish() { super.finish(); this.alive.forEach((a, i) => { this.notes[i] = a ? `${this.lives[i]} liv kvar` : `Ute efter ${sec(this.outT[i] / 30)}`; }); }
+  get left() { return Math.max(0, this.until - this.t); }
+  snap() { return { p: this.bodies((b, i) => [this.lives[i]]), st: this.st, q: this.q, r: this.r, k: this.st === 'show' ? this.k : -1 }; }
+}
+const sec = (s) => `${R(s)} s`;

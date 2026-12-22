@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
+  <title>Kalabalik – partyspel för 2–32 spelare</title>
+  <meta name="description" content="Partyspel med 24 minispel. Spela på TV:n med mobilen som handkontroll, eller på varsin skärm.">
+  <meta name="theme-color" content="#ff5a43">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Startsidan -->
+  <section id="s-menu" class="screen" hidden>
+    <canvas id="menu-demo" aria-hidden="true"></canvas>
+    <div class="card menu">
+      <h1 class="logo" aria-label="Kalabalik"><span>K</span><span>a</span><span>l</span><span>a</span><span>b</span><span>a</span><span>l</span><span>i</span><span>k</span></h1>
+      <p class="lead">24 minispel för 2–32 spelare</p>
+      <label class="field">Vad heter du?<input id="m-name" maxlength="14" autocomplete="nickname" placeholder="Ditt namn"></label>
+      <button id="m-create" class="btn big">Skapa rum</button>
+      <form id="m-join" class="join"><input id="m-code" maxlength="4" placeholder="KOD" aria-label="Rumskod" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn alt">Gå med</button></form>
+      <p id="m-err" class="err" role="alert"></p>
+      <a href="?tv" class="link">Använd den här skärmen som TV</a>
+    </div>
+  </section>
+
+  <!-- Lobbyn på mobil eller dator -->
+  <section id="s-lobby" class="screen scroll" hidden>
+    <div class="lobby">
+      <header class="lhead"><div><small>Rumskod</small><b id="l-code" class="code"></b></div><button id="l-share" class="btn alt">Bjud in</button></header>
+      <div class="card you"><button class="arrow" data-c="-1" aria-label="Förra färgen">‹</button><img id="l-me" alt="Din figur"><button class="arrow" data-c="1" aria-label="Nästa färg">›</button><button id="l-hat" class="btn alt sm">Byt hatt</button></div>
+      <div id="l-players" class="folk"></div>
+      <div id="l-bots" class="bots host"><button class="btn alt sm" data-bot="-1">– Bot</button><button class="btn alt sm" data-bot="1">+ Bot</button></div>
+      <button id="l-start" class="btn big host">Starta festen</button>
+      <p id="l-wait" class="wait"></p>
+      <p id="l-err" class="err" role="alert"></p>
+      <div class="card tvcard"><button id="l-cast" class="btn alt sm" hidden>Visa på TV</button><p id="l-tv"></p><div id="l-view" class="seg" hidden><button data-view="tv">Spela på TV:n</button><button data-view="phone">Spela här</button></div></div>
+      <div class="host">
+        <h2>Antal rundor</h2><div id="l-rounds" class="seg"><button data-r="3">3</button><button data-r="6">6</button><button data-r="10">10</button><button data-r="15">15</button></div>
+        <h2>Hur väljs spelen?</h2><div id="l-mode" class="seg"><button data-m="slump">Slumpa</button><button data-m="rosta">Rösta</button></div>
+      </div>
+      <h2>Minispelen</h2><p class="host hint">Tryck för att ta med eller hoppa över ett spel. ▶ spelar bara det.</p>
+      <div id="l-games" class="games"></div>
+    </div>
+  </section>
+
+  <!-- Lobbyn på TV:n -->
+  <section id="s-tv" class="screen" hidden>
+    <div class="tvleft"><h1 class="logo"><span>K</span><span>a</span><span>l</span><span>a</span><span>b</span><span>a</span><span>l</span><span>i</span><span>k</span></h1><div id="t-qr" class="qr"></div><p>Skanna, eller gå till<br><b id="t-url"></b></p><b id="t-code" class="code"></b></div>
+    <div class="tvright"><h2 id="t-count"></h2><div id="t-players" class="folk"></div><p id="t-hint" class="wait"></p></div>
+  </section>
+
+  <section id="s-vote" class="screen" hidden><h2 class="kick" id="v-round"></h2><h1>Vad ska vi spela?</h1><div id="v-opts" class="vote"></div></section>
+
+  <section id="s-intro" class="screen" hidden>
+    <div class="istage"><canvas id="i-demo"></canvas><img id="i-img" alt="" hidden></div>
+    <div class="itext"><div id="i-you" class="iyou"></div><p class="kick" id="i-round"></p><h1 id="i-name"></h1><p id="i-rule" class="rule"></p><div id="i-pad" class="padpic"></div><button id="i-ready" class="btn big">Redo!</button><p id="i-count" class="wait"></p></div>
+  </section>
+
+  <section id="s-play" class="screen" hidden>
+    <div id="stagebox"><canvas id="cv"></canvas><div id="hud"><span id="h-time"></span></div><div id="h-banner" hidden></div><div id="h-count" hidden></div></div>
+    <div id="pad"></div>
+  </section>
+
+  <section id="s-result" class="screen scroll" hidden><p class="kick" id="r-round"></p><h1 id="r-title"></h1><div id="r-me" class="card rme"></div><div id="r-list" class="rows"></div><button id="r-next" class="btn alt host">Nästa</button></section>
+
+  <section id="s-final" class="screen scroll" hidden><canvas id="f-cv" aria-hidden="true"></canvas><h1 id="f-title"></h1><div id="f-podium" class="podium"></div><div id="f-list" class="rows"></div><div class="fbtn host"><button id="f-again" class="btn big">Spela igen</button><button id="f-lobby" class="btn alt">Till lobbyn</button></div><p id="f-wait" class="wait"></p></section>
+
+  <button id="menubtn" aria-label="Meny" hidden>≡</button>
+  <dialog id="sheet"><h2 id="sh-title"></h2><button class="btn alt host" id="sh-skip">Hoppa över spelet</button><button class="btn alt host" id="sh-stop">Avsluta matchen</button><button class="btn alt" id="sh-view"></button><button class="btn alt" id="sh-mute"></button><button class="btn alt" id="sh-leave">Lämna rummet</button><button class="btn" id="sh-close">Fortsätt spela</button></dialog>
+  <div id="net" hidden>Ansluter igen …</div>
+  <script src="vendor/qrcode.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

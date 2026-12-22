@@ -1,0 +1,1 @@
+{ "name": "Kalabalik", "short_name": "Kalabalik", "description": "Partyspel med minispel för 2–32 spelare", "lang": "sv", "start_url": "./", "display": "standalone", "background_color": "#ff5a43", "theme_color": "#ff5a43", "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

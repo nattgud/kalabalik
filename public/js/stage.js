@@ -1,0 +1,166 @@
+// Scenen: tar emot lägen från servern, jämnar ut rörelserna och ritar minispelet.
+import { drawn, COLORS, Fx, canvas, char, label, text, box, circle, INK, TEAM, BODY } from './art.js';
+import { DRAW } from './games/index.js';
+import { sfx } from './audio.js';
+import { VERSION } from './config.js';
+export const W = 1600, H = 900;
+const DELAY = 80; // samma fördröjning som VIEW_DELAY på servern
+
+export class Stage {
+  constructor(cv, { quiet = false, maxPx = 2, fixed = null } = {}) { this.cv = cv; this.c = cv.getContext('2d'); this.quiet = quiet; this.maxPx = maxPx; this.fixed = fixed; this.q = 1; this.S = null; this.slow = 0; }
+
+  open({ id, seats, init, snap, count = 0 }, me = -1) {
+    const g = DRAW[id]; if (!g) return;
+    this.g = g; this.id = id; this.buf = []; this.off = null; this.evq = []; this.layers = new Map(); this.total = count;
+    this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
+      cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet) sfx(n); } };
+    if (snap) this.push(snap);
+    g.start?.(this.S);
+    this.resize();
+  }
+  close() { this.S = null; this.g = null; this.layers = null; }
+  push(s) {
+    if (!this.S) return; const now = performance.now(), o = now - s.T;
+    if (this.off === null || o < this.off) this.off = o; else this.off += (o - this.off) * 0.02;
+    if (this.buf.length && s.T < this.buf[this.buf.length - 1].T) this.buf = [];
+    this.buf.push(s); if (this.buf.length > 12) this.buf.shift();
+  }
+  events(list) { if (this.S) { const at = performance.now() + DELAY - 15; for (const e of list) this.evq.push([at, e]); } }
+  get countdown() { return this.S ? Math.max(0, this.total - (this.S.t || 0)) : 0; }
+
+  // "Var är jag?": en ring som krymper in mot figuren, med namnet stort
+  ping(i) { if (this.S) { this.S.ping = this.S.ping || {}; this.S.ping[i] = 1.8; if (!this.quiet) sfx('pop'); } }
+  point(c) {
+    const S = this.S, P = (S.ping = S.ping || {}); if (S.me >= 0 && S.t < this.total + 1.2) P[S.me] = Math.max(P[S.me] || 0, 0.5);
+    for (const i in P) { const o = drawn.at.get(S.seats[i]); if ((P[i] -= S.dt) <= 0) { delete P[i]; continue; } if (!o) continue; const [x, y, r0] = o, r = Math.max(30, r0), k = (P[i] * 1.6) % 1, col = COLORS[S.seats[i].c]; circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, INK, 20); circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, '#fff', 13); circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, col, 7); const up = y - r * 3.2 > 60; label(c, +i === S.me ? 'DU!' : S.seats[i].name, Math.max(130, Math.min(W - 130, x)), up ? y - r * 3 : y + r * 2.6, 54, '#ffe27a', S.px); }
+  }
+
+  // Mellan två lägen från servern: glid mellan positionerna
+  sample() {
+    const b = this.buf; if (!b.length) return this.S.s; const T = performance.now() - this.off - DELAY; this.S.t = Math.max(0, T / 1000);
+    let i = b.length - 1; while (i > 0 && b[i].T > T) i--;
+    const a = b[i], z = b[i + 1]; if (!z || a.T >= T) return a;
+    const k = Math.min(1, (T - a.T) / (z.T - a.T)), out = { ...a };
+    for (const key of this.g.lerp || ['p']) {
+      const A = a[key], Z = z[key]; if (!A || !Z) continue;
+      const mix = (p, q) => { if (!p || !q) return p; const dx = q[0] - p[0], dy = q[1] - p[1]; if (Math.abs(dx) > 170 || Math.abs(dy) > 170) return p; const r = p.slice(); r[0] += dx * k; r[1] += dy * k; if (p.length > 2 && key === 'p') r[2] = p[2] + ((((q[2] - p[2]) % 360) + 540) % 360 - 180) * k; return r; };
+      if (Array.isArray(A)) out[key] = A.map((p, j) => mix(p, Z[j])); else { out[key] = {}; for (const id in A) out[key][id] = mix(A[id], Z[id]); }
+    }
+    return out;
+  }
+
+  resize() {
+    const r = this.fixed ? { width: this.fixed[0], height: this.fixed[1] } : this.cv.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const d = (this.fixed ? 1 : Math.min(window.devicePixelRatio || 1, this.maxPx)) * this.q, cap = Math.min(1, 1920 / (r.width * d)), k = d * cap, w = Math.round(r.width * k), h = Math.round(r.height * k);
+    if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
+    this.k = k; this.vw = r.width; this.vh = r.height;
+  }
+  camera() {
+    const S = this.S, fit = Math.min(this.vw / W, this.vh / H); let z = fit, x = W / 2, y = H / 2; S.zoom = false;
+    // Liten egen skärm: zooma in på den egna figuren i stället för att visa hela banan
+    if (this.g.follow && S.me >= 0 && fit < 0.45) {
+      const f = this.g.focus ? this.g.focus(S) : S.s?.p?.[S.me]; z = Math.max(fit, Math.min(0.56, Math.max(this.vh / H, this.vw / 1000)));
+      if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, cl = (v, a, s) => (a * 2 >= s ? s / 2 : Math.max(a, Math.min(s - a, v))); if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * 7); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W); y = cl(this.cam[1], hh, H); } else z = fit;
+    }
+    S.px = z * this.k; S.view = [x, y, z]; S.vh2 = this.vh / 2 / z;
+    this.c.setTransform(S.px, 0, 0, S.px, this.cv.width / 2 - x * S.px, this.cv.height / 2 - y * S.px);
+  }
+  cache(key, f) { // stillastående bakgrund som bild
+    const px = Math.min(this.S.px, 1.4), k = key + '|' + px.toFixed(2); let im = this.layers.get(k);
+    if (!im) { for (const q of this.layers.keys()) if (q.startsWith(key + '|')) this.layers.delete(q); im = canvas(W * px, H * px); const c = im.getContext('2d'); c.scale(px, px); f(c); this.layers.set(k, im); }
+    this.c.drawImage(im, 0, 0, W, H);
+  }
+  layer(key, f) { let im = this.layers.get(key); if (!im) { im = canvas(W, H); im.c = im.getContext('2d'); f?.(im.c); this.layers.set(key, im); } return im; }
+
+  frame(dt) {
+    const S = this.S; if (!S) return; S.dt = Math.min(dt, 0.1); const c = this.c;
+    S.s = this.sample() || S.s; S.run = S.t >= this.total;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = typeof this.g.bg === 'function' ? this.g.bg(S) : this.g.bg; c.fillRect(0, 0, this.cv.width, this.cv.height);
+    if (!S.s) return;
+    this.camera();
+    const now = performance.now();
+    while (this.evq.length && this.evq[0][0] <= now) { const e = this.evq.shift()[1]; if (e.k === 'round') { if (e.r > 1) this.onBanner?.(`Omgång ${e.r}`); } else if (e.k === 'say') this.onBanner?.(e.t); else if (e.k === 'win' && S.seats[e.i]) this.onBanner?.(`${S.seats[e.i].name} vann!`, S.seats[e.i]); this.g.ev?.(e, S); }
+    drawn.on = true; drawn.at.clear(); this.g.draw(c, S); drawn.on = false; this.point(c);
+    S.fx.draw(c, S.dt, S.px);
+    // Svag TV: sänk upplösningen hellre än att hacka
+    if (!this.fixed && !this.quiet && S.run) { this.slow = dt > 0.03 ? this.slow + 1 : Math.max(0, this.slow - 0.25); if (this.slow > 60 && this.q > 0.5) { this.q -= 0.17; this.slow = 0; this.resize(); } }
+  }
+}
+
+// ---------- Hjälp till minispelens ritfiler ----------
+// Måtten utgår från en 35-tums TV (1 enhet ≈ 0,5 mm): inget namn under 26 enheter.
+export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 36 : 31); // samma som på servern
+export const nameSize = (n) => (n <= 8 ? 34 : n <= 16 ? 30 : 27);
+export const short = (S, i, max = S.n <= 8 ? 14 : S.n <= 16 ? 10 : 8) => { const s = S.seats[i].name; if (s.length <= max) return s; const w = s.split(/[ -]/)[0]; return w.length <= max && w.length > 2 ? w : s.slice(0, max - 1) + '.'; };
+// Figurer sedda uppifrån. p[i] = [x, y, vinkel, läge, höjd]
+export function crowd(c, S, r, { team, extra, under } = {}) {
+  const P = S.s.p, o = [...P.keys()].filter((i) => P[i][3] !== 1).sort((a, b) => P[a][1] - P[b][1]);
+  c.fillStyle = 'rgba(29,34,51,.22)'; for (const i of o) { c.beginPath(); c.ellipse(P[i][0], P[i][1] + r * 0.92, r * 0.95, r * 0.36, 0, 0, 7); c.fill(); }
+  for (const i of o) {
+    const [x, y, a, st, z = 0] = P[i];
+    if (team) { c.beginPath(); c.ellipse(x, y + r * 0.92, r * 1.18, r * 0.5, 0, 0, 7); c.fillStyle = TEAM[team[i]]; c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(); }
+    if (i === S.me) { c.beginPath(); c.ellipse(x, y + r * 0.92, r * 1.32, r * 0.58, 0, 0, 7); c.strokeStyle = '#fff'; c.lineWidth = 5; c.stroke(); }
+    under?.(i, x, y);
+    const px = S.v['x' + i] ?? x, py = S.v['y' + i] ?? y, mv = Math.hypot(x - px, y - py) / Math.max(0.008, S.dt); S.v['x' + i] = x; S.v['y' + i] = y;
+    const ph = (S.v['f' + i] = (S.v['f' + i] || i) + S.dt * Math.min(22, mv * 0.06)), hop = mv > 25 ? Math.abs(Math.sin(ph)) : 0, face = Math.abs(((a % 360) + 360) % 360 - 180) < 90 ? -1 : 1;
+    char(c, S.seats[i], x, y - z - hop * r * 0.22, r, { face, mood: st === 2 ? 'dizzy' : st === 3 ? 'happy' : 'ok', sq: 1 + (hop - 0.5) * 0.07 * (mv > 25), rot: (st === 2 ? Math.sin(S.t * 18) * 0.25 : hop * 0.09 * face) + (st === 3 ? 0.25 * face : 0), px: S.px });
+    extra?.(i, x, y - z, P[i]);
+  }
+  tags(c, S, o.map((i) => [i, P[i][0], P[i][1] + r * 1.55]));
+}
+// Namn som skulle hamna ovanpå varandra göms hellre än blir en gröt. De som redan syns har företräde, så det blinkar inte.
+export function tags(c, S, list) {
+  const z = nameSize(S.n), on = S.v.tags || (S.v.tags = new Set()), used = [], turn = Math.floor(S.t * 1.4) * Math.ceil(S.n / 4); // under nedräkningen turas namnen om, så att alla hinner synas
+  for (const [i, x, y] of [...list].sort((a, b) => (b[0] === S.me) - (a[0] === S.me) || (S.run ? on.has(b[0]) - on.has(a[0]) || a[0] - b[0] : (a[0] + turn) % S.n - (b[0] + turn) % S.n))) {
+    const t = short(S, i), w = t.length * z * 0.27 + 4, h = z * 0.5, k = on.has(i) ? 0.72 : 1;
+    if (i !== S.me && used.some(([X, Y, w2]) => Math.abs(X - x) < (w + w2) * k && Math.abs(Y - y) < h * 2 * k)) { on.delete(i); continue; }
+    on.add(i); used.push([x, y, w]); label(c, t, x, Math.min(y, H - z * 0.6), i === S.me ? z + 4 : z, i === S.me ? '#ffe27a' : '#fff', S.px);
+  }
+}
+export function me(c, S, x, y) { const b = Math.sin(S.t * 6) * 5; c.beginPath(); c.moveTo(x - 20, y - 27 + b); c.lineTo(x + 20, y - 27 + b); c.lineTo(x, y + b); c.closePath(); c.fillStyle = '#ffe27a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 4; c.stroke(); }
+// Spelarna längst ner i frågespel. f(i) → { mood, tag, dim, up, v }. y är mitten av området.
+// Är v (lägst är bäst) satt och många är med visas de tio bästa stort i stället för alla i smått.
+export function row(c, S, y, f, { names = true } = {}) {
+  const n = S.n, O = S.seats.map((_, i) => f(i) || {});
+  if (n > 10 && O.some((o) => o.v !== undefined)) {
+    [...O.keys()].filter((i) => O[i].v !== undefined && O[i].v < 1e8).sort((a, b) => O[a].v - O[b].v).slice(0, 10).forEach((i, k) => {
+      const x = 800 + (k % 5 - 2) * 306, yy = y + (k < 5 ? -52 : 52); box(c, x - 148, yy - 42, 296, 84, 42, k ? '#fff1d6' : '#ffe27a', INK, 5);
+      char(c, S.seats[i], x - 106, yy + 8, 27, { mood: 'happy', px: S.px }); text(c, short(S, i, 8), x - 70, yy + 2, 32, { align: 'left', max: 122, font: BODY, weight: 800 }); text(c, O[i].tag || '', x + 134, yy + 2, 38, { align: 'right', fill: '#d6402b', max: 88 });
+    });
+    return;
+  }
+  const lines = n > 16 ? 2 : 1, per = Math.ceil(n / lines), step = Math.min(170, 1520 / per), r = Math.min(n > 16 ? 34 : 50, step * 0.38), show = names && step >= 140, gap = r * 3;
+  S.seats.forEach((q, i) => {
+    const ln = Math.floor(i / per), cnt = Math.min(per, n - ln * per), x = 800 + (i % per - (cnt - 1) / 2) * step, yy = y + (ln - (lines - 1) / 2) * gap + r * 0.3, o = O[i];
+    char(c, q, x, yy - (o.up || 0), r, { mood: o.mood || 'ok', alpha: o.dim ? 0.4 : 1, px: S.px, face: x > 800 ? -1 : 1 });
+    if (o.tag === '✓') { circle(c, x + r * 0.8, yy + r * 0.5, r * 0.5, '#2a9d5c', '#fff', 4); c.strokeStyle = '#fff'; c.lineWidth = r * 0.14; c.beginPath(); c.moveTo(x + r * 0.58, yy + r * 0.5); c.lineTo(x + r * 0.75, yy + r * 0.68); c.lineTo(x + r * 1.05, yy + r * 0.32); c.stroke(); } else if (o.tag) label(c, o.tag, x, yy - r * 2.2 - (o.up || 0), step < 120 ? 32 : 40, o.col || '#fff', S.px);
+    if (show || i === S.me) label(c, show ? short(S, i, 9) : 'Du', x, yy + r * 1.5, 32, i === S.me ? '#ffe27a' : '#fff', S.px);
+  });
+}
+
+// ---------- Demo: samma spelkod som på servern, med bottar ----------
+const FOLK = [[0, 1], [1, 4], [2, 5], [3, 11], [4, 7], [8, 3]].map(([c, h], i) => ({ id: -1 - i, name: ['Ebba', 'Olle', 'Saga', 'Nils', 'Alva', 'Sixten'][i], c, h }));
+const loadGame = (id) => import(`../sim/${id}.js${VERSION ? '?v=' + VERSION : ''}`).then((m) => m.default);
+export class Demo {
+  constructor(cv, opts = {}) { this.st = new Stage(cv, { quiet: true, ...opts }); this.dead = false; }
+  async start(id) {
+    const G = await loadGame(id); if (this.dead) return this;
+    this.G = G; this.id = id; this.again(); return this;
+  }
+  again() { this.g = new this.G(FOLK.map((f, i) => ({ name: f.name, bot: true, skill: 0.55 + i * 0.06, rtt: () => 0 }))); this.acc = 0; this.T = 0; for (let k = 0; k < 20; k++) this.tick(false); this.st.open({ id: this.id, seats: FOLK, init: this.g.init(), snap: this.snap() }); }
+  snap() { return JSON.parse(JSON.stringify({ ...this.g.snap(), T: Math.round(this.T * 1000), l: this.g.left })); }
+  tick(push = true) { this.g.step(1 / 30); this.T += 1 / 30; this.g.padOut.clear(); const e = JSON.parse(JSON.stringify(this.g.events.splice(0))); if (push) { this.st.events(e); this.st.push(this.snap()); } else return e; }
+  frame(dt) { if (!this.g || this.dead) return; this.acc += Math.min(dt, 0.1); while (this.acc > 1 / 30) { this.acc -= 1 / 30; this.tick(); if (this.g.over) { this.again(); break; } } this.st.frame(dt); }
+  stop() { this.dead = true; this.st.close(); }
+}
+// En stillbild ur spelet, till listan och omröstningen
+const thumbs = new Map();
+export function thumb(id) {
+  if (!thumbs.has(id)) thumbs.set(id, (async () => {
+    const cv = canvas(480, 270), d = new Demo(cv, { fixed: [480, 270] }); await d.start(id); const e = [], secs = { kurva: 9, tornet: 14, farg: 9, race: 5, sumo: 6, rodljus: 7, hinderbana: 5, quiz: 3, sant: 6, minne: 3, siffror: 6, fallgolv: 6, udda: 1, hurmanga: 4, snabbdrag: 30 }[id] || 7;
+    const st = d.st; let left = secs * 30;
+    while (left-- > 0 && !d.g.over) { const ev = d.tick(false); st.push(d.snap()); st.S.s = st.buf[st.buf.length - 1]; if (st.S) { st.S.dt = 1 / 30; for (const x of ev) if (x.k !== 'round' || x.r === 1) try { st.g.ev?.(x, st.S); } catch {} if (id === 'kurva') { st.off = performance.now() - st.S.s.T - DELAY; st.resize(); st.frame(1 / 30); } } }
+    void e; st.S.fx.a.length = 0; st.off = performance.now() - st.S.s.T - DELAY; st.resize(); st.frame(0.001); d.stop(); return cv.toDataURL('image/jpeg', 0.82);
+  })().catch((e) => { console.error(id, e); return ''; }));
+  return thumbs.get(id);
+}
