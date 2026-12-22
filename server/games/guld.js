@@ -1,7 +1,7 @@
 // Guldruschen: samla mynt, och knuffa andra så att de tappar sina
 import { Arena, R, rnd, clamp } from './base.js';
 export default class Guld extends Arena {
-  static meta = { id: 'guld', name: 'Guldruschen', rule: 'Samla mynt! Rusa in i andra så tappar de sina.', cat: 'arena', pad: 'stick', min: 2, level: 1 };
+  static meta = { id: 'guld', name: 'Guldruschen', rule: 'Samla mynt! Rusa in i andra så tappar de sina.', cat: 'arena', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 1 };
   constructor(s) { super(s); this.limit = 50; this.speed = 340; this.dashV = 760; this.dashCd = 1.3; this.gold = s.map(() => 0); this.c = new Map(); this.id = 0; this.spawn = 0; this.spread(80, 120, 1520, 850); for (let i = 0; i < this.n + 8; i++) this.coin(); this.padAll({ type: 'stick', btn: 'Rusa', icon: 'dash' }); }
   coin(x = rnd(70, 1530), y = rnd(125, 840), k = Math.random() < 0.08 ? 5 : 1, tx = x, ty = y, own = -1) { this.c.set(++this.id, { x, y, k, tx: clamp(tx, 60, 1540), ty: clamp(ty, 115, 850), t: this.t + 0.35, own }); }
   btn(i, d) { if (d) this.doDash(i); }

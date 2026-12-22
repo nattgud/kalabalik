@@ -2,7 +2,7 @@ import { INK, box, circle, poly, char, label, text, TOMATO, MUSTARD } from '../a
 import { tags, me } from '../stage.js';
 const ly = (S, i) => 230 + (S.n > 1 ? i / (S.n - 1) : 0.5) * 590;
 export default {
-  bg: '#8fcf6b', follow: true, focus: (S) => [(S.s.p[S.me]?.[0] || 0) + 170, ly(S, S.me)],
+  bg: '#8fcf6b', follow: true, near: [640, 480], focus: (S) => [(S.s.p[S.me]?.[0] || 0) + 170, ly(S, S.me)],
   ev(e, S) { if (e.k === 'turn') S.sfx('warn'); if (e.k === 'red') { S.sfx('bell'); S.v.flash = 0.3; } if (e.k === 'green') S.sfx('good'); if (e.k === 'caught') { S.sfx('hit'); S.fx.text(e.x, ly(S, e.i) - 50, 'Sedd!', '#ffd0c8', 34); } if (e.k === 'goal') { S.sfx('goal'); S.fx.burst(1430, ly(S, e.i), [MUSTARD, '#fff', TOMATO], 18, 340, { k: 'conf', g: 400, l: 1 }); } },
   draw(c, S) {
     const { x0, x1 } = S.init, q = S.s.q, r = S.n <= 8 ? 44 : S.n <= 16 ? 36 : 32;

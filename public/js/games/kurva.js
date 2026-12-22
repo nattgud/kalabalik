@@ -1,7 +1,7 @@
 import { INK, COLORS, circle, box, char } from '../art.js';
 import { me, tags } from '../stage.js';
 export default {
-  bg: '#1d2233', follow: true,
+  bg: '#1d2233', follow: true, near: [760, 540],
   start(S) { S.v.old = S.init.path; S.v.last = []; },
   ev(e, S) { if (e.k === 'crash') { S.sfx('hit'); const col = COLORS[S.seats[e.i].c]; S.fx.burst(e.x, e.y, [col, '#fff'], 22, 320); S.fx.ring(e.x, e.y, col, 80); } if (e.k === 'round') { const l = S.layer('trail'); l.c.clearRect(0, 0, 1600, 900); S.v.last = []; } },
   draw(c, S) {

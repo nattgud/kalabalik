@@ -2,7 +2,7 @@
 import { Arena, Survival, R, rnd } from './base.js';
 const CX = 800, CY = 485;
 export default class Sumo extends Survival(Arena) {
-  static meta = { id: 'sumo', name: 'Sumoringen', rule: 'Knuffa ut de andra från isflaket. Det smälter, så håll dig i mitten!', cat: 'arena', pad: 'stick', min: 2, level: 1 };
+  static meta = { id: 'sumo', name: 'Sumoringen', rule: 'Knuffa ut de andra från isflaket. Det smälter, så håll dig i mitten!', cat: 'arena', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 1 };
   constructor(s) { super(s); this.limit = 100; this.grip = 2.1; this.bounce = 1; this.speed = 300; this.dashV = 520; this.restart(); }
   restart() { this.revive(); this.rad = 375; this.t0 = this.t; this.ring(CX, CY, this.n > 12 ? 310 : 250); this.padAll({ type: 'stick', btn: 'Knuffa', icon: 'dash' }); }
   init() { return { cx: CX, cy: CY }; }

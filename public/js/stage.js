@@ -4,6 +4,7 @@ import { DRAW } from './games/index.js';
 import { sfx } from './audio.js';
 import { VERSION } from './config.js';
 export const W = 1600, H = 900;
+const TVMODE = new URLSearchParams(location.search).has('tv');
 let LEVEL = /CrKey/.test(navigator.userAgent) ? 1 : 0; try { LEVEL = Math.max(LEVEL, Math.min(4, +localStorage.getItem('kalabalik.level') || 0)); } catch {}
 if (LEVEL) perf.lite = true;
 const DELAY = 80; // samma fördröjning som VIEW_DELAY på servern
@@ -17,7 +18,7 @@ export class Stage {
     const g = DRAW[id]; if (!g) return;
     this.g = g; this.id = id; this.buf = []; this.off = null; this.evq = []; this.layers = new Map(); this.total = count;
     this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
-      cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet) sfx(n); } };
+      cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, top: (w, f) => this.top(w, f) };
     if (snap) this.push(snap);
     this.resize(); if (this.k) this.camera(); g.start?.(this.S);
   }
@@ -32,7 +33,7 @@ export class Stage {
   get countdown() { return this.S ? Math.max(0, this.total - (this.S.t || 0)) : 0; }
 
   // "Var är jag?": en ring som krymper in mot figuren, med namnet stort
-  ping(i) { if (this.S) { this.S.ping = this.S.ping || {}; this.S.ping[i] = 1.8; if (!this.quiet) sfx('pop'); } }
+  ping(i) { if (this.S) { this.S.ping = this.S.ping || {}; this.S.ping[i] = 1.8; if (!this.quiet && !this.mute) sfx('pop'); } }
   point(c) {
     const S = this.S, P = (S.ping = S.ping || {}); if (S.me >= 0 && S.t < this.total + 1.2) P[S.me] = Math.max(P[S.me] || 0, 0.5);
     for (const i in P) { const o = drawn.at.get(S.seats[i]); if ((P[i] -= S.dt) <= 0) { delete P[i]; continue; } if (!o) continue; const [x, y, r0] = o, r = Math.max(30, r0), k = (P[i] * 1.6) % 1, col = COLORS[S.seats[i].c]; circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, INK, 20); circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, '#fff', 13); circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, col, 7); const up = y - r * 3.2 > 60; label(c, +i === S.me ? 'DU!' : S.seats[i].name, Math.max(130, Math.min(W - 130, x)), up ? y - r * 3 : y + r * 2.6, 54, '#ffe27a', S.px); }
@@ -60,13 +61,27 @@ export class Stage {
   }
   camera() {
     const S = this.S, fit = Math.min(this.vw / W, this.vh / H); let z = fit, x = W / 2, y = H / 2; S.zoom = false;
-    // Liten egen skärm: zooma in på den egna figuren i stället för att visa hela banan
-    if (this.g.follow && S.me >= 0 && fit < 0.45) {
-      const f = this.g.focus ? this.g.focus(S) : S.s?.p?.[S.me]; z = Math.max(fit, Math.min(0.56, Math.max(this.vh / H, this.vw / 1000)));
-      if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, cl = (v, a, s) => (a * 2 >= s ? s / 2 : Math.max(a, Math.min(s - a, v))); if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * 7); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W); y = cl(this.cam[1], hh, H); } else z = fit;
+    // Egen mobil: visa den egna figuren på nära håll. TV:n (eller en stor skärm) har översikten. Den som åkt ut får se allt.
+    const mine = S.s?.p?.[S.me];
+    if (this.g.follow && !TVMODE && S.me >= 0 && mine?.[3] !== 1 && (this.near || fit < 0.6)) {
+      const f = this.g.focus ? this.g.focus(S) : mine, [ww, wh] = this.g.near || (S.n > 12 ? [540, 460] : [620, 520]); z = Math.max(fit, Math.min(1.1, this.vw / ww, this.vh / wh));
+      // cl låser bilden till banan. m är hur långt utanför den får gå, så att knapparna i hörnen inte täcker figuren.
+      if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, wide = this.vw > this.vh * 1.25, cl = (v, a, s, m) => { const lo = a - m, hi = s - a + m; return lo >= hi ? s / 2 : Math.max(lo, Math.min(hi, v)); }; if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * 7); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W, hw * (wide ? 0.5 : 0.3)); y = cl(this.cam[1], hh, H, wide ? hh * 0.5 : 0); } else z = fit;
     }
     S.px = perf.px = z * this.k; S.view = [x, y, z]; S.vh2 = this.vh / 2 / z;
     this.c.setTransform(S.px, 0, 0, S.px, this.cv.width / 2 - x * S.px, this.cv.height / 2 - y * S.px);
+  }
+  // Poäng och liknande i överkanten: ritas som om hela banan syntes (mitt på x = 800, bredd w), men flyttas med när bilden är inzoomad
+  top(w, f) {
+    const S = this.S, c = this.c; if (!S.zoom) return f(c); const [x, y, z] = S.view, k = Math.min(1.2, Math.max(150, this.vw - 190) / (w * z)); c.save(); c.translate(x - 800 * k, y - S.vh2 + 6 / z); c.scale(k, k); f(c); c.restore();
+  }
+  // Pil i bildkanten mot det som är viktigt men utanför bild. g.aim(S) → [[x, y, färg]]
+  aim(c) {
+    const S = this.S; if (!S.zoom || !this.g.aim || !S.run) return; const [x, y, z] = S.view, hw = this.vw / 2 / z, hh = S.vh2, u = 1 / z;
+    for (const [ax, ay, col] of this.g.aim(S)) {
+      const dx = ax - x, dy = ay - y; if (Math.abs(dx) < hw && Math.abs(dy) < hh) continue; const k = Math.min((hw - 34 * u) / Math.abs(dx || 1), (hh - 34 * u) / Math.abs(dy || 1)), px = x + dx * k, py = Math.max(y - hh + 84 * u, y + dy * k), b = 1 + Math.sin(S.t * 8) * 0.12;
+      c.save(); c.translate(px, py); c.rotate(Math.atan2(dy, dx)); c.scale(u * b, u * b); c.beginPath(); c.moveTo(26, 0); c.lineTo(-14, -20); c.lineTo(-6, 0); c.lineTo(-14, 20); c.closePath(); c.fillStyle = col; c.fill(); c.lineJoin = 'round'; c.strokeStyle = '#fff'; c.lineWidth = 9; c.stroke(); c.strokeStyle = INK; c.lineWidth = 4; c.stroke(); c.fill(); c.restore();
+    }
   }
   cache(key, f) { // stillastående bakgrund som bild
     const px = Math.min(this.S.px, 1.4), k = key + '|' + px.toFixed(2); let im = this.layers.get(k);
@@ -87,7 +102,7 @@ export class Stage {
     this.camera();
     const now = performance.now();
     while (this.evq.length && this.evq[0][0] <= now) { const e = this.evq.shift()[1]; if (e.k === 'round') { if (e.r > 1) this.onBanner?.(`Omgång ${e.r}`); } else if (e.k === 'say') this.onBanner?.(e.t); else if (e.k === 'win' && S.seats[e.i]) this.onBanner?.(`${S.seats[e.i].name} vann!`, S.seats[e.i]); this.g.ev?.(e, S); }
-    drawn.on = true; drawn.at.clear(); this.g.draw(c, S); drawn.on = false; this.point(c);
+    drawn.on = true; drawn.at.clear(); this.g.draw(c, S); drawn.on = false; this.aim(c); this.point(c);
     S.fx.draw(c, S.dt, S.px);
     // Svag TV: sänk upplösningen hellre än att hacka
     if (!this.fixed && !this.quiet && S.run) { this.slow = dt > (this.lv ? 0.038 : 0.026) ? this.slow + 1 : Math.max(0, this.slow - 0.5); if (this.slow > 40 && this.lv < 4) { this.slow = 0; this.level(this.lv + 1); this.resize(); } }

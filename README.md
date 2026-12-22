@@ -4,7 +4,7 @@ Ett partyspel i webbläsaren för 2–32 spelare. 24 korta minispel, från hinde
 
 ## Spela
 
-- **På TV:n:** öppna spelet på TV:n eller casta till en Chromecast. Mobilerna blir handkontroller.
+- **På TV:n:** öppna spelet på TV:n eller casta till en Chromecast. TV:n visar översikten. Mobilerna är handkontroller och visar en närbild på den egna figuren i de spel där det hjälper.
 - **På varsin skärm:** alla ser spelet på sin egen mobil, platta eller dator.
 - Ett rum har en kod på fyra bokstäver. Botar kan fylla ut om ni är få.
 
@@ -37,6 +37,8 @@ Ett nytt minispel är en fil i `server/games`, en i `public/js/games` och en rad
 
 ```
 npm test        # alla spel med 2–32 spelare, och en hel match över nätet
+node tools/test-screens.mjs   # letar layoutfel i 18 skärmstorlekar (kräver Chrome och igång server)
+node tools/perf.mjs           # mäter ritningen med strypt processor, som på en äldre Chromecast
 npm run build   # färdiga filer i dist/
 .\deploy.ps1    # publicerar enligt deploy.json (se deploy.example.json)
 ```

@@ -3,7 +3,7 @@ import { crowd } from '../stage.js';
 import { rad } from './sumo.js';
 export function floor(S, a, b, line) { S.cache('bg', (c) => { c.fillStyle = a; c.fillRect(0, 0, 1600, 900); c.fillStyle = b; for (let x = 0; x < 16; x++) for (let y = 0; y < 9; y++) if ((x + y) % 2) c.fillRect(x * 100, y * 100, 100, 100); if (line) { c.beginPath(); c.roundRect(26, 80, 1548, 804, 26); c.strokeStyle = INK; c.lineWidth = 12; c.stroke(); c.strokeStyle = line; c.lineWidth = 5; c.stroke(); } }); }
 export default {
-  bg: '#f4a261', follow: true,
+  bg: '#f4a261', follow: true, aim: (S) => S.s.p.filter((p, i) => p[5] && p[3] !== 1 && i !== S.me).map((p) => [p[0], p[1], TOMATO]),
   ev(e, S) { if (e.k === 'pass') { S.sfx('pop'); S.fx.ring(e.x, e.y, TOMATO, 80); } if (e.k === 'dash') S.sfx('dash'); if (e.k === 'arm') S.sfx('warn'); if (e.k === 'boom') { S.sfx('boom'); S.v.shake = 0.5; S.fx.burst(e.x, e.y, [TOMATO, MUSTARD, INK, '#fff'], 34, 520, { r: 17, l: 0.8 }); S.fx.ring(e.x, e.y, '#fff', 210, 0.5); } },
   draw(c, S) {
     const f = S.s.f, hot = f >= 0 && f < 25; if (S.v.shake > 0) { S.v.shake -= S.dt; c.translate((Math.random() - 0.5) * 30 * S.v.shake, (Math.random() - 0.5) * 30 * S.v.shake); }

@@ -2,7 +2,7 @@
 import { Arena, Survival, R, rnd, pick, shuffle } from './base.js';
 const C = 7, RW = 4, SX = 200, SY = 185, X0 = 100, Y0 = 115, KINDS = 6;
 export default class Symbolgolv extends Survival(Arena) {
-  static meta = { id: 'symbolgolv', name: 'Symbolgolvet', rule: 'Minns var symbolerna är. Spring till rätt ruta innan de andra försvinner!', cat: 'minne', pad: 'stick', min: 2, level: 2 };
+  static meta = { id: 'symbolgolv', name: 'Symbolgolvet', rule: 'Minns var symbolerna är. Spring till rätt ruta innan de andra försvinner!', cat: 'minne', pad: 'stick', min: 2, rot: 'bredd', level: 2 };
   constructor(s) { super(s); this.limit = 120; this.speed = 400; this.bounce = 0.5; this.restart(); }
   restart() { this.revive(); this.spread(X0, Y0, X0 + C * SX, Y0 + RW * SY); this.lap = 0; this.deal(); this.padAll({ type: 'stick' }); }
   deal() {

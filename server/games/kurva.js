@@ -2,7 +2,7 @@
 import { Game, rnd, R, clamp, shuffle } from './base.js';
 const X0 = 20, Y0 = 80, X1 = 1580, Y1 = 880, C = 4, GW = (X1 - X0) / C, GH = (Y1 - Y0) / C;
 export default class Kurva extends Game {
-  static meta = { id: 'kurva', name: 'Kurvkampen', rule: 'Sväng vänster och höger. Kör inte in i väggar eller spår. Sist kvar vinner!', cat: 'fart', pad: 'steer', min: 2, level: 3 };
+  static meta = { id: 'kurva', name: 'Kurvkampen', rule: 'Sväng vänster och höger. Kör inte in i väggar eller spår. Sist kvar vinner!', cat: 'fart', pad: 'steer', min: 2, near: true, rot: 'bredd', level: 3 };
   constructor(s) { super(s); this.limit = 200; this.rounds = this.n <= 6 ? 3 : 2; this.round = 0; this.pts = Array(this.n).fill(0); this.botRate = [0.05, 0.09]; this.newRound(); }
   newRound() {
     this.round++; this.own = new Uint8Array(GW * GH); this.when = new Float32Array(GW * GH); this.path = this.seats.map(() => []); this.wait = this.round > 1 ? 1.6 : 0.4; this.start = this.t; this.tick = 0; this.outN = 0;

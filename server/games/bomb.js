@@ -1,7 +1,7 @@
 // Het potatis: bli av med bomben genom att springa in i någon
 import { Arena, Survival, R, rnd, shuffle } from './base.js';
 export default class Bomb extends Survival(Arena) {
-  static meta = { id: 'bomb', name: 'Het potatis', rule: 'Har du bomben? Spring in i någon så får de den i stället. Snabbt!', cat: 'arena', pad: 'stick', min: 2, level: 1 };
+  static meta = { id: 'bomb', name: 'Het potatis', rule: 'Har du bomben? Spring in i någon så får de den i stället. Snabbt!', cat: 'arena', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 1 };
   constructor(s) { super(s); this.limit = 130; this.speed = 335; this.dashV = 600; this.dashCd = 1.8; this.has = s.map(() => 0); this.safe = s.map(() => 0); this.restart(); }
   restart() { this.revive(); this.has.fill(0); this.spread(80, 120, 1520, 850); this.boom = 0; this.wait = 1; this.padAll({ type: 'stick', btn: 'Rusa', icon: 'dash' }); }
   arm() { const live = shuffle(this.b.map((b, i) => (b.on ? i : -1)).filter((i) => i >= 0)); live.slice(0, Math.max(1, Math.ceil(live.length / 4.5))).forEach((i) => { this.has[i] = 1; }); this.boom = this.t + rnd(6.5, 9.5); this.ev('arm'); }

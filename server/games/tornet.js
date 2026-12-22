@@ -1,7 +1,7 @@
 // Tornet: släpp klossen rakt ovanpå den förra
 import { Game, R, clamp, rnd } from './base.js';
 export default class Tornet extends Game {
-  static meta = { id: 'tornet', name: 'Tornet', rule: 'Släpp klossen rakt ovanpå tornet. Det som sticker ut kapas. Högst torn vinner!', cat: 'tajming', pad: 'button', min: 2, level: 2 };
+  static meta = { id: 'tornet', name: 'Tornet', rule: 'Släpp klossen rakt ovanpå tornet. Det som sticker ut kapas. Högst torn vinner!', cat: 'tajming', pad: 'button', min: 2, near: true, rot: 'hojd', level: 2 };
   constructor(s) { super(s); this.limit = 45; this.botRate = [0.012, 0.02]; this.p = s.map(() => ({ b: [[0, 1]], t0: 0.3, side: 1, perf: 0, aim: 0 })); this.best = s.map(() => 0); this.padAll({ type: 'button', label: 'Släpp', icon: 'drop' }); }
   init() { return { b: this.p.map((p) => p.b.map(([x, w]) => [R(x * 1000), R(w * 1000)])) }; }
   per(p) { return Math.max(0.95, 2.1 - p.b.length * 0.045); }

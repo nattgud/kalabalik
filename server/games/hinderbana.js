@@ -2,7 +2,7 @@
 import { Game, rnd, pick, R, sec, clamp } from './base.js';
 const FLOORS = [250, 455, 660, 865], X0 = 50, X1 = 1550, LEN = X1 - X0, G = 1900, RUN = 235, RAD = 26;
 export default class Hinderbana extends Game {
-  static meta = { id: 'hinderbana', name: 'Hinderbanan', rule: 'Du springer själv. Hoppa över allt som är i vägen och kom först i mål!', cat: 'bana', pad: 'button', min: 2, level: 2 };
+  static meta = { id: 'hinderbana', name: 'Hinderbanan', rule: 'Du springer själv. Hoppa över allt som är i vägen och kom först i mål!', cat: 'bana', pad: 'button', min: 2, near: true, rot: 'bredd', level: 2 };
   constructor(s) {
     super(s);
     this.limit = 85;

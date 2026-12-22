@@ -2,7 +2,7 @@ import { INK, circle, heart, stamp } from '../art.js';
 import { crowd } from '../stage.js';
 import { rad } from './sumo.js';
 export default {
-  bg: '#dff0f7', follow: true, lerp: ['p', 'q'],
+  bg: '#dff0f7', follow: true, near: [700, 540], aim: (S) => { const m = S.s.p[S.me], a = S.s.p.filter((p, i) => i !== S.me && p[3] !== 1); if (!m || !a.length) return []; const d = (q) => Math.hypot(q[0] - m[0], q[1] - m[1]), n = a.reduce((p, q) => (d(q) < d(p) ? q : p)); return [[n[0], n[1], '#ff5a43']]; }, lerp: ['p', 'q'],
   ev(e, S) { if (e.k === 'throw') S.sfx('throw'); if (e.k === 'puff') { S.sfx('puff'); S.fx.burst(e.x, e.y, ['#fff', '#cfe6f2'], 8, 170); } if (e.k === 'hit') { S.sfx('hit'); S.fx.burst(e.x, e.y, ['#fff', '#9fd0ea'], 16, 280); S.fx.text(e.x, e.y - 50, 'Splash!', '#fff', 40); } },
   draw(c, S) {
     const r = rad(S);

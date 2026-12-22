@@ -3,7 +3,7 @@ import { crowd } from '../stage.js';
 import { rad } from './sumo.js';
 import { floor } from './bomb.js';
 export default {
-  bg: '#2a7f78', follow: true, lerp: ['p', 'c'],
+  bg: '#2a7f78', follow: true, aim: (S) => { const m = S.s.p[S.me], a = Object.values(S.s.c); if (!m || !a.length) return []; const d = (q) => Math.hypot(q[0] - m[0], q[1] - m[1]), near = a.reduce((p, q) => (d(q) < d(p) ? q : p)); return [...(d(near) > 200 ? [[near[0], near[1], MUSTARD]] : []), ...a.filter((q) => q[2] > 1).map((q) => [q[0], q[1], '#7df0ff'])]; }, lerp: ['p', 'c'],
   ev(e, S) { if (e.k === 'coin') { S.sfx('coin'); if (S.n <= 12 || e.i === S.me || e.v > 1) S.fx.text(e.x, e.y - 20, '+' + e.v, '#ffe27a', 44); } if (e.k === 'spill') { S.sfx('hit'); S.fx.burst(e.x, e.y, MUSTARD, 14, 330); } if (e.k === 'bump') S.sfx('bump'); if (e.k === 'dash') S.sfx('dash'); },
   draw(c, S) {
     floor(S, '#2a7f78', '#2f8a82', '#ffc233'); const r = rad(S);

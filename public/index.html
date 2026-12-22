@@ -40,7 +40,7 @@
       <button id="l-start" class="btn big host">Starta festen</button>
       <p id="l-wait" class="wait"></p>
       <p id="l-err" class="err" role="alert"></p>
-      <div class="card tvcard"><button id="l-cast" class="btn alt sm" hidden>Visa på TV</button><p id="l-tv"></p><div id="l-view" class="seg" hidden><button data-view="tv">Spela på TV:n</button><button data-view="phone">Spela här</button></div></div>
+      <div class="card tvcard"><button id="l-cast" class="btn alt sm" hidden>Visa på TV</button><p id="l-tv"></p><div id="l-view" class="seg" hidden><button data-view="near">Min figur här</button><button data-view="tv">Bara handkontroll</button></div></div>
       <div class="host">
         <h2>Antal rundor</h2><div id="l-rounds" class="seg"><button data-r="3">3</button><button data-r="6">6</button><button data-r="10">10</button><button data-r="15">15</button></div>
         <h2>Hur väljs spelen?</h2><div id="l-mode" class="seg"><button data-m="slump">Slumpa</button><button data-m="rosta">Rösta</button></div>
@@ -60,11 +60,11 @@
 
   <section id="s-intro" class="screen" hidden>
     <div class="istage"><canvas id="i-demo"></canvas><img id="i-img" alt="" hidden></div>
-    <div class="itext"><div id="i-you" class="iyou"></div><p class="kick" id="i-round"></p><h1 id="i-name"></h1><p id="i-rule" class="rule"></p><div id="i-pad" class="padpic"></div><button id="i-ready" class="btn big">Redo!</button><p id="i-count" class="wait"></p></div>
+    <div class="itext"><div id="i-you" class="iyou"></div><p class="kick" id="i-round"></p><h1 id="i-name"></h1><p id="i-rule" class="rule"></p><div id="i-pad" class="padpic"></div><p id="i-rot" class="rot" hidden><i></i><span></span></p><button id="i-ready" class="btn big">Redo!</button><p id="i-count" class="wait"></p></div>
   </section>
 
   <section id="s-play" class="screen" hidden>
-    <div id="stagebox"><canvas id="cv"></canvas><div id="hud"><span id="h-time"></span></div><div id="h-banner" hidden></div><div id="h-count" hidden></div></div>
+    <div id="stagebox"><canvas id="cv"></canvas><div id="hud"><span id="h-time"></span></div><p id="h-rot" class="rot" hidden><i></i><span></span></p><div id="h-banner" hidden></div><div id="h-count" hidden></div></div>
     <div id="pad"></div>
   </section>
 

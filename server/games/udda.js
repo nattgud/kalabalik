@@ -2,7 +2,7 @@
 import { Stages, R, rnd, shuffle, int, sec } from './base.js';
 const PAIRS = [['🐻', '🐨'], ['🍎', '🍅'], ['🐸', '🐢'], ['😀', '🤪'], ['🐭', '🐹'], ['🦊', '🐱'], ['🍋', '🍌'], ['⚽', '🏐'], ['🐶', '🐺'], ['🌝', '🌞'], ['🍩', '🍪'], ['🐔', '🐧'], ['😺', '😹'], ['🕐', '🕑'], ['😎', '🤓'], ['🍐', '🍏'], ['🚗', '🚕'], ['😮', '😲'], ['👆', '👇']];
 export default class Udda extends Stages {
-  static meta = { id: 'udda', name: 'Udda ute', rule: 'En av bilderna är inte som de andra. Tryck på den först!', cat: 'klurigt', pad: 'choice', min: 2, level: 2, count: 1.5 };
+  static meta = { id: 'udda', name: 'Udda ute', rule: 'En av bilderna är inte som de andra. Tryck på den först!', cat: 'klurigt', pad: 'choice', min: 2, rot: 'hojd', level: 2, count: 1.5 };
   constructor(s) { super(s); this.r = 0; this.sum = s.map(() => 0); this.found = s.map(() => 0); this.pairs = shuffle(PAIRS); this.next(); }
   next() {
     if (this.r >= 5) return this.end(); this.r++; const [c, r] = [[4, 4], [5, 5], [6, 6], [6, 7], [7, 8]][this.r - 1], p = shuffle(this.pairs[this.r]); this.c = c; this.k = int(0, c * r - 1);

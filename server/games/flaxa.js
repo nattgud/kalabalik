@@ -1,7 +1,7 @@
 // Flaxa: alla flyger samtidigt genom luckorna
 import { Game, Survival, rnd, R, clamp } from './base.js';
 export default class Flaxa extends Survival(Game) {
-  static meta = { id: 'flaxa', name: 'Flaxa', rule: 'Tryck för att flaxa uppåt. Flyg genom luckorna. Du har tre liv.', cat: 'bana', pad: 'button', min: 2, level: 2 };
+  static meta = { id: 'flaxa', name: 'Flaxa', rule: 'Tryck för att flaxa uppåt. Flyg genom luckorna. Du har tre liv.', cat: 'bana', pad: 'button', min: 2, near: true, rot: 'bredd', level: 2 };
   constructor(s) {
     super(s); this.limit = 75; this.botRate = [0.03, 0.06];
     this.p = s.map((_, i) => ({ x: 420 + (i / Math.max(1, this.n - 1) - 0.5) * 260, y: rnd(380, 520), v: 0, inv: 2.5, lives: 3, aim: 0 }));

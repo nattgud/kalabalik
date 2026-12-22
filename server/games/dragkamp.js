@@ -1,7 +1,7 @@
 // Dragkampen: tryck så fort du kan, men aldrig när skylten säger STOPP
 import { Game, makeTeams, R, rnd, clamp } from './base.js';
 export default class Dragkamp extends Game {
-  static meta = { id: 'dragkamp', name: 'Dragkampen', rule: 'Tryck så snabbt du kan för att dra. Men släpp när skylten säger STOPP!', cat: 'lag', pad: 'button', min: 2, level: 1, team: true };
+  static meta = { id: 'dragkamp', name: 'Dragkampen', rule: 'Tryck så snabbt du kan för att dra. Men släpp när skylten säger STOPP!', cat: 'lag', pad: 'button', min: 2, rot: 'bredd', level: 1, team: true };
   constructor(s) {
     super(s); this.limit = 45; this.botRate = [0.03, 0.05]; this.team = makeTeams(s, 2); this.size = [0, 1].map((t) => this.team.filter((x) => x === t).length); this.x = 0; this.v = 0; this.stop = false; this.next = rnd(4, 7); this.since = 0;
     this.taps = s.map(() => 0); this.last = s.map(() => 0); this.trip = s.map(() => 0); this.nb = s.map(() => 0);

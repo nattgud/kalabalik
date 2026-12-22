@@ -1,5 +1,6 @@
 // Startar en riktig server och låter 32 mobiler och en TV spela alla minispel över nätet, i högre fart.
 //   node tools/test-net.mjs [del/antal], t.ex. 1/3. Utan argument körs fyra delar samtidigt.
+import { GAMES } from '../server/games/index.js';
 import { spawn } from 'child_process';
 import http from 'http';
 import { Server } from 'socket.io';
@@ -27,7 +28,7 @@ try {
   ok(!(await call(P[3], 'start')).ok, 'bara värden får starta');
   await wait(100); ok(host.room.players.length === 32 && host.room.tv === 1, '32 spelare och en TV'); ok(new Set(host.room.players.map((p) => p.c + ',' + p.h)).size === 32, 'alla ser olika ut');
   for (const g of CATALOG.filter((_, i) => i % PARTS === PART - 1)) {
-    ok((await call(host, 'start', { id: g.id })).ok, 'start ' + g.id); await wait(60); ok(tv.scene.ph === 'intro' && tv.scene.id === g.id, 'intro ' + g.id); tv.snaps = 0; tv.gap = 0; P.forEach((s) => s.emit('ready', {}));
+    ok((await call(host, 'start', { id: g.id })).ok, 'start ' + g.id); await wait(60); ok(tv.scene.ph === 'intro' && tv.scene.id === g.id, 'intro ' + g.id); tv.snaps = P[1].snaps = 0; tv.gap = 0; P.forEach((s) => s.emit('ready', {}));
     const t0 = Date.now(); let re = false;
     while (host.scene.ph !== 'final') {
       if (host.scene.ph === 'play') P.forEach(play); await wait(25);
@@ -35,7 +36,7 @@ try {
       if (host.scene.ph === 'result' && host.scene.rows) ok(host.scene.rows.length === 32 && host.scene.rows.every((x) => x.pts >= 10 && x.note), 'resultat ' + g.id); if (host.scene.ph === 'result' && host.scene.rows) { const w = host.scene.rows.filter((x) => x.place === 1); ok(g.team ? w.length < 32 && new Set(w.map((x) => x.note.split(' ·')[0])).size === 1 : w.length === 1, `en tydlig vinnare i ${g.id}, inte ${w.length}`); }
       ok(Date.now() - t0 < 40000, g.id + ' hänger sig');
     }
-    ok(tv.snaps > 5, 'TV:n fick bilder i ' + g.id); ok(tv.gap < 900, `TV-bilden stod still ${tv.gap} ms i ${g.id}`); ok(!P[1].snaps, 'handkontroller ska inte få spelbilden'); console.log('  ' + g.id.padEnd(11), ((Date.now() - t0) / 1000).toFixed(1) + ' s', tv.snaps + ' bilder, längsta glapp ' + tv.gap + ' ms');
+    ok(tv.snaps > 5, 'TV:n fick bilder i ' + g.id); ok(tv.gap < 900, `TV-bilden stod still ${tv.gap} ms i ${g.id}`); ok(!!P[1].snaps === !!GAMES[g.id].meta.near, `mobilen ska ${GAMES[g.id].meta.near ? '' : 'inte '}få närbilden i ${g.id}`); console.log('  ' + g.id.padEnd(11), ((Date.now() - t0) / 1000).toFixed(1) + ' s', tv.snaps + ' bilder, längsta glapp ' + tv.gap + ' ms');
   }
   if (PART < PARTS) process.exit(0);
   // En hel match med omröstning

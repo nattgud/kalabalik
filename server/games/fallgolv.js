@@ -1,7 +1,7 @@
 // Fallande golv: rutan du står på spricker och försvinner
 import { Arena, Survival, R, rnd, pick, clamp } from './base.js';
 export default class Fallgolv extends Survival(Arena) {
-  static meta = { id: 'fallgolv', name: 'Fallande golv', rule: 'Rutorna spricker när du står på dem. Fortsätt springa och hoppa över hålen!', cat: 'arena', pad: 'stick', min: 2, level: 2 };
+  static meta = { id: 'fallgolv', name: 'Fallande golv', rule: 'Rutorna spricker när du står på dem. Fortsätt springa och hoppa över hålen!', cat: 'arena', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 2 };
   constructor(s) {
     super(s); this.limit = 110; this.speed = 300; this.bounce = 0.4;
     const [c, r] = this.n <= 4 ? [11, 6] : this.n <= 12 ? [14, 7] : [17, 9];

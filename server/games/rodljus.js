@@ -2,7 +2,7 @@
 import { Game, rnd, R, sec } from './base.js';
 const X0 = 90, X1 = 1380;
 export default class Rodljus extends Game {
-  static meta = { id: 'rodljus', name: 'Rött ljus, grönt ljus', rule: 'Håll inne för att springa. Släpp innan ugglan vänder sig om, annars åker du bakåt!', cat: 'bana', pad: 'button', min: 2, level: 1 };
+  static meta = { id: 'rodljus', name: 'Rött ljus, grönt ljus', rule: 'Håll inne för att springa. Släpp innan ugglan vänder sig om, annars åker du bakåt!', cat: 'bana', pad: 'button', min: 2, near: true, rot: 'bredd', level: 1 };
   constructor(s) {
     super(s); this.limit = 70; this.botRate = [0.04, 0.08];
     this.p = s.map(() => ({ x: X0, v: 0, go: false, done: 0, st: 0, rel: 0 }));

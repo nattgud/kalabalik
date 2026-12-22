@@ -2,7 +2,7 @@
 import { Stages, rnd, shuffle, sec } from './base.js';
 const SIZE = [[3, 12], [4, 16], [4, 20]], MAX = 30;
 export default class Siffror extends Stages {
-  static meta = { id: 'siffror', name: 'Sifferjakten', rule: 'Tryck på 1, 2, 3 och så vidare i rätt ordning. Snabbast vinner!', cat: 'fart', pad: 'choice', min: 2, level: 1 };
+  static meta = { id: 'siffror', name: 'Sifferjakten', rule: 'Tryck på 1, 2, 3 och så vidare i rätt ordning. Snabbast vinner!', cat: 'fart', pad: 'choice', min: 2, rot: 'hojd', level: 1 };
   constructor(s) { super(s); this.r = 0; this.sum = s.map(() => 0); this.wins = s.map(() => 0); this.next(); }
   next() {
     if (this.r >= SIZE.length) return this.end(); const [c, n] = SIZE[this.r++]; this.c = c; this.m = n; this.g = shuffle([...Array(n).keys()]).map((x) => x + 1);

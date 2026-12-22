@@ -4,7 +4,7 @@ import { SANT } from '../data/sant.js';
 const X0 = 30, Y0 = 250, X1 = 1570, Y1 = 880, MAX = 10;
 let deck = [];
 export default class Sant extends Survival(Arena) {
-  static meta = { id: 'sant', name: 'Sant eller bluff', rule: 'Är det sant? Spring till rätt sida, för på den andra öppnas golvet!', cat: 'quiz', pad: 'stick', min: 2, level: 1 };
+  static meta = { id: 'sant', name: 'Sant eller bluff', rule: 'Är det sant? Spring till rätt sida, för på den andra öppnas golvet!', cat: 'quiz', pad: 'stick', min: 2, rot: 'bredd', level: 1 };
   constructor(s) { super(s); this.limit = 600; this.speed = 430; this.bounce = 0.4; this.lives = s.map(() => (this.n <= 4 ? 3 : 2)); this.r = 0; if (deck.length < MAX) deck = shuffle(SANT); this.qs = deck.splice(0, MAX); this.spread(430, 280, 1170, 860); this.next(); }
   next() {
     if (this.r >= MAX) return this.end();

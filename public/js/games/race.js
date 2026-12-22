@@ -2,7 +2,7 @@ import { perf, stamp, INK, COLORS, box, poly, circle, char, label, text, shade, 
 import { tags, me } from '../stage.js';
 const path = (c, t) => { c.beginPath(); t.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
 export default {
-  bg: '#79c267', follow: true,
+  bg: '#79c267', follow: true, near: [800, 560],
   ev(e, S) { if (e.k === 'boost') { S.sfx('dash'); S.fx.ring(e.x, e.y, MUSTARD, 70); } if (e.k === 'pop') S.fx.burst(e.x, e.y, '#fff', 8); if (e.k === 'goal') { S.sfx('goal'); S.fx.burst(e.x, e.y, [TOMATO, MUSTARD, '#fff', '#3d8bff'], 24, 380, { k: 'conf', l: 1 }); } },
   draw(c, S) {
     const { track: t, half, boosts, laps } = S.init, P = S.s.p;

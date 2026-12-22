@@ -2,7 +2,7 @@
 import { Arena, makeTeams, R, rnd, clamp } from './base.js';
 const X0 = 90, X1 = 1510, Y0 = 105, Y1 = 865, CY = 485, GH = 150;
 export default class Fotboll extends Arena {
-  static meta = { id: 'fotboll', name: 'Fotboll', rule: 'Två lag. Spring in i bollen eller skjut den i motståndarnas mål!', cat: 'lag', pad: 'stick', min: 2, level: 1, team: true };
+  static meta = { id: 'fotboll', name: 'Fotboll', rule: 'Två lag. Spring in i bollen eller skjut den i motståndarnas mål!', cat: 'lag', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 1, team: true };
   constructor(s) {
     super(s); this.limit = 75; this.speed = 310; this.bounce = 0.3; this.team = makeTeams(s, 2); this.goals = [0, 0]; this.mine = s.map(() => 0);
     const size = [0, 1].map((t) => this.team.filter((x) => x === t).length);

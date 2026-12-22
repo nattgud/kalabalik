@@ -2,7 +2,7 @@
 import { Game, Survival, rnd, R } from './base.js';
 const AIR = 0.56;
 export default class Hopprep extends Survival(Game) {
-  static meta = { id: 'hopprep', name: 'Hopprepet', rule: 'Hoppa när repet kommer. Det går fortare och fortare! Du har tre liv.', cat: 'bana', pad: 'button', min: 2, level: 2 };
+  static meta = { id: 'hopprep', name: 'Hopprepet', rule: 'Hoppa när repet kommer. Det går fortare och fortare! Du har tre liv.', cat: 'bana', pad: 'button', min: 2, near: true, rot: 'bredd', level: 2 };
   constructor(s) {
     super(s); this.limit = 80; this.botRate = [0.02, 0.04];
     this.restart();

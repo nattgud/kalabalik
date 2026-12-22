@@ -28,16 +28,17 @@ class Room {
   get active() { return this.players.filter((p) => p.bot || p.on); }
 
   // ---------- Vilka som ser spelet ----------
-  // Med en TV är mobilen handkontroll, om man inte själv valt att se spelet på mobilen
-  watches(p) { return !p.bot && (this.tvs.size === 0 || p.view === 'phone'); }
-  syncViewers() {
+  // Med en TV visar mobilen en närbild på den egna figuren i de spel där det hjälper (meta.near), annars är den handkontroll.
+  // view: near = så, tv = alltid bara handkontroll, phone = alltid hela spelet på mobilen.
+  watches(p) { return !p.bot && (this.tvs.size === 0 || p.view === 'phone' || (p.view === 'near' && this.scene?.ph === 'play' && !!GAMES[this.scene.id]?.meta.near)); }
+  syncViewers(send = true) {
     for (const p of this.players) {
       if (!p.sock) continue;
       const w = this.watches(p), room = this.code + ':v';
       if (w === p.watching) continue;
       p.watching = w;
       if (w) p.sock.join(room); else p.sock.leave(room);
-      this.sendScene(p.sock, p);
+      if (send) this.sendScene(p.sock, p);
     }
   }
 
@@ -62,11 +63,11 @@ class Room {
       let look = this.freeLook();
       const c = fin(d.c), h = fin(d.h);
       if (d.c != null && Number.isInteger(c) && Number.isInteger(h) && c >= 0 && c < COLORS && h >= 0 && h < HATS && !this.players.some((q) => q.c === c)) look = { c, h };
-      p = { id: nextId++, cid, name: clean(d.name, 14) || 'Spelare', ...look, bot: false, total: 0, wins: 0, on: false, view: 'tv', rtt: 60, watching: null, ready: false };
+      p = { id: nextId++, cid, name: clean(d.name, 14) || 'Spelare', ...look, bot: false, total: 0, wins: 0, on: false, view: 'near', rtt: 60, watching: null, ready: false };
       this.players.push(p);
     } else if (clean(d.name, 14)) p.name = clean(d.name, 14);
     if (p.sock && p.sock !== sock) { p.sock.emit('kicked', { why: 'Du spelar nu från en annan flik.' }); p.sock.data.p = null; p.sock.leave(this.code); p.sock.leave(this.code + ':v'); }
-    if (d.view === 'phone' || d.view === 'tv') p.view = d.view;
+    if (['phone', 'tv', 'near'].includes(d.view)) p.view = d.view;
     p.sock = sock; p.on = true; p.left = 0; p.watching = null;
     sock.data.room = this; sock.data.p = p;
     sock.join(this.code);
@@ -119,6 +120,7 @@ class Room {
   setScene(sc, ms) {
     this.scene = { ...sc, until: ms ? Date.now() + ms : 0 };
     this.sendRoom();
+    this.syncViewers(false);
     for (const p of this.players) if (p.sock) this.sendScene(p.sock, p);
     for (const t of this.tvs) this.sendScene(t);
   }
@@ -302,7 +304,7 @@ export class Lobby {
       room.sendRoom();
       return { ok: true, c: p.c, h: p.h };
     });
-    on('view', (d) => { const { room, p } = s.data; if (!p) return; p.view = d.v === 'phone' ? 'phone' : 'tv'; room.syncViewers(); });
+    on('view', (d) => { const { room, p } = s.data; if (!p) return; p.view = ['phone', 'tv'].includes(d.v) ? d.v : 'near'; room.syncViewers(); });
     on('set', host((r, d) => {
       if ([3, 6, 10, 15].includes(d.rounds)) r.settings.rounds = d.rounds;
       if (['slump', 'rosta'].includes(d.mode)) r.settings.mode = d.mode;

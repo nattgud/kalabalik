@@ -1,7 +1,7 @@
 // Snöbollskrig: spring, sikta dit du är på väg och kasta
 import { Arena, Survival, R, rnd } from './base.js';
 export default class Snoboll extends Survival(Arena) {
-  static meta = { id: 'snoboll', name: 'Snöbollskrig', rule: 'Kasta snöboll åt det håll du springer. Tre träffar och du är ute!', cat: 'arena', pad: 'stick', min: 2, level: 2 };
+  static meta = { id: 'snoboll', name: 'Snöbollskrig', rule: 'Kasta snöboll åt det håll du springer. Tre träffar och du är ute!', cat: 'arena', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 2 };
   constructor(s) {
     super(s); this.limit = 100; this.speed = 270; this.balls = new Map(); this.id = 0; this.cd = s.map(() => 0); this.lives = s.map(() => 3); this.inv = s.map(() => 1.5); this.hits = s.map(() => 0);
     this.cover = []; for (let k = 0; k < 200 && this.cover.length < 7; k++) { const c = { x: R(rnd(200, 1400)), y: R(rnd(210, 760)), r: R(rnd(50, 72)) }; if (this.cover.every((o) => Math.hypot(o.x - c.x, o.y - c.y) > 270)) this.cover.push(c); }

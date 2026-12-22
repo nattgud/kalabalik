@@ -13,7 +13,7 @@ function tower(c, S, i, x, w, base, bh, show, big, top = 80) {
   label(c, String(n), x, top + (big ? 40 : 26), big ? 80 : w < 120 ? 44 : 60, n === S.v.top && n ? '#ffe27a' : '#fff', S.px);
 }
 export default {
-  bg: '#5b7bd5', follow: true, focus: () => [280, 482], // liten skärm: visa det egna tornet stort
+  bg: '#5b7bd5', follow: true, near: [520, 850], focus: () => [280, 482], // liten skärm: visa det egna tornet stort
   start(S) { S.v.b = S.init.b.map((b) => b.slice()); },
   ev(e, S) { const f = (S.v.at || [])[e.i]; if (e.k === 'blk') { S.v.b[e.i].push(e.b); if (e.i === S.me || S.me < 0) S.sfx('lock'); } if (e.k === 'topple') { S.v.b[e.i] = e.b; S.sfx('fall'); if (f) S.fx.burst(f[0], f[1], [COLORS[S.seats[e.i].c], '#fff'], 12, 260, { g: 600 }); } if (e.k === 'perfect') { if (e.i === S.me || S.me < 0) S.sfx('coin'); if (f) S.fx.text(f[0], f[1] - 40, S.n > 12 && e.i !== S.me ? '★' : 'Perfekt!', '#ffe27a', 40); } },
   draw(c, S) {

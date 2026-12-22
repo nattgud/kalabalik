@@ -2,7 +2,7 @@
 import { Arena, makeTeams, R, rnd } from './base.js';
 const C = 32, RW = 16, S = 48, X0 = 32, Y0 = 92;
 export default class Farg extends Arena {
-  static meta = { id: 'farg', name: 'Färgkampen', rule: 'Måla golvet genom att springa. Laget med mest färg vinner!', cat: 'lag', pad: 'stick', min: 2, level: 1, team: true };
+  static meta = { id: 'farg', name: 'Färgkampen', rule: 'Måla golvet genom att springa. Laget med mest färg vinner!', cat: 'lag', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 1, team: true };
   constructor(s) {
     super(s); this.limit = 45; this.speed = 350; const n = this.n;
     this.k = n <= 4 ? n : [4, 3, 2].find((k) => n % k === 0) || 2; this.team = makeTeams(s, this.k); this.size = Array.from({ length: this.k }, (_, t) => this.team.filter((x) => x === t).length);
