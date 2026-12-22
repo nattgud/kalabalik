@@ -1,6 +1,6 @@
 // Klienten: start, lobby, TV-skärm och matchens skärmar
 import { io } from '../vendor/socket.io.esm.min.js';
-import { SOCKET_URL, SOCKET_PATH } from './config.js';
+import { SOCKET_URL, SOCKET_PATH, VERSION } from './config.js';
 import { faceURL, Fx, COLORS } from './art.js';
 import { Stage, Demo, thumb } from './stage.js';
 import { Pads, padPicture } from './pads.js';
@@ -74,7 +74,7 @@ function onScene(s) {
   app.scene = s; document.body.classList.toggle('ctrl', !TV && !s.watch && !!app.room?.tv); if (!TV && !app.me) return;
   const snd = loud();
   if (s.ph === 'lobby') { screen(TV ? 'tv' : 'lobby'); if (TV) tvLobby(); else lobby(); music(snd ? 'lobby' : null); } else if (s.ph === 'vote') vote(s); else if (s.ph === 'intro') intro(s); else if (s.ph === 'play') play(s); else if (s.ph === 'result') result(s); else if (s.ph === 'final') final(s);
-  if (!TV) lockRot();
+  if (!TV) lockRot(); if (s.ph === 'lobby') checkVersion(); applyUpdate();
 }
 
 // ---------- Lobby ----------
@@ -168,7 +168,24 @@ function finalWait() { $('#f-wait').textContent = isHost() ? '' : `${player(app.
 $('#f-again').onclick = () => begin(); $('#f-lobby').onclick = () => sock.emit('lobby', {});
 
 // ---------- Meny under spelet ----------
-const sh = $('#sheet'); $('#menubtn').onclick = () => { $('#sh-title').textContent = `Rum ${app.room?.code || ''}`; $('#sh-view').hidden = !app.room?.tv; $('#sh-view').textContent = store.get('view', 'near') === 'tv' ? 'Visa min figur på mobilen' : 'Bara handkontroll'; $('#sh-mute').textContent = isMuted() ? 'Slå på ljudet' : 'Stäng av ljudet'; const l = app.scene?.ph === 'lobby'; $('#sh-skip').classList.toggle('gone', l || app.scene?.ph === 'final'); $('#sh-stop').classList.toggle('gone', l); $('#sh-close').textContent = l ? 'Stäng' : 'Fortsätt spela'; sh.showModal(); };
+// ---------- Uppdatera ----------
+// Spelet frågar efter en ny version när det inte pågår någon match och laddar då om sig självt. Rummet ligger i adressen och
+// namnet i minnet, så man hamnar i samma rum igen. Under en match görs inget förrän man är tillbaka i lobbyn.
+const upd = { next: null, at: 0 }, calm = () => !app.scene || app.scene.ph === 'lobby' || app.scr === 'menu';
+async function reload() { try { if (document.fullscreenElement) await document.exitFullscreen(); } catch {} const u = new URLSearchParams(location.search); u.set('ny', Date.now().toString(36)); location.replace(location.pathname + '?' + u); }
+async function checkVersion() {
+  if (!VERSION || Date.now() - upd.at < 15000) return; upd.at = Date.now();
+  try { const v = (await (await fetch('version.json?' + Date.now(), { cache: 'no-store' })).json()).version; if (v && v !== VERSION) { upd.next = v; applyUpdate(); } } catch {}
+}
+function applyUpdate() {
+  $('#newver').hidden = !upd.next || TV || !calm(); if (!upd.next || !calm()) return; let tried = null; try { tried = sessionStorage.getItem('kalabalik.ny'); } catch {}
+  if (tried === upd.next || document.activeElement?.matches('input')) return; // bara ett försök av sig självt, och aldrig medan någon skriver
+  try { sessionStorage.setItem('kalabalik.ny', upd.next); } catch { return; } reload();
+}
+{ const u = new URLSearchParams(location.search); if (u.has('ny')) { u.delete('ny'); history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : '')); } }
+setInterval(() => { if (calm() && !document.hidden) checkVersion(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); }); sock.on('connect', () => { if (app.scr) { upd.at = 0; checkVersion(); } }); setTimeout(checkVersion, 1500);
+$('#newver').onclick = $('#sh-update').onclick = reload; $('#sh-full').onclick = () => { noFull = true; document.exitFullscreen?.().catch(() => {}); sh.close(); };
+const sh = $('#sheet'); $('#menubtn').onclick = () => { $('#sh-full').hidden = !document.fullscreenElement; $('#sh-title').textContent = `Rum ${app.room?.code || ''}`; $('#sh-view').hidden = !app.room?.tv; $('#sh-view').textContent = store.get('view', 'near') === 'tv' ? 'Visa min figur på mobilen' : 'Bara handkontroll'; $('#sh-mute').textContent = isMuted() ? 'Slå på ljudet' : 'Stäng av ljudet'; const l = app.scene?.ph === 'lobby'; $('#sh-skip').classList.toggle('gone', l || app.scene?.ph === 'final'); $('#sh-stop').classList.toggle('gone', l); $('#sh-close').textContent = l ? 'Stäng' : 'Fortsätt spela'; sh.showModal(); };
 $('#sh-close').onclick = () => sh.close(); $('#sh-skip').onclick = () => { sock.emit('skip', {}); sh.close(); }; $('#sh-stop').onclick = () => { sock.emit('stop', {}); sh.close(); }; $('#sh-mute').onclick = () => { setMuted(!isMuted()); sh.close(); }; $('#sh-view').onclick = () => { setView(store.get('view', 'near') === 'tv' ? 'near' : 'tv'); sh.close(); }; $('#sh-leave').onclick = async () => { sh.close(); await call('leave'); menu(); };
 
 // ---------- Bildloop ----------

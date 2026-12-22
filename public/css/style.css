@@ -165,3 +165,5 @@ body:not(.nostage)[data-pad=full] #pad { position: absolute; inset: 0; z-index: 
 .spots { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 6px; } .spot { display: block; touch-action: none; cursor: crosshair; width: min(calc(50vw - 12px), calc(100vh - 4.4em)); height: auto; aspect-ratio: 1; } .frozen .spot { opacity: .6; }
 @media (orientation: portrait) { .spots { flex-direction: column; } .spot { width: min(calc(100vw - .8em), calc(50vh - 2.4em)); } }
 .actbtn.hot { background: var(--must); color: var(--ink); }
+#newver { position: fixed; left: 50%; bottom: calc(1em + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9; background: var(--must); color: var(--ink); white-space: nowrap; } #sheet { max-height: calc(100vh - 1em); overflow-y: auto; }
+@media (orientation: landscape) and (max-height: 480px) { #sheet[open] { display: grid; grid-template-columns: 1fr 1fr; gap: .5em; width: min(38em, calc(100vw - 2em)); padding: .8em; } #sheet h2 { grid-column: 1 / -1; margin: 0; font-size: 1.3em; } #sheet .btn { margin: 0; width: auto; font-size: 1.05em; padding: .5em .6em; } }
