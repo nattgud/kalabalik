@@ -4,7 +4,7 @@ import { SOCKET_URL, SOCKET_PATH } from './config.js';
 import { faceURL, Fx, COLORS } from './art.js';
 import { Stage, Demo, thumb } from './stage.js';
 import { Pads, padPicture } from './pads.js';
-import { sfx, music, unlock, isMuted, setMuted } from './audio.js';
+import { sfx, music, hurry, unlock, isMuted, setMuted } from './audio.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const q = new URLSearchParams(location.search), TV = q.has('tv'), SLOT = q.get('slot') || '';
@@ -27,7 +27,7 @@ function stopDemo() { app.demo?.stop(); app.demo = null; }
 async function runDemo(cv, id) { stopDemo(); const d = (app.demo = new Demo(cv, { maxPx: TV ? 1 : 1.5 })); try { await d.start(id); } catch (e) { console.error(e); } }
 const face = (p, mood) => `<img src="${faceURL(p.c, p.h, mood)}" alt="">`;
 const ord = (n) => n + (n % 10 === 1 || n % 10 === 2 ? (n % 100 === 11 || n % 100 === 12 ? ':e' : ':a') : ':e');
-let lead = 0;
+let lead = 0, span = 0;
 async function wake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && app.room) wake(); });
 
@@ -116,7 +116,7 @@ function vote(s) { screen('vote'); music(watching() ? 'tank' : null); $('#v-roun
 $('#v-opts').onclick = (e) => { const b = e.target.closest('button'); if (!b || TV) return; sock.emit('vote', { i: +b.dataset.i }); for (const x of $$('#v-opts button')) x.classList.toggle('sel', x === b); sfx('pop'); };
 
 function intro(s) {
-  screen('intro'); const g = app.cat[s.id], w = watching(); music(w ? (['quiz', 'klurigt', 'socialt', 'tajming'].includes(g.cat) ? 'tank' : ['fart', 'bana'].includes(g.cat) ? 'fart' : 'arena') : null);
+  screen('intro'); const g = app.cat[s.id], w = watching(); music(w ? ({ quiz: 'tank', klurigt: 'tank', minne: 'tank', tajming: 'tank', fart: 'fart', bana: 'bana' }[g.cat] || 'arena') : null);
   const m = me(); $('#i-you').innerHTML = m && !TV ? `${face(m, 'happy')}<b>Det här är du</b>` : '';
   $('#i-round').textContent = roundText(s); $('#i-name').textContent = g.name; $('#i-rule').textContent = g.rule; $('#i-pad').innerHTML = padPicture(g.pad === 'stick' && ['farg', 'symbolgolv'].includes(g.id) ? 'stick0' : g.pad); $('#i-ready').hidden = TV; $('#i-ready').disabled = false; $('#i-ready').textContent = 'Redo!'; $('#i-count').textContent = TV ? 'Tryck Redo på mobilen' : '';
   const still = s.id === 'quiz'; $('#i-demo').hidden = still; $('#i-img').hidden = !still; stopDemo(); if (still) thumb(s.id).then((u) => { $('#i-img').src = u; }); else if (w) runDemo($('#i-demo'), s.id); if (w) sfx('go');
@@ -125,7 +125,7 @@ $('#i-ready').onclick = () => { sock.emit('ready', {}); $('#i-ready').disabled =
 
 $('#pad').addEventListener('click', (e) => { if (e.target.closest('.whoami')) { sock.emit('ping', {}); sfx('pop'); } });
 function play(s) {
-  screen('play'); const seat = s.seats.findIndex((p) => p.id === app.me); document.body.classList.toggle('nostage', !watching()); $('#h-banner').hidden = true; lead = 99;
+  screen('play'); if (s.duel) music(watching() ? 'fart' : null); const seat = s.seats.findIndex((p) => p.id === app.me); document.body.classList.toggle('nostage', !watching()); $('#h-banner').hidden = true; lead = 99;
   if (watching()) stage.open(s, seat); pads.show(app.latePad && seat >= 0 ? app.latePad : seat < 0 && !TV ? s.duel ? { type: 'msg', big: 'Avgörande!', text: `${s.seats.length} ligger lika. Först att trycka vinner.` } : { type: 'msg', big: 'Du är med snart', text: 'Du får vara med i nästa minispel.' } : null); app.latePad = null; if (TV) pads.show(null); requestAnimationFrame(() => stage.S && stage.resize());
 }
 let bt = 0; function banner(t, who) { const b = $('#h-banner'); b.innerHTML = (who ? face(who, 'happy') : '') + esc(t); b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; clearTimeout(bt); bt = setTimeout(() => { b.hidden = true; }, 1900); } stage.onBanner = banner;
@@ -141,8 +141,8 @@ $('#r-next').onclick = () => sock.emit('skip', {});
 
 let conf = null;
 function final(s) {
-  screen('final'); const w = s.rows.filter((r) => r.place === 1); $('#f-title').textContent = !s.rows.length ? 'Matchen är slut' : !s.done ? 'Matchen avbröts' : w.length > 1 ? 'Laget vinner!' : `${w[0].name} vinner!`; $('#f-podium').innerHTML = [1, 0, 2].map((i) => { const r = s.rows[i]; return r ? `<div class="pod p${r.place}">${face(r, i === 0 ? 'happy' : 'ok')}<b>${esc(r.name)}</b><div><i>${r.place}</i><small>${r.total} p</small></div></div>` : ''; }).join('');
-  const rest = s.rows.slice(3), cols = TV && rest.length > 20 ? 4 : rest.length > 12 ? 3 : rest.length > 5 ? 2 : 1; $('#f-podium').classList.toggle('low', rest.length > 12); $('#f-list').className = 'rows n' + cols; $('#f-list').style.setProperty('--rows', Math.ceil(rest.length / cols)); $('#f-list').innerHTML = rest.map((r, i) => `<div class="r${r.id === app.me ? ' me' : ''}" style="--i:${i}"><i>${r.place}</i>${face(r)}<b>${esc(r.name)}</b><small></small><strong>${r.total}</strong></div>`).join(''); finalWait(); music(watching() ? 'lobby' : null); if (watching()) sfx('win'); conf = { fx: new Fx(), t: 0, n: 0 };
+  screen('final'); music(watching() ? 'seger' : null); const w = s.rows.filter((r) => r.place === 1); $('#f-title').textContent = !s.rows.length ? 'Matchen är slut' : !s.done ? 'Matchen avbröts' : w.length > 1 ? 'Laget vinner!' : `${w[0].name} vinner!`; $('#f-podium').innerHTML = [1, 0, 2].map((i) => { const r = s.rows[i]; return r ? `<div class="pod p${r.place}">${face(r, i === 0 ? 'happy' : 'ok')}<b>${esc(r.name)}</b><div><i>${r.place}</i><small>${r.total} p</small></div></div>` : ''; }).join('');
+  const rest = s.rows.slice(3), cols = TV && rest.length > 20 ? 4 : rest.length > 12 ? 3 : rest.length > 5 ? 2 : 1; $('#f-podium').classList.toggle('low', rest.length > 12); $('#f-list').className = 'rows n' + cols; $('#f-list').style.setProperty('--rows', Math.ceil(rest.length / cols)); $('#f-list').innerHTML = rest.map((r, i) => `<div class="r${r.id === app.me ? ' me' : ''}" style="--i:${i}"><i>${r.place}</i>${face(r)}<b>${esc(r.name)}</b><small></small><strong>${r.total}</strong></div>`).join(''); finalWait(); if (watching()) sfx('win'); conf = { fx: new Fx(), t: 0, n: 0 };
 }
 function finalWait() { $('#f-wait').textContent = isHost() ? '' : `${player(app.room?.host)?.name || 'Värden'} väljer vad som händer nu.`; }
 $('#f-again').onclick = () => begin(); $('#f-lobby').onclick = () => sock.emit('lobby', {});
@@ -158,7 +158,7 @@ function tick(now) {
   try {
     if (app.scr === 'play' && stage.S) {
       stage.frame(dt); const c = Math.ceil(stage.countdown), S = stage.S, C = $('#h-count'); if (c !== cnt) { cnt = c; C.hidden = !(c > 0); if (c > 0) { C.textContent = c; C.style.animation = 'none'; void C.offsetWidth; C.style.animation = ''; sfx('tick'); } else if (stage.total) sfx('go'); }
-      const l = S.s?.l > 0 && S.s.l < 400 && S.run ? Math.ceil(S.s.l) : 0, t = l ? String(l) : ''; if (t !== tm) { tm = t; $('#h-time').textContent = t; $('#h-time').hidden = !t; $('#h-time').classList.toggle('low', l <= 5); if (l && l <= 5 && l < lead) sfx('tick'); lead = l || 99; }
+      const l = S.s?.l > 0 && S.s.l < 400 && S.run ? Math.ceil(S.s.l) : 0, t = l ? String(l) : ''; if (t !== tm) { if (l > (+tm || 0)) span = l; tm = t; hurry(l > 0 && l <= 10 && span > 20); $('#h-time').textContent = t; $('#h-time').hidden = !t; $('#h-time').classList.toggle('low', l <= 5); if (l && l <= 5 && l < lead) sfx('tick'); lead = l || 99; }
     } else cnt = -1;
     if (app.demo && (app.scr === 'intro' || app.scr === 'menu')) app.demo.frame(dt);
     if (app.scr === 'final' && conf) { const cv = $('#f-cv'), c = cv.getContext('2d'); if (cv.width !== cv.clientWidth || cv.height !== cv.clientHeight) { cv.width = cv.clientWidth; cv.height = cv.clientHeight; } c.clearRect(0, 0, cv.width, cv.height); conf.t -= dt; if (conf.t <= 0 && conf.n < 40) { conf.t = 0.3; conf.n++; conf.fx.burst(Math.random() * cv.width, -20, COLORS, 12, 180, { k: 'conf', g: 260, l: 3.4, r: 9 }); } conf.fx.draw(c, Math.min(dt, 0.05), 1); }
