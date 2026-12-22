@@ -121,7 +121,8 @@ function vote(s) { screen('vote'); music(loud() ? 'tank' : null); $('#v-round').
 $('#v-opts').onclick = (e) => { const b = e.target.closest('button'); if (!b || TV) return; sock.emit('vote', { i: +b.dataset.i }); for (const x of $$('#v-opts button')) x.classList.toggle('sel', x === b); sfx('pop'); };
 
 function intro(s) {
-  screen('intro'); const g = app.cat[s.id], w = watching(); music(loud() ? ({ quiz: 'tank', klurigt: 'tank', minne: 'tank', tajming: 'tank', fart: 'fart', bana: 'bana' }[g.cat] || 'arena') : null);
+  // Tidskänslan är tyst: där räknar man sekunder i huvudet, och musiken stör takten
+  screen('intro'); const g = app.cat[s.id], w = watching(); music(loud() && s.id !== 'tiosek' ? ({ quiz: 'tank', klurigt: 'tank', minne: 'tank', tajming: 'tank', fart: 'fart', bana: 'bana' }[g.cat] || 'arena') : null);
   const m = me(); $('#i-you').innerHTML = m && !TV ? `${face(m, 'happy')}<b>Det här är du</b>` : '';
   $('#i-round').textContent = roundText(s); $('#i-name').textContent = g.name; $('#i-rule').textContent = g.rule; $('#i-pad').innerHTML = padPicture(g.pad === 'stick' && ['farg', 'symbolgolv'].includes(g.id) ? 'stick0' : g.pad); $('#i-ready').hidden = TV; $('#i-ready').disabled = false; $('#i-ready').textContent = 'Redo!'; $('#i-count').textContent = TV ? 'Tryck Redo på mobilen' : '';
   const still = s.id === 'quiz'; $('#i-demo').hidden = still; $('#i-img').hidden = !still; stopDemo(); if (still) thumb(s.id).then((u) => { $('#i-img').src = u; }); else if (w) runDemo($('#i-demo'), s.id); if (loud()) sfx('go');

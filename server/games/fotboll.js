@@ -1,7 +1,7 @@
 // Fotboll: två lag, fler bollar när många är med. Den som når en lös boll tar den och springer med den.
 // Knappen skjuter dit man springer, eller tacklar när man inte har bollen. En tackling stjäl bollen.
 import { Arena, makeTeams, R, rnd, clamp } from './base.js';
-const X0 = 90, X1 = 1510, Y0 = 105, Y1 = 865, CY = 485, GH = 150, CUT = 130; // CUT: hörnen är avskurna, så att ingen fastnar där
+const X0 = 90, X1 = 1510, Y0 = 105, Y1 = 865, CY = 485, GH = 150, CUT = 130, PAUS = 2.8; // CUT: hörnen är avskurna, så att ingen fastnar där
 export default class Fotboll extends Arena {
   static meta = { id: 'fotboll', name: 'Fotboll', rule: 'Två lag. Ta bollen och skjut dit du springer! Har du inte bollen tacklar knappen, så att du stjäl den.', cat: 'lag', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 1, team: true };
   constructor(s) {
@@ -16,10 +16,13 @@ export default class Fotboll extends Arena {
   ball(i) { return this.balls.find((q) => q.own === i); }
   give(q, i) { const o = q.own; q.own = i; if (o >= 0) this.tell(o); if (i >= 0) { q.last = i; q.vx = q.vy = 0; this.tell(i); } }
   init() { return { team: this.team, box: [X0, Y0, X1, Y1], gh: this.gh, cut: CUT }; }
-  lineup() { for (const t of [0, 1]) { const m = this.b.filter((_, i) => this.team[i] === t), c = Math.ceil(m.length / 6); m.forEach((b, k) => { const col = Math.floor(k / 6), inCol = Math.min(6, m.length - col * 6); b.x = t ? X1 - 230 - col * 90 : X0 + 230 + col * 90; b.y = Y0 + (k % 6 + 0.5) * (Y1 - Y0) / inCol; b.vx = b.vy = 0; b.a = t ? 180 : 0; }); void c; } }
+  lineup() { for (const t of [0, 1]) { const m = this.b.filter((_, i) => this.team[i] === t), c = Math.ceil(m.length / 6); m.forEach((b, k) => { const col = Math.floor(k / 6), inCol = Math.min(6, m.length - col * 6); b.x = t ? X1 - 230 - col * 90 : X0 + 230 + col * 90; b.y = Y0 + (k % 6 + 0.5) * (Y1 - Y0) / inCol; b.vx = b.vy = 0; b.stun = b.dash = b.cd = 0; b.a = t ? 180 : 0; }); void c; } }
+  // Efter mål: med en boll står alla still en stund före avspark, och klockan med. Med flera bollar väntar bara den nya bollen.
+  kickoff(k) { this.place(k); if (this.balls.length > 1) this.balls[k].wait = PAUS; else { this.lineup(); this.hold = PAUS; this.limit += PAUS; this.balls[k].wait = 0; } }
+  get left() { return Math.max(0, this.limit - this.t - (this.hold || 0)); }
   place(k) { const q = this.balls[k]; q.x = 800; q.y = CY + (k - (this.balls.length - 1) / 2) * 190; q.vx = q.vy = 0; q.last = -1; q.wait = 0.8; if (q.own >= 0) this.give(q, -1); q.own = -1; }
   btn(i, d) {
-    const b = this.b[i], q = this.ball(i); if (!d || b.stun > 0) return; if (!q) { this.doDash(i); return; }
+    const b = this.b[i], q = this.ball(i); if (!d || b.stun > 0 || this.hold > 0) return; if (!q) { this.doDash(i); return; }
     const a = b.a / 57.3; this.give(q, -1); q.vx = Math.cos(a) * 980; q.vy = Math.sin(a) * 980; this.grab[i] = this.t + 0.4; b.cd = 0.4; this.ev('kick', { x: R(q.x), y: R(q.y) });
   }
   // En rusande motståndare tar bollen, och den som blev av med den snubblar till
@@ -44,6 +47,7 @@ export default class Fotboll extends Arena {
     for (const [x, y, sx, sy] of [[X0, Y0, 1, 1], [X1, Y0, -1, 1], [X0, Y1, 1, -1], [X1, Y1, -1, -1]]) { const d = ((o.x - x) * sx + (o.y - y) * sy - CUT) * 0.7071 - r; if (d < 0) { o.x -= d * 0.7071 * sx; o.y -= d * 0.7071 * sy; const v = (o.vx * sx + o.vy * sy) * 0.7071; if (v < 0) { o.vx -= 1.6 * v * 0.7071 * sx; o.vy -= 1.6 * v * 0.7071 * sy; } } }
   }
   update(dt) {
+    if (this.hold > 0) { this.hold -= dt; return; }
     if (this.t + dt >= this.limit && !this.golden && this.goals[0] === this.goals[1]) { this.golden = true; this.limit += 25; this.ev('say', { t: 'Nästa mål vinner!' }); }
     this.b.forEach((b, i) => { b.boost = this.slow[i] * (this.ball(i) ? 0.88 : 1); }); // med bollen springer man lite långsammare, så att någon hinner ikapp
     this.physics(dt); this.walls(X0, Y0, X1, Y1); this.b.forEach((b) => this.corner(b, b.r));
@@ -58,9 +62,9 @@ export default class Fotboll extends Arena {
         q.x += q.vx * dt; q.y += q.vy * dt; const f = Math.exp(-dt * 0.85); q.vx *= f; q.vy *= f; lim();
         const near = this.b.map((b, i) => [Math.hypot(b.x - q.x, b.y - q.y) - b.r, i]).filter(([d, i]) => d < 38 && this.b[i].stun <= 0 && this.grab[i] < this.t && !this.ball(i)).sort((a, b) => a[0] - b[0])[0]; if (near) { this.give(q, near[1]); this.safe[near[1]] = this.t + 0.35; this.ev('tap', { x: R(q.x), y: R(q.y) }); }
       }
-      if (q.x < X0 - 12 || q.x > X1 + 12) { const t = q.x > 800 ? 0 : 1; this.goals[t]++; const i = q.last; if (i >= 0 && this.team[i] === t) this.mine[i]++; this.ev('goal', { x: R(clamp(q.x, 60, 1540)), y: R(q.y), t, i }); this.place(k); if (this.balls.length === 1) this.lineup(); if (this.golden || this.goals[t] >= 5 * this.balls.length) this.end(); }
+      if (q.x < X0 - 12 || q.x > X1 + 12) { const t = q.x > 800 ? 0 : 1; this.goals[t]++; const i = q.last; if (i >= 0 && this.team[i] === t) this.mine[i]++; this.ev('goal', { x: R(clamp(q.x, 60, 1540)), y: R(q.y), t, i }); if (this.golden || this.goals[t] >= 5 * this.balls.length) { this.place(k); this.end(); } else this.kickoff(k); }
     });
   }
   finish() { this.team.forEach((t, i) => { this.scores[i] = this.goals[t]; this.notes[i] = `${t ? 'Blå' : 'Röd'} · ${this.goals[t]}–${this.goals[1 - t]}${this.mine[i] ? ` · ${this.mine[i]} mål` : ''}`; }); }
-  snap() { return { p: this.bodies(), q: this.balls.map((o) => [R(o.x), R(o.y), o.own]), s: this.goals }; }
+  snap() { return { p: this.bodies(), q: this.balls.map((o) => [R(o.x), R(o.y), o.own, this.goals[0] + this.goals[1] ? Math.ceil(Math.max(0, this.hold || 0, o.wait || 0)) : 0]), s: this.goals }; }
 }
