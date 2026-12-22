@@ -7,8 +7,9 @@ export default class Tornet extends Game {
   per(p) { return Math.max(0.95, 2.1 - p.b.length * 0.045); }
   pos(p, t) { const k = ((t - p.t0) / this.per(p)) % 1, tri = k < 0.5 ? k * 4 - 1 : 3 - k * 4; return clamp(t < p.t0 ? -1 : tri, -1, 1) * p.side * 1.15; }
   btn(i, d) {
-    const p = this.p[i]; if (!d || this.t < p.t0 + 0.05) return;
-    const [cx, w] = p.b[p.b.length - 1], x = this.pos(p, this.t - this.lag(i)), off = x - cx; let nx, nw;
+    // seen: tiden på spelarens bild. Trycket gäller klossen som syntes då, och räknas inte om nästa kloss inte hade kommit fram än.
+    const p = this.p[i], seen = this.now - this.lag(i); if (!d || seen < p.t0 - 0.002) return;
+    const [cx, w] = p.b[p.b.length - 1], x = this.pos(p, seen), off = x - cx; let nx, nw;
     if (Math.abs(off) < 0.075) { p.perf++; nx = cx; nw = Math.min(1, w + (p.perf > 1 ? 0.06 : 0)); this.ev('perfect', { i, k: p.perf }); }
     else { p.perf = 0; nw = w - Math.abs(off); nx = cx + off / 2; if (nw > 0.05) this.ev('place', { i }); }
     if (nw <= 0.05) { const drop = Math.min(3, p.b.length - 1); p.b.length -= drop; const top = p.b[p.b.length - 1]; if (top[1] < 0.55) p.b[p.b.length - 1] = [clamp(top[0], -0.2, 0.2), 0.55]; this.ev('topple', { i, k: drop, b: p.b.map(([a, c]) => [R(a * 1000), R(c * 1000)]) }); p.t0 = this.t + 0.8; }

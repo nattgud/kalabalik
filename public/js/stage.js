@@ -32,7 +32,7 @@ export class Stage {
     if (this.pre && s.p?.[this.S.me]) this.pre.server(s.p[this.S.me], s.T, now);
     this.buf.push(s); if (this.buf.length > 12) this.buf.shift();
   }
-  events(list) { if (this.S) { const at = performance.now() + DELAY - 15; for (const e of list) this.evq.push([at, e]); } }
+  events(list) { if (this.S) { const now = performance.now(), at = now + DELAY - 15, own = this.g.press && this.S.me >= 0 ? this.S.me : -9; for (const e of list) if (e.i === own) this.evq.unshift([now, e]); else this.evq.push([at, e]); this.evq.sort((a, b) => a[0] - b[0]); } }
   get countdown() { return this.S ? Math.max(0, this.total - (this.S.t || 0)) : 0; }
 
   // "Var är jag?": en ring som krymper in mot figuren, med namnet stort
@@ -47,10 +47,10 @@ export class Stage {
     const b = this.buf; if (!b.length) return this.S.s; const T = performance.now() - this.off - DELAY; this.S.t = Math.max(0, T / 1000);
     let i = b.length - 1; while (i > 0 && b[i].T > T) i--;
     const a = b[i], z = b[i + 1]; if (!z || a.T >= T) return a;
-    const k = Math.min(1, (T - a.T) / (z.T - a.T)), out = { ...a };
+    const far = this.g.far || 170, k = Math.min(1, (T - a.T) / (z.T - a.T)), out = { ...a };
     for (const key of this.g.lerp || ['p']) {
       const A = a[key], Z = z[key]; if (!A || !Z) continue;
-      const mix = (p, q) => { if (!p || !q) return p; const dx = q[0] - p[0], dy = q[1] - p[1]; if (Math.abs(dx) > 170 || Math.abs(dy) > 170) return p; const r = p.slice(); r[0] += dx * k; r[1] += dy * k; if (p.length > 2 && key === 'p') r[2] = p[2] + ((((q[2] - p[2]) % 360) + 540) % 360 - 180) * k; return r; };
+      const mix = (p, q) => { if (!p || !q) return p; const dx = q[0] - p[0], dy = q[1] - p[1]; if (Math.abs(dx) > far || Math.abs(dy) > far) return p; const r = p.slice(); r[0] += dx * k; r[1] += dy * k; if (p.length > 2 && key === 'p') r[2] = p[2] + ((((q[2] - p[2]) % 360) + 540) % 360 - 180) * k; return r; };
       if (Array.isArray(A)) out[key] = A.map((p, j) => mix(p, Z[j])); else { out[key] = {}; for (const id in A) out[key][id] = mix(A[id], Z[id]); }
     }
     return out;

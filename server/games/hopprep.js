@@ -12,7 +12,7 @@ export default class Hopprep extends Survival(Game) {
     this.p = this.seats.map(() => ({ s: -9, lives: 3, hit: 0, plan: 0 }));
     this.padAll({ type: 'button', label: 'Hoppa', icon: 'up' });
   }
-  btn(i, d) { const p = this.p[i]; if (!d || !this.alive[i]) return; const s = this.t - this.lag(i); if (s < p.s + AIR) return; p.s = s; this.ev('jump', { i }); }
+  btn(i, d) { const p = this.p[i]; if (!d || !this.alive[i]) return; const s = this.now - this.lag(i); if (s < p.s + AIR) return; p.s = s; this.ev('jump', { i }); }
   bot(i, sk) {
     const p = this.p[i], left = (1 - (this.ph % 1)) * this.per;
     if (p.plan !== this.count) { p.plan = this.count; p.err = rnd(-1, 1) * (0.2 + (1 - sk) * 0.24) * (1 + this.count / 45); }
@@ -25,7 +25,7 @@ export default class Hopprep extends Survival(Game) {
       this.count++; this.passes.push(this.t); this.ev('swish');
       this.target = Math.max(0.68, 1.9 - this.count * 0.042) * (this.count > 8 ? rnd(0.85, 1.15) : 1);
     }
-    while (this.passes.length && this.t > this.passes[0] + 0.34) {
+    while (this.passes.length && this.t > this.passes[0] + 0.45) {
       const tp = this.passes.shift();
       this.p.forEach((p, i) => {
         if (!this.alive[i] || this.pause || (p.s <= tp - 0.03 && p.s + AIR >= tp + 0.03)) return;

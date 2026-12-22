@@ -56,7 +56,8 @@ export class Game {
   pad(i, p) { this.pads[i] = p; this.padOut.set(i, p); }
   padAll(p) { for (let i = 0; i < this.n; i++) this.pad(i, typeof p === 'function' ? p(i) : p); }
   // Hur gammal bilden var när spelaren tryckte. Gör tajming rättvis även med långsammare nät.
-  lag(i) { return this.seats[i].bot ? 0 : clamp(this.seats[i].rtt() / 2000, 0, 0.25) + VIEW_DELAY; }
+  // Mobilen skickar med vilken tid dess bild visade (age räknas ut i rooms.js). Annars: vägen dit och tillbaka plus fördröjningen.
+  lag(i) { const s = this.seats[i]; return s.bot ? 0 : s.age ?? clamp(s.rtt() / 1000, 0, 0.35) + VIEW_DELAY; }
 
   // Tiden just nu, även mellan två steg. Inmatning kommer när som helst, och tusendelar kan avgöra.
   get now() { return this.t + Math.min(TICK, Math.max(0, (performance.now() - (this.wall || 0)) / 1000)); }
