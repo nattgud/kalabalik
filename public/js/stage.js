@@ -63,7 +63,7 @@ export class Stage {
     const S = this.S, fit = Math.min(this.vw / W, this.vh / H); let z = fit, x = W / 2, y = H / 2; S.zoom = false;
     // Egen mobil: visa den egna figuren på nära håll. TV:n (eller en stor skärm) har översikten. Den som åkt ut får se allt.
     const mine = S.s?.p?.[S.me];
-    if (this.g.follow && !TVMODE && S.me >= 0 && mine?.[3] !== 1 && (this.near || fit < 0.6)) {
+    if (this.g.follow && !this.g.wide?.(S) && !TVMODE && S.me >= 0 && mine?.[3] !== 1 && (this.near || fit < 0.6)) {
       const f = this.g.focus ? this.g.focus(S) : mine, [ww, wh] = this.g.near || (S.n > 12 ? [540, 460] : [620, 520]); z = Math.max(fit, Math.min(1.1, this.vw / ww, this.vh / wh));
       // cl låser bilden till banan. m är hur långt utanför den får gå, så att knapparna i hörnen inte täcker figuren.
       if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, wide = this.vw > this.vh * 1.25, cl = (v, a, s, m) => { const lo = a - m, hi = s - a + m; return lo >= hi ? s / 2 : Math.max(lo, Math.min(hi, v)); }; if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * 7); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W, hw * (wide ? 0.5 : 0.3)); y = cl(this.cam[1], hh, H, wide ? hh * 0.5 : 0); } else z = fit;
@@ -117,20 +117,20 @@ export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 36 : 31); //
 export const nameSize = (n) => (n <= 8 ? 34 : n <= 16 ? 30 : 27);
 export const short = (S, i, max = S.n <= 8 ? 14 : S.n <= 16 ? 10 : 8) => { const s = S.seats[i].name; if (s.length <= max) return s; const w = s.split(/[ -]/)[0]; return w.length <= max && w.length > 2 ? w : s.slice(0, max - 1) + '.'; };
 // Figurer sedda uppifrån. p[i] = [x, y, vinkel, läge, höjd]
-export function crowd(c, S, r, { team, extra, under } = {}) {
+export function crowd(c, S, r, { team, extra, under, who, names = true } = {}) {
   const P = S.s.p, o = [...P.keys()].filter((i) => P[i][3] !== 1).sort((a, b) => P[a][1] - P[b][1]);
   for (const i of o) stamp(c, 'sk' + r, P[i][0], P[i][1] + r * 0.92, r * 2, r * 0.8, (q) => { q.fillStyle = 'rgba(29,34,51,.22)'; q.beginPath(); q.ellipse(0, 0, r * 0.95, r * 0.36, 0, 0, 7); q.fill(); });
   for (const i of o) {
     const [x, y, a, st, z = 0] = P[i];
     if (team) stamp(c, 'lag' + team[i] + '|' + r, x, y + r * 0.92, r * 2.4 + 6, r + 8, (q) => { q.beginPath(); q.ellipse(0, 0, r * 1.18, r * 0.5, 0, 0, 7); q.fillStyle = TEAM[team[i]]; q.fill(); q.strokeStyle = INK; q.lineWidth = 3; q.stroke(); });
-    if (i === S.me) { c.beginPath(); c.ellipse(x, y + r * 0.92, r * 1.32, r * 0.58, 0, 0, 7); c.strokeStyle = '#fff'; c.lineWidth = 5; c.stroke(); }
+    if (i === S.me && !who) { c.beginPath(); c.ellipse(x, y + r * 0.92, r * 1.32, r * 0.58, 0, 0, 7); c.strokeStyle = '#fff'; c.lineWidth = 5; c.stroke(); }
     under?.(i, x, y);
     const px = S.v['x' + i] ?? x, py = S.v['y' + i] ?? y, mv = Math.hypot(x - px, y - py) / Math.max(0.008, S.dt); S.v['x' + i] = x; S.v['y' + i] = y;
     const ph = (S.v['f' + i] = (S.v['f' + i] || i) + S.dt * Math.min(22, mv * 0.06)), hop = mv > 25 ? Math.abs(Math.sin(ph)) : 0, face = Math.abs(((a % 360) + 360) % 360 - 180) < 90 ? -1 : 1;
-    char(c, S.seats[i], x, y - z - hop * r * 0.22, r, { face, mood: st === 2 ? 'dizzy' : st === 3 ? 'happy' : 'ok', sq: 1 + (hop - 0.5) * 0.07 * (mv > 25), rot: (st === 2 ? Math.sin(S.t * 18) * 0.25 : hop * 0.09 * face) + (st === 3 ? 0.25 * face : 0), px: S.px });
+    char(c, who ? who(i) : S.seats[i], x, y - z - hop * r * 0.22, r, { face, mood: st === 2 ? 'dizzy' : st === 3 ? 'happy' : 'ok', sq: 1 + (hop - 0.5) * 0.07 * (mv > 25), rot: (st === 2 ? Math.sin(S.t * 18) * 0.25 : hop * 0.09 * face) + (st === 3 ? 0.25 * face : 0), px: S.px });
     extra?.(i, x, y - z, P[i]);
   }
-  tags(c, S, o.map((i) => [i, P[i][0], P[i][1] + r * 1.55]));
+  if (names) tags(c, S, o.filter((i) => i < S.n).map((i) => [i, P[i][0], P[i][1] + r * 1.55]));
 }
 // Namn som skulle hamna ovanpå varandra göms hellre än blir en gröt. De som redan syns har företräde, så det blinkar inte.
 export function tags(c, S, list) {

@@ -2,6 +2,15 @@
 // plus allt man tryckt sedan dess, och jämnar ut skillnaden. Servern avgör fortfarande allt.
 // Servern skickar 'me': { T, q: senast mottagna inmatning, s: läget (spelets selfAt(i)), h: 1 när spelet står still }.
 const ease = (k, dt) => 1 - Math.pow(1 - Math.min(1, k / 30), dt * 30); // samma mjukhet som serverns steg, oavsett steglängd
+// Labyrintens väggar (Strömavbrott), samma regler som push() i server/games/stromavbrott.js
+function maze({ m: { w, x0, y0, s: z, cols, rows, t } }, b, r) {
+  const cx = Math.floor((b.x - x0) / z), cy = Math.floor((b.y - y0) / z);
+  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) for (const k of [1, 2]) {
+    const out = x < -1 || y < -1 || x >= cols || y >= rows; if (out || !((x < 0 ? (k === 1 && y >= 0) : y < 0 ? k === 2 : +w[y * cols + x] & k))) continue;
+    const X = x0 + (x + 1) * z, Y = y0 + (y + 1) * z, px = Math.max(k === 1 ? X - t : X - z - t, Math.min(X + t, b.x)), py = Math.max(k === 1 ? Y - z - t : Y - t, Math.min(Y + t, b.y)), dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy); if (d >= r || d < 0.01) continue;
+    b.x = px + dx / d * r; b.y = py + dy / d * r; const v = (b.vx * dx + b.vy * dy) / d; if (v < 0) { b.vx -= v * dx / d; b.vy -= v * dy / d; }
+  }
+}
 const M = {
   // Alla spel med spak: samma rörelser som Arena.physics i server/games/base.js
   arena: {
@@ -12,10 +21,11 @@ const M = {
       if (e.icon === 'up' && s.z <= 0) { s.vz = 500; s.z = 0.1; return 'jump'; } return null;
     },
     step(s, m, dt, o, w) {
-      s.cd -= dt; s.stun -= dt; s.dash -= dt; const free = s.stun <= 0, k = ease(o.grip * (s.dash > 0 ? 0.25 : 1), dt), l = Math.max(1, Math.hypot(m.x, m.y)), mx = m.x / l, my = m.y / l;
+      s.cd -= dt; s.stun -= dt; s.dash -= dt; const free = s.stun <= 0, k = ease(o.grip * (s.dash > 0 ? 0.25 : 1), dt), l = Math.max(1, Math.hypot(m.x, m.y)), full = o.full && (Math.hypot(m.x, m.y) < 0.3 ? 0 : 1 / Math.hypot(m.x, m.y)), mx = o.full ? m.x * full : m.x / l, my = o.full ? m.y * full : m.y / l;
       s.vx += ((free ? mx * s.sp : 0) - s.vx) * k; s.vy += ((free ? my * s.sp : 0) - s.vy) * k; if (free && Math.hypot(mx, my) > 0.2) s.a = Math.atan2(my, mx) * 57.2958;
       s.x += s.vx * dt; s.y += s.vy * dt; if (s.z > 0) { s.vz -= 1700 * dt; s.z += s.vz * dt; if (s.z <= 0) s.z = s.vz = 0; }
       const push = (nx, ny, d) => { s.x += nx * d; s.y += ny * d; const v = s.vx * nx + s.vy * ny; if (v < 0) { s.vx -= v * nx; s.vy -= v * ny; } };
+      if (o.maze) return maze(w.init, s, o.r);
       (w.p || []).forEach((q, i) => { if (i === w.me || q[3] === 1 || Math.abs((q[4] || 0) - s.z) > 40) return; const dx = s.x - q[0], dy = s.y - q[1], d = Math.hypot(dx, dy); if (d > 1 && d < o.r * 2) push(dx / d, dy / d, (o.r * 2 - d) / 2); });
       for (const c of w.init.cover || []) { const dx = s.x - c.x, dy = s.y - c.y, d = Math.hypot(dx, dy); if (d > 1 && d < o.r + c.r) push(dx / d, dy / d, o.r + c.r - d); }
       if (s.box) {
@@ -23,7 +33,7 @@ const M = {
         if (w.init.cut) for (const [x, y, sx, sy] of [[a, b, 1, 1], [c, b, -1, 1], [a, d, 1, -1], [c, d, -1, -1]]) { const e = ((s.x - x) * sx + (s.y - y) * sy - w.init.cut) * 0.7071 - o.r; if (e < 0) push(0.7071 * sx, 0.7071 * sy, -e); }
       }
     },
-    put(s, p) { p[2] = s.a; p[3] = s.stun > 0 ? 2 : s.dash > 0 ? 3 : 0; p[4] = Math.max(0, s.z); },
+    put(s, p, m, o) { p[2] = s.a; p[3] = s.stun > 0 ? 2 : s.dash > 0 ? 3 : 0; p[4] = Math.max(0, s.z); if (o.maze) p[5] = m.d ? 0 : 1; },
   },
   flaxa: {
     read: ([x, y, vy, t]) => ({ x, y, vy, t }), press(s, e) { if (!e.d) return null; s.vy = -470; return 'flap'; },
@@ -73,7 +83,7 @@ export class Own {
     if (!this.s || p[3] === 1 || p[3] === 4) { if (p[3] === 1 || p[3] === 4) this.s = null; return null; } if (this.gone && now - this.gone > 600) { this.s = null; return null; }
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000)); this.last = now; const f = Math.exp(-dt * 11); this.ex *= f; this.ey *= f;
     if (!this.still && !this.gone && now - this.got < 500) { this.w.pop = (k) => { this.told[k] = now; this.pop = k; }; this.run(this.s, this.now, dt); this.w.pop = null; }
-    const o = p.slice(); this.m.put(this.s, o); o[0] = this.s.x + this.ex; o[1] = this.s.y + this.ey; return o;
+    const o = p.slice(); this.m.put(this.s, o, this.now, this.o); o[0] = this.s.x + this.ex; o[1] = this.s.y + this.ey; return o;
   }
   // Rörliga hinder visas vid samma tid som den egna figuren, annars hoppar man i fel ögonblick
   world(s, b, now) {

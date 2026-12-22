@@ -169,3 +169,8 @@ body:not(.nostage)[data-pad=full] #pad { position: absolute; inset: 0; z-index: 
 .actbtn.hot { background: var(--must); color: var(--ink); }
 #newver { position: fixed; left: 50%; bottom: calc(1em + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 9; background: var(--must); color: var(--ink); white-space: nowrap; } #sheet { max-height: calc(100vh - 1em); overflow-y: auto; }
 @media (orientation: landscape) and (max-height: 480px) { #sheet[open] { display: grid; grid-template-columns: 1fr 1fr; gap: .5em; width: min(38em, calc(100vw - 2em)); padding: .8em; } #sheet h2 { grid-column: 1 / -1; margin: 0; font-size: 1.3em; } #sheet .btn { margin: 0; width: auto; font-size: 1.05em; padding: .5em .6em; } }
+
+/* Spel där hela planen måste synas: svagare knappar och nedräkning */
+.klar .joy, .klar .actbtn { opacity: .5 !important; }
+.klar.counting .joy, .klar.counting .actbtn { opacity: .12 !important; }
+.klar.counting #h-count { opacity: .4 !important; }

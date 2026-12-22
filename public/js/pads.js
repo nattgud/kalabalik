@@ -6,7 +6,7 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const svg = (d) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
   up: '<path d="M32 54V12M14 30 32 12l18 18"/>', dash: '<path d="M8 20h18M8 32h26M8 44h18M38 14l18 18-18 18"/>', run: '<circle cx="38" cy="11" r="6" fill="currentColor" stroke="none"/><path d="M34 24 22 28l-6 10M34 24l-6 16 12 8v12M28 40l-6 10H10M36 28l8 6h8"/>', throw: '<circle cx="46" cy="18" r="10" fill="currentColor" stroke="none"/><path d="M8 54 32 32M8 38l12-10M24 56l12-10"/>',
-  kick: '<circle cx="32" cy="32" r="22"/><path d="m32 22 10 7-4 12H26l-4-12Z" fill="currentColor"/>', pull: '<path d="M54 32H12M28 14 10 32l18 18"/>', bang: '<path d="M32 8v30"/><circle cx="32" cy="54" r="4.5" fill="currentColor" stroke="none"/>', drop: '<path d="M32 8v28M18 24l14 14 14-14M10 54h44"/>', stop: '<rect x="14" y="14" width="36" height="36" rx="5" fill="currentColor"/>',
+  lamp: '<path d="M22 6h20v10l-5 10v30H27V26l-5-10Z"/><path d="M10 54 54 10"/>', kick: '<circle cx="32" cy="32" r="22"/><path d="m32 22 10 7-4 12H26l-4-12Z" fill="currentColor"/>', pull: '<path d="M54 32H12M28 14 10 32l18 18"/>', bang: '<path d="M32 8v30"/><circle cx="32" cy="54" r="4.5" fill="currentColor" stroke="none"/>', drop: '<path d="M32 8v28M18 24l14 14 14-14M10 54h44"/>', stop: '<rect x="14" y="14" width="36" height="36" rx="5" fill="currentColor"/>',
 };
 const buzz = (p) => { try { navigator.vibrate?.(p); } catch {} };
 

@@ -172,6 +172,7 @@ export class Arena extends Game {
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.z > 0) { b.vz -= 1700 * dt; b.z += b.vz * dt; if (b.z <= 0) { b.z = 0; b.vz = 0; } }
     }
+    if (this.solo) return; // spelarna går igenom varandra
     for (let i = 0; i < bs.length; i++) {
       const p = bs[i]; if (!p.on) continue;
       for (let j = i + 1; j < bs.length; j++) {
