@@ -30,11 +30,12 @@ export default class Femfel extends Stages {
   init() { return this.pic; }
   next() {
     if (this.r >= 2) return this.end();
-    this.m = motiv(this.teman[this.r++]); this.f = this.seats.map(() => []); this.freeze = this.seats.map(() => 0); this.nt = this.seats.map((q) => this.wait(q.skill)); this.ev('pic', this.pic);
+    this.m = motiv(this.teman[this.r++]); this.f = this.seats.map(() => []); this.freeze = this.seats.map(() => 0); this.nt = this.seats.map((q) => 1 + this.wait(q.skill, 0)); this.ev('pic', this.pic);
     this.padAll({ type: 'msg', big: `Bild ${this.r} av 2`, text: 'Fem saker skiljer …' });
     this.stage('ready', 1.4, () => { this.stage('find', 45, () => this.show()); this.seats.forEach((_, i) => this.tell(i)); this.ev('go'); });
   }
-  wait(sk) { return rnd(8, 20) * (1.4 - sk); }
+  // Den första skillnaden går ganska fort att se, sedan blir det svårare och svårare
+  wait(sk, k) { return 2.5 - Math.log(1 - Math.random()) * (8 + k * 6) * (1.5 - sk); }
   tell(i, o = {}) { const k = this.f[i].length; this.pad(i, { type: 'spot', key: this.r, pic: this.pic, f: this.f[i].map((j) => this.m.fel[j]), q: k === FEL ? 'Alla fem! Snyggt.' : `${k} av ${FEL} hittade`, left: this.left, ...o }); }
   // v = y * 1000 + x i bildens mått
   answer(i, v) {
@@ -44,7 +45,8 @@ export default class Femfel extends Stages {
     if (this.f[i].includes(k[1])) return;
     this.f[i].push(k[1]); this.sum[i]++; this.time[i] += this.now - this.stStart; this.tell(i); this.ev('hit', { i }); if (this.f.every((f) => f.length === FEL)) this.hurry(0.8);
   }
-  bot(i, sk) { if (this.st !== 'find' || this.stT < this.nt[i] || this.f[i].length === FEL) return; this.nt[i] = this.stT + this.wait(sk); const [x, y] = this.m.fel[pick(this.m.fel.map((_, j) => j).filter((j) => !this.f[i].includes(j)))]; this.answer(i, y * 1000 + x); }
+  bot(i, sk) { if (this.st !== 'find' || this.stT < this.nt[i] || this.f[i].length === FEL) return; if (Math.random() < 0.22 - sk * 0.2) { this.nt[i] = this.stT + rnd(2.5, 5); this.answer(i, int(40, 660) * 1000 + int(40, 660)); return; } // tyckte sig se något
+    this.nt[i] = this.stT + this.wait(sk, this.f[i].length + 1); const [x, y] = this.m.fel[pick(this.m.fel.map((_, j) => j).filter((j) => !this.f[i].includes(j)))]; this.answer(i, y * 1000 + x); }
   show() { this.stage('show', 5, () => this.next()); this.seats.forEach((_, i) => this.tell(i, { left: 0, q: `Du hittade ${this.f[i].length} av ${FEL}`, m: this.m.fel.filter((_, j) => !this.f[i].includes(j)) })); }
   finish() { this.sum.forEach((n, i) => { this.scores[i] = n; this.tie[i] = -this.time[i]; this.notes[i] = `${n} av ${2 * FEL} fel`; }); }
   snap() { return { st: this.st, r: this.r, p: this.f.map((f) => f.length), fel: this.st === 'show' ? this.m.fel : null }; }

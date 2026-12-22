@@ -1,0 +1,38 @@
+// Mäter hur bra bottarna är, så att man kan jämföra med riktiga människor.
+//   node tools/test-bottar.mjs [antal matcher]
+import { GAMES } from '../server/games/index.js';
+import { TICK } from '../server/games/base.js';
+const reps = +process.argv[2] || 40, N = 8, SK = [0.1, 0.35, 0.6];
+const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
+// Vad som mäts efter varje match: ett tal per bot
+const M = {
+  quiz: ['rätt av 6', (g) => g.ok],
+  sant: ['andel rätt sida', (g) => [g.hit / g.asked], (g) => { if (g.st === 'show' && g.seen !== g.r) { g.seen = g.r; g.b.forEach((b, i) => { if (g.alive[i] || g.outT[i] >= Math.round(g.t * 30) - 2) { g.asked = (g.asked || 0) + 1; g.hit = (g.hit || 0) + ((b.x < 800) === !!g.k); } }); } }],
+  minne: ['klarade steg', (g) => g.ok.map((v) => (v ? v + 2 : 2))],
+  symbolgolv: ['golv per omgång', (g) => [g.laps / g.round], (g) => { if (g.st === 'drop' && g.was !== 'drop') g.laps = (g.laps || 0) + 1; g.was = g.st; }],
+  femfel: ['fel av 10', (g) => g.sum],
+  hurmanga: ['% fel i snitt', (g) => g.err.map((e) => e / 3 * 100)],
+  siffror: ['s per tal', (g) => g.sum.map((s) => s / 48)],
+  udda: ['hittade av 5', (g) => g.found],
+  tiosek: ['s fel per försök', (g) => g.err.map((e) => e / 3)],
+  snabbdrag: ['bästa ms', (g) => g.best.filter((v) => v < 9999)],
+  tornet: ['våningar', (g) => g.p.map((p) => p.b.length - 1)],
+  hinderbana: ['s till mål', (g) => g.p.map((p, i) => (p.done ? 1e6 - g.scores[i] : 85))],
+  rodljus: ['s till mål', (g) => g.p.map((p, i) => (p.done ? 1e6 - g.scores[i] : 70))],
+  flaxa: ['s kvar i luften', (g) => g.alive.map((a, i) => (a ? g.t : g.outT[i] / 30))],
+  hopprep: ['varv per omgång', (g) => [g.laps / g.round], (g) => { if (g.count > (g.was || 0)) g.laps = (g.laps || 0) + 1; g.was = g.count; }],
+  kurva: ['s per omgång', (g) => [g.t / g.rounds]],
+};
+console.log('spel'.padEnd(11), 'mått'.padEnd(17), SK.map((s) => ('skicklighet ' + s).padStart(16)).join(''));
+for (const id in M) {
+  const [name, get, each] = M[id];
+  console.log(id.padEnd(11), name.padEnd(17), SK.map((skill) => {
+    const v = [];
+    for (let k = 0; k < reps; k++) {
+      const g = new GAMES[id](Array.from({ length: N }, (_, i) => ({ name: 'B' + i, bot: true, skill, rtt: () => 60 })));
+      while (!g.over) { g.step(TICK); each?.(g); g.events.length = 0; g.padOut.clear(); }
+      v.push(...get(g));
+    }
+    return avg(v).toFixed(2).padStart(16);
+  }).join(''));
+}

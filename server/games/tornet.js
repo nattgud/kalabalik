@@ -15,7 +15,7 @@ export default class Tornet extends Game {
     else { p.b.push([nx, nw]); this.ev('blk', { i, b: [R(nx * 1000), R(nw * 1000)] }); p.t0 = this.t + 0.12; }
     p.side *= -1; p.aim = null; this.tie[i] = -this.now; this.best[i] = Math.max(this.best[i], p.b.length - 1);
   }
-  bot(i, sk) { const p = this.p[i]; if (p.aim == null) p.aim = rnd(-1, 1) * (0.12 + (1 - sk) * 0.36); const [cx] = p.b[p.b.length - 1]; if (Math.abs(this.pos(p, this.t) - cx - p.aim) < 0.05 && Math.random() < 0.6) this.btn(i, true); }
+  bot(i, sk) { const p = this.p[i]; if (p.aim == null) p.aim = rnd(-1, 1) * (0.15 + (1 - sk) * 0.36) * (Math.random() < 0.08 ? 2 : 1); const [cx] = p.b[p.b.length - 1]; if (Math.abs(this.pos(p, this.t) - cx - p.aim) < 0.05 && Math.random() < 0.6) this.btn(i, true); }
   finish() { this.p.forEach((p, i) => { this.scores[i] = (p.b.length - 1) * 100 + p.b[p.b.length - 1][1]; this.notes[i] = `${p.b.length - 1} våningar`; }); }
   snap() { return { p: this.p.map((p) => [R(this.pos(p, this.t) * 1000), p.b.length - 1, this.t < p.t0 ? 1 : 0]) }; }
 }

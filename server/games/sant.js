@@ -1,5 +1,5 @@
 // Sant eller bluff: spring till rätt sida innan golvet öppnas på den andra
-import { Arena, Survival, R, rnd, shuffle } from './base.js';
+import { Arena, Survival, R, rnd, shuffle, readT } from './base.js';
 import { SANT } from '../data/sant.js';
 const X0 = 30, Y0 = 250, X1 = 1570, Y1 = 880, MAX = 10;
 let deck = [];
@@ -9,10 +9,12 @@ export default class Sant extends Survival(Arena) {
   next() {
     if (this.r >= MAX) return this.end();
     [this.q, this.k] = this.qs[this.r++]; this.st = 'run'; this.until = this.t + (this.r === 1 ? 9 : 8);
-    this.plan = this.seats.map((x) => { const right = Math.random() < 0.5 + x.skill * 0.3, left = !!this.k === right; return { at: this.t + rnd(0.6, 4.5), x: left ? rnd(110, 660) : rnd(940, 1490), y: rnd(Y0 + 70, Y1 - 70) }; });
+    // Vissa påståenden lurar nästan alla, andra är lätta. Den som är osäker tittar vart de andra springer.
+    const easy = rnd(-0.22, 0.18); this.plan = this.seats.map((x) => { const sure = Math.random() < 0.25 + x.skill * 0.5, right = Math.random() < 0.49 + x.skill * 0.25 + easy; return { at: this.t + readT(this.q) + rnd(0.4, sure ? 1.6 : 3), left: !!this.k === right, x: rnd(110, 660), y: rnd(Y0 + 70, Y1 - 70), look: sure ? 0 : this.until - rnd(1.8, 3.2) }; });
     this.alive.forEach((a, i) => { if (a) this.pad(i, { type: 'stick', hint: this.q }); }); this.ev('ask');
   }
-  bot(i) { const p = this.plan[i]; if (!this.alive[i] || this.st !== 'run') return; if (this.t > p.at) this.go(i, p.x, p.y); else if (Math.random() < 0.1) this.move(i, rnd(-0.4, 0.4), rnd(-0.4, 0.4)); }
+  bot(i) { const p = this.plan[i]; if (!this.alive[i] || this.st !== 'run') return; if (p.look && this.t > p.look) { p.look = 0; const o = this.b.filter((b, j) => j !== i && this.alive[j]), l = o.filter((b) => b.x < 800).length / (o.length || 1); if (Math.abs(l - 0.5) > 0.15 && Math.random() < 0.5) p.left = l > 0.5; }
+    if (this.t > p.at) this.go(i, p.left ? p.x : 1600 - p.x, p.y); else if (Math.random() < 0.1) this.move(i, rnd(-0.4, 0.4), rnd(-0.4, 0.4)); }
   update(dt) {
     if (this.st === 'show') for (const b of this.b) { b.mx = b.my = 0; }
     this.physics(dt); this.walls(X0, Y0, X1, Y1);

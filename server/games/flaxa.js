@@ -13,7 +13,7 @@ export default class Flaxa extends Survival(Game) {
     const p = this.p[i]; if (!this.alive[i]) return;
     let g = null; for (const o of this.g.values()) if (o.x + 60 > p.x && (!g || o.x < g.x)) g = o;
     const ty = (g ? g.y : 450) + 34 + p.aim;
-    if (Math.random() < 0.05) p.aim = rnd(-1, 1) * (1.1 - sk) * 95;
+    if (Math.random() < 0.05) p.aim = rnd(-1, 1) * (1.1 - sk) * (Math.random() < 0.12 ? 190 : 105);
     if (p.y > ty && p.v > -60) this.btn(i, true);
   }
   update(dt) {

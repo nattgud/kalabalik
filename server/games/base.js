@@ -17,6 +17,9 @@ export const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math
 export const int = (a, b) => Math.floor(rnd(a, b + 1));
 export const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = int(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Normalfördelat runt noll: oftast nära, ibland långt ifrån. Så människor gissar och tar fel.
+export const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.2832 * Math.random());
+export const readT = (s) => s.length / 22; // sekunder det tar att läsa en text
 export const R = Math.round;
 export const R1 = (v) => Math.round(v * 10) / 10; // en decimal: hela steg syns som hack i kurvor
 // Figurernas storlek i spelen uppifrån. Ska synas från soffan även på en 35-tums TV med 32 spelare.

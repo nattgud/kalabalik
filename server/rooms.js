@@ -200,7 +200,8 @@ class Room {
     const roster = duel ? duel.players : shuffle(this.active);
     if (roster.length < 2) return this.final();
     const G = GAMES[id];
-    const seats = roster.map((p) => ({ p, name: p.name, bot: p.bot, skill: p.skill || 0.7, rtt: () => p.rtt || 60 }));
+    const seats = roster.map((p) => ({ p, name: p.name, bot: p.bot, skill: p.bot ? Math.min(0.6, Math.max(0.1, p.skill + (Math.random() - 0.5) * 0.3)) : 0.7, // bottar har bra och dåliga dagar
+      rtt: () => p.rtt || 60 }));
     try { this.game = new G(seats); } catch (e) { return this.crash(id, e); }
     const g = this.game;
     let count = G.meta.count ?? (roster.length > 12 ? 4.6 : 3.4), ending = 0, last = Date.now(), acc = 0, clock = 0;
