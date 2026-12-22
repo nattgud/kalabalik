@@ -110,7 +110,7 @@ body:not(.nostage)[data-pad=panel] #stagebox { flex: 0 0 auto; height: min(56.25
 
 .whoami { position: absolute; left: max(.6em, env(safe-area-inset-left)); top: max(.5em, env(safe-area-inset-top)); display: flex; align-items: center; gap: .4em; color: #fff; background: rgba(29, 34, 51, .3); border: 0; border-radius: 16px; padding: .3em .7em .3em .3em; text-align: left; z-index: 2; } .whoami:active { background: var(--ink); } .whoami img { height: 4.4em; } .whoami b { font-weight: 800; font-size: 1.1em; line-height: 1.2; } .whoami small { display: block; font-size: .8em; font-weight: 700; opacity: .9; }
 .iyou { display: none; align-items: center; gap: .6em; font: 400 1.5em var(--disp); } .iyou img { height: 5em; } .ctrl .iyou { display: flex; }
-[data-type=choice] .whoami .whoami .whoami .whoami, [data-type=number] .whoami { display: none; }
+[data-type=choice] .whoami, [data-type=number] .whoami { display: none; } .ctrl #pad[data-type=steer] { padding-top: 5.6em; }
 
 /* Final */
 #s-final { background: var(--tomato); color: #fff; gap: 1em; } #f-cv { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; } #s-final > :not(canvas) { position: relative; } .podium { display: flex; align-items: end; justify-content: center; gap: .6em; width: min(38em, 100%); } .pod { flex: 1; text-align: center; min-width: 0; } .pod img { height: 6.2em; max-width: 100%; margin-bottom: -.2em; } .pod b { display: block; font: 400 1.25em var(--disp); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pod div { background: var(--cream); color: var(--ink); border: 4px solid var(--ink); border-radius: 14px 14px 0 0; height: 5em; padding-top: .3em; } .pod i { font: 400 2.2em/1 var(--disp); display: block; } .pod small { font-weight: 800; font-size: 1em; } .pod.p1 div { height: 8em; background: var(--must); } .pod.p1 img { height: 8em; } .pod.p2 div { height: 6.4em; } .fbtn { display: grid; gap: .8em; width: min(22em, 100%); } .tv #s-final { justify-content: center; } .tv .podium { font-size: 1.5em; } .tv #f-list { font-size: 1.05em; }
@@ -141,4 +141,6 @@ dialog { margin: auto; border: 5px solid var(--ink); border-radius: 22px; backgr
 @media (orientation: portrait) { body:not(.nostage):not(.tv)[data-pad=panel] #hud { top: -3.3em; } }
 /* Sifferjakten och Kom ihåg! */
 .nums { gap: .4em; width: min(100%, 30em); margin: 0 auto; } .nums .opt { font: 400 2em/1 var(--disp); color: var(--ink); padding: 0; min-height: 0; } .nums .opt.done { opacity: .16; } .big .opt { font-size: 4.4em; line-height: 1; font-variant-emoji: text; }
-body:not(.nostage) .stickzone .hint { display: none; } .ctrl .stickzone .hint { font-size: 1.5em; top: 1em; bottom: auto; }
+body:not(.nostage) .stickzone .hint { display: none; } .ctrl .stickzone .hint { font-size: 1.5em; top: 4.6em; padding: 0 .8em; text-wrap: balance; }
+.ctrl #pad[data-type=choice] .q { min-height: 2.4em; display: grid; place-content: center; }
+@media (orientation: landscape) { .ctrl .stickzone .hint { top: .7em; padding: 0 8em; } }
