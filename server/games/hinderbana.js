@@ -31,15 +31,19 @@ export default class Hinderbana extends Game {
   }
   btn(i, d) { const p = this.p[i]; p.hold = d; if (d) p.q = this.t + 0.12; }
   bot(i, skill) {
-    const p = this.p[i]; if (p.done || p.st) return;
-    let want = false;
+    const p = this.p[i], miss = () => { this.skillErr[i] = rnd(-34, 26) * (1.15 - skill); }; if (p.done) return;
+    if (p.st) { miss(); p.wall = 0; return; } // nytt försök, ny tajming: annars görs samma miss om och om igen
+    let want = false, wall = false;
     for (const o of this.obs) {
       if (o.f !== p.f) continue;
       const [s, h] = this.pos(o), d = s - o.w / 2 - p.s;
       if (o.type === 'såg' && h > 92) continue;
       if (d > 8 && d < 42 + this.skillErr[i]) want = true;
+      if (o.type === 'mur' && d > 0 && d < RAD + 11) wall = true;
     }
-    if (want && p.h <= 0) { this.btn(i, true); this.skillErr[i] = rnd(-34, 26) * (1.15 - skill); } else if (p.vh < 0) p.hold = false;
+    // Står still mot en låda: kommer på det efter en stund och hoppar
+    if (!wall) p.wall = 0; else if (!p.wall) p.wall = this.t + rnd(0.2, 0.8 - skill * 0.6); else if (this.t > p.wall) { want = true; p.wall = 0; }
+    if (want && p.h <= 0) { this.btn(i, true); miss(); } else if (p.vh < 0) p.hold = false;
   }
   hit(i, back = 70) { const p = this.p[i]; if (p.inv > 0) return; p.st = 1; p.tm = 0.65; p.inv = 1.7; p.s = Math.max(p.s - back, 0); p.h = 0; p.vh = 0; this.ev('hit', { x: this.wx(p.f, p.s), y: FLOORS[p.f] - 26, i }); }
   update(dt) {
