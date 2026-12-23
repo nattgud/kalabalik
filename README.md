@@ -44,6 +44,7 @@ node tools/test-styrning.mjs  # svängen i Kurvkampen och Racet med långsam led
 node tools/test-nat.mjs        # hur mjukt spelet flyter på ojämnt wifi och 4G
 node tools/test-hopp.mjs       # hoppen i Hinderbanan är mjuka även på ojämnt nät
 node tools/perf.mjs           # mäter ritningen med strypt processor, som på en äldre Chromecast
+node tools/last.mjs 20 8 fotboll   # lasttest: processor och nät för 20 rum med 8 spelare
 npm run build   # färdiga filer i dist/
 .\deploy.ps1    # publicerar enligt deploy.json (se deploy.example.json)
 ```

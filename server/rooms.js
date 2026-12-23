@@ -10,6 +10,14 @@ const BOT_NAMES = ['Bosse', 'Gunnel', 'Plåt-Nisse', 'Robban', 'Skruvis', 'Maja-
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const fin = (v) => (Number.isFinite(+v) ? +v : 0);
 
+// En färdig WebSocket-ram i ett stycke. Då blir det en enkel skrivning per skärm (utan den skickar ws huvud och innehåll var för sig).
+// Socket.IO gör likadant i sina egna utskick. Går klienten på polling används texten i stället.
+const frame = (text) => {
+  const n = Buffer.byteLength(text) + 1, h = n < 126 ? 2 : n < 65536 ? 4 : 10, b = Buffer.allocUnsafe(h + n);
+  b[0] = 0x81; if (h === 2) b[1] = n; else if (h === 4) { b[1] = 126; b.writeUInt16BE(n, 2); } else { b[1] = 127; b.writeBigUInt64BE(BigInt(n), 2); }
+  b[h] = 52; b.write(text, h + 1); return [b]; // 52 = '4', meddelande i Engine.IO:s protokoll
+};
+
 let nextId = 1;
 
 class Room {
@@ -109,21 +117,21 @@ class Room {
     };
   }
   sendRoom() { this.io.to(this.code).emit('room', this.info()); }
-  sceneFor(sock, p) {
+  sceneFor(watch) {
     const s = { ...this.scene };
     if (s.until) s.left = Math.max(0, s.until - Date.now());
     delete s.until;
-    if (this.game && s.ph === 'play') { s.init = this.game.init(); s.wh = [this.game.W, this.game.H]; s.snap = this.fullSnap(); s.own = this.game.selfRules(); }
-    if (p) s.watch = this.watches(p);
-    return s;
+    if (watch && this.game && s.ph === 'play') { s.init = this.game.init(); s.wh = [this.game.W, this.game.H]; s.snap = this.fullSnap(); s.own = this.game.selfRules(); }
+    return { ...s, watch };
   }
-  sendScene(sock, p) { sock.emit('scene', this.sceneFor(sock, p)); }
+  sendScene(sock, p) { sock.emit('scene', this.sceneFor(p ? this.watches(p) : true)); }
   setScene(sc, ms) {
     this.scene = { ...sc, until: ms ? Date.now() + ms : 0 };
     this.sendRoom();
     this.syncViewers(false);
-    for (const p of this.players) if (p.sock) this.sendScene(p.sock, p);
-    for (const t of this.tvs) this.sendScene(t);
+    // Två utskick i stället för ett per spelare. Banan och läget är stora och behövs bara där spelet visas.
+    this.io.to(this.code + ':v').emit('scene', this.sceneFor(true));
+    this.io.to(this.code).except(this.code + ':v').emit('scene', this.sceneFor(false));
   }
   after(ms, f) { clearTimeout(this.timer); this.timer = setTimeout(f, ms / this.lobby.speed); }
   stop() { clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; }
@@ -205,33 +213,51 @@ class Room {
       rtt: () => p.rtt || 60 }));
     try { this.game = new G(seats); } catch (e) { return this.crash(id, e); }
     const g = this.game;
-    let count = G.meta.count ?? (roster.length > 12 ? 4.6 : 3.4), ending = 0, last = Date.now(), acc = 0, clock = 0;
+    let count = G.meta.count ?? (roster.length > 12 ? 4.6 : 3.4), ending = 0, last = performance.now(), acc = 0, clock = 0;
     this.clock = () => clock;
+    this.seat = new Map(roster.map((p, i) => [p, i])); this.sig = null;
     this.setScene({ ph: 'play', id, duel: duel ? 1 : 0, seats: roster.map((p) => ({ id: p.id, name: p.name, c: p.c, h: p.h })), count, round: this.round, rounds: this.rounds });
     this.flush(g);
-    this.loop = setInterval(() => {
-      const now = Date.now();
+    // Väcks en gång per steg, på utsatt tid. Då kommer bilderna jämnt, och servern vaknar inte i onödan.
+    const every = 1000 * TICK / this.lobby.speed; let due = last;
+    const beat = () => {
+      const now = performance.now();
+      due = Math.max(due + every, now); this.loop = setTimeout(beat, Math.ceil(due - now));
       acc += Math.min(0.25, (now - last) / 1000) * this.lobby.speed; last = now;
       let ran = false;
       try {
-        while (acc >= TICK) {
+        while (acc >= TICK - 0.001) {
           acc -= TICK; clock += TICK; ran = true;
           if (count > 0) { count -= TICK; continue; }
           if (!g.over) { g.step(TICK); if (g.over) { ending = 2.4; this.io.to(this.code).emit('over'); } } else ending -= TICK;
         }
         if (!ran) return;
-        // Bilden först: den är volatile och kastas om ledningen redan är upptagen med händelser
-        this.io.to(this.code + ':v').volatile.emit('s', this.fullSnap());
-        // Var och en får sin egen figurs exakta läge, för direkt styrning på mobilen
-        if (g.selfRules()) g.seats.forEach((q, i) => { if (q.p.sock && q.p.watching) q.p.sock.volatile.emit('me', { T: Math.round(clock * 1000), q: q.q || 0, s: g.selfAt(i), h: count > 0 || g.hold > 0 || g.over ? 1 : 0 }); });
+        // Sparläge: varannan bild. Mobilerna fyller i mellan dem, och det som hänt följer med nästa.
+        if (!this.lobby.busy || (this.skip = !this.skip) === false) this.picture(g, count > 0 || g.hold > 0 || g.over);
         this.flush(g);
       } catch (e) { return this.crash(id, e); }
       if (g.over && ending <= 0) { if (duel) { this.stop(); duel.done(g.seats[g.scores.indexOf(Math.max(...g.scores))].p); } else this.result(id, g); }
-    }, 1000 / 60);
+    };
+    this.loop = setTimeout(beat, every);
   }
-  fullSnap() { const g = this.game; return { ...g.snap(), T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10, W: g.hold > 0 ? Math.ceil(g.hold) : 0 }; }
+  fullSnap(snap = this.game.snap()) { const g = this.game; return { ...snap, T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10, W: g.hold > 0 ? Math.ceil(g.hold) : 0 }; }
+  // Bilden till alla som ser spelet. Att skriva till nätet är det dyraste servern gör, så allt går i ett enda meddelande per skärm:
+  // läget, det som hänt (ev) och på mobilen den egna figurens exakta läge (me), för direkt styrning.
+  // Är ledningen upptagen kastas bilden, men aldrig det som hänt.
+  picture(g, still) {
+    const own = !!g.selfRules(), snap = g.snap(), now = performance.now();
+    // Frågor och liknande där inget rör sig: samma bild skickas bara tio gånger i sekunden
+    if (!own && !g.events.length) { const { left, ...rest } = snap, sig = JSON.stringify(rest) + Math.ceil(g.hold); if (sig === this.sig && now - this.sigAt < 90) return; this.sig = sig; this.sigAt = now; }
+    const list = g.events.length ? JSON.stringify(g.events.splice(0)) : '';
+    const base = '2["s",' + JSON.stringify(this.fullSnap(snap)).slice(0, -1) + (list && ',"ev":' + list); // 2 = händelse i Socket.IO:s protokoll
+    const put = (sock, me) => { const c = sock.conn; if (c.transport.writable) { const m = base + me + '}]'; c.write(m, { wsPreEncodedFrame: frame(m) }); } else if (list) c.write('2["ev",' + list + ']'); };
+    for (const t of this.tvs) put(t, '');
+    for (const p of this.players) {
+      if (!p.sock || !p.watching) continue; const i = own ? this.seat.get(p) : undefined;
+      put(p.sock, i === undefined ? '' : ',"me":' + JSON.stringify({ q: g.seats[i].q || 0, s: g.selfAt(i), h: still ? 1 : 0 }));
+    }
+  }
   flush(g) {
-    if (g.events.length) { this.io.to(this.code + ':v').emit('ev', g.events.splice(0)); }
     for (const [i, pad] of g.padOut) g.seats[i].p.sock?.emit('pad', pad);
     g.padOut.clear();
   }
@@ -267,6 +293,10 @@ export class Lobby {
   constructor(io, { speed = 1, strict = false } = {}) {
     this.io = io; this.rooms = new Map(); this.speed = speed; this.strict = strict;
     io.on('connection', (s) => this.connect(s));
+    // Hur stor del av tiden arbetar servern? Nära taket går den över till sparläge i stället för att hacka för alla.
+    this.load = 0; this.busy = false; let was = performance.eventLoopUtilization();
+    this.gauge = setInterval(() => { const now = performance.eventLoopUtilization(); this.load = performance.eventLoopUtilization(now, was).utilization; was = now; this.busy = this.load > (this.busy ? 0.35 : 0.75); }, 1000);
+    this.gauge.unref();
     this.sweep = setInterval(() => {
       for (const [code, r] of this.rooms) {
         if (r.humans.length || r.tvs.size) { r.emptyAt = 0; continue; }
