@@ -1,4 +1,4 @@
-import { stamp, INK, COLORS, circle, char, shade, text, box, MUSTARD, TOMATO, TEAL, SKY, PINK } from '../art.js';
+import { perf, stamp, INK, COLORS, circle, char, shade, text, box, MUSTARD, TOMATO, TEAL, SKY, PINK } from '../art.js';
 import { tags, short } from '../stage.js';
 import { floor } from './bomb.js';
 const MAT = [TOMATO, MUSTARD, TEAL, SKY, PINK, '#b6ea2a'];
@@ -11,8 +11,11 @@ export default {
     const P = S.s.p, o = [...P.keys()].filter((i) => P[i][3] !== 1).sort((a, b) => P[a][5] - P[b][5]), top = o[o.length - 1], mine = S.me >= 0 && P[S.me][3] !== 1 ? P[S.me][7] : 0, list = [];
     for (const i of o) {
       const [x, y, a, st, , r1, safe] = P[i], k = 'r' + i, r = (S.v[k] = (S.v[k] || r1) + (r1 - (S.v[k] || r1)) * Math.min(1, S.dt * 9)), col = COLORS[S.seats[i].c], wob = 1 + Math.sin(S.t * 5 + i * 2) * 0.03; if (safe && Math.sin(S.t * 22) > 0.2) c.globalAlpha = 0.5;
-      c.fillStyle = 'rgba(29,34,51,.18)'; c.beginPath(); c.ellipse(x, y + r * 0.18, r * 1.04, r, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x, y, r * wob, r * (2 - wob), 0, 0, 7); c.fillStyle = shade(col, 0.35); c.fill(); c.lineWidth = i === S.me ? 9 : 6; c.strokeStyle = i === S.me ? '#fff' : INK; c.stroke(); if (i === S.me) { c.lineWidth = 4; c.strokeStyle = INK; c.stroke(); }
-      circle(c, x - r * 0.5, y - r * 0.5, r * 0.13, 'rgba(255,255,255,.75)'); const z = Math.max(22, Math.round(r * 0.56 / 6) * 6); char(c, S.seats[i], x, y + z * 0.28, z, { face: Math.abs(((a % 360) + 360) % 360 - 180) < 90 ? -1 : 1, mood: st === 3 ? 'happy' : 'ok', px: S.px }); c.globalAlpha = 1;
+      // Lättläge: klumpen som färdig bild i några få storlekar. Annars dallrar den.
+      if (perf.lite) { const q = Math.round(r / 5) * 5, own = i === S.me; stamp(c, `slem${col}|${q}|${own}`, x, y, q * 2 + 16, q * 2 + 16, (g) => { circle(g, 0, 0, q, shade(col, 0.35), own ? '#fff' : INK, own ? 9 : 6); if (own) circle(g, 0, 0, q, null, INK, 4); circle(g, -q * 0.5, -q * 0.5, q * 0.13, '#fff'); }); } else {
+        c.fillStyle = 'rgba(29,34,51,.18)'; c.beginPath(); c.ellipse(x, y + r * 0.18, r * 1.04, r, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(x, y, r * wob, r * (2 - wob), 0, 0, 7); c.fillStyle = shade(col, 0.35); c.fill(); c.lineWidth = i === S.me ? 9 : 6; c.strokeStyle = i === S.me ? '#fff' : INK; c.stroke(); if (i === S.me) { c.lineWidth = 4; c.strokeStyle = INK; c.stroke(); } circle(c, x - r * 0.5, y - r * 0.5, r * 0.13, 'rgba(255,255,255,.75)');
+      }
+      const z = Math.max(22, Math.round(r * 0.56 / 8) * 8); char(c, S.seats[i], x, y + z * 0.28, z, { face: Math.abs(((a % 360) + 360) % 360 - 180) < 90 ? -1 : 1, mood: st === 3 ? 'happy' : 'ok', px: S.px }); c.globalAlpha = 1;
       // På den egna mobilen: röd ring runt dem som kan äta dig, grön runt dem du kan äta
       if (mine && i !== S.me && S.zoom) { const m = P[i][7]; if (m > mine * 1.12 || mine > m * 1.12) circle(c, x, y, r + 10, null, m > mine ? '#ff3b2f' : '#24b35a', 7); }
       list.push([i, x, y + r + 24 * S.nk]);

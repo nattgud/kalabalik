@@ -1,7 +1,7 @@
 import { stamp, INK, COLORS, MUSTARD, TOMATO, circle, box, char, poly, label, text, shade } from '../art.js';
 import { tags } from '../stage.js';
 export default {
-  bg: '#191a3a', follow: true, near: [760, 860], focus: (S) => [S.s.p[S.me]?.[0] || 800, (S.s.p[S.me]?.[1] || 0) + 170], far: 400,
+  bg: '#191a3a', follow: true, near: [720, 740], focus: (S) => [S.s.p[S.me]?.[0] || 800, (S.s.p[S.me]?.[1] || 0) + 170], far: 400,
   ev(e, S) { if (e.k === 'landat') { if (e.i === S.me || S.me < 0) S.sfx('good'); S.fx.burst(e.x, e.y + S.init.r, ['#cfd3e6', '#fff'], 10, 200); if (S.n <= 12 || e.i === S.me) S.fx.text(e.x, e.y - 120, e.s, '#9dffb0', 44 * S.nk); } if (e.k === 'krasch') { S.sfx('boom'); S.fx.burst(e.x, e.y, [TOMATO, MUSTARD, '#fff', INK], 22, 420, { r: 14 }); S.fx.ring(e.x, e.y, '#fff', 130, 0.4); } },
   draw(c, S) {
     const { y1, r, lane, max } = S.init, P = S.s.p, list = [], z = r;

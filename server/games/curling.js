@@ -10,7 +10,7 @@ export default class Curling extends Game {
   next() {
     if (this.round >= ROUNDS) return this.end(); this.round++; this.st = 'sikta'; this.until = this.t + AIM; const o = shuffle([...this.seats.keys()]), a0 = rnd(6.28);
     this.b = this.seats.map((_, i) => { const a = a0 + o[i] / this.n * Math.PI * 2; return { x: this.cx + Math.cos(a) * this.rad * 0.92, y: this.cy + Math.sin(a) * this.rad * 0.92, vx: 0, vy: 0, home: a + Math.PI, aim: a + Math.PI, t0: -1, shot: false, on: true, got: 0, plan: null }; });
-    this.padAll({ type: 'stick', btn: 'Kraft', icon: 'up', hint: 'Håll inne knappen och släpp' }); if (this.round > 1) this.ev('round', { r: this.round });
+    this.padAll({ type: 'stick', btn: 'Kraft', icon: 'up' }); if (this.round > 1) this.ev('round', { r: this.round });
   }
   init() { return { cx: this.cx, cy: this.cy, rad: this.rad, zone: this.zone, r: this.r }; }
   // Spaken pekar dit man vill glida, men bara halva utslaget räknas, så att det går att sikta noga
