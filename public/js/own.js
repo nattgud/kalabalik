@@ -14,13 +14,14 @@ function maze({ m: { w, x0, y0, s: z, cols, rows, t } }, b, r) {
 const M = {
   // Alla spel med spak: samma rörelser som Arena.physics i server/games/base.js
   arena: {
-    read: ([x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box, lamp]) => ({ x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box, lamp }),
+    read: ([x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box, lamp, gx = 0, gy = 0]) => ({ x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box, lamp, gx, gy }),
     press(s, e, o) {
       if (o.maze) { if (e.d) s.lamp ^= 1; return null; } if (!e.d || s.stun > 0) return null;
       if (e.icon === 'dash' && s.cd <= 0) { s.vx += Math.cos(s.a / 57.2958) * o.dashV; s.vy += Math.sin(s.a / 57.2958) * o.dashV; s.cd = o.dashCd; s.dash = 0.28; return 'dash'; }
       if (e.icon === 'up' && s.z <= 0) { s.vz = 500; s.z = 0.1; return 'jump'; } return null;
     },
     step(s, m, dt, o, w) {
+      s.vx += s.gx * dt; s.vy += s.gy * dt; // lutningen (Flotten)
       s.cd -= dt; s.stun -= dt; s.dash -= dt; const free = s.stun <= 0, k = ease(o.grip * (s.dash > 0 ? 0.25 : 1), dt), l = Math.max(1, Math.hypot(m.x, m.y)), full = o.full && (Math.hypot(m.x, m.y) < 0.3 ? 0 : 1 / Math.hypot(m.x, m.y)), mx = o.full ? m.x * full : m.x / l, my = o.full ? m.y * full : m.y / l;
       s.vx += ((free ? mx * s.sp : 0) - s.vx) * k; s.vy += ((free ? my * s.sp : 0) - s.vy) * k; if (free && Math.hypot(mx, my) > 0.2) s.a = Math.atan2(my, mx) * 57.2958;
       s.x += s.vx * dt; s.y += s.vy * dt; if (s.z > 0) { s.vz -= 1700 * dt; s.z += s.vz * dt; if (s.z <= 0) s.z = s.vz = 0; }
@@ -54,6 +55,25 @@ const M = {
     read: ([x, y, c]) => ({ x, y, c }), press: () => null,
     step(s, m, dt, o, w) { const { top, y1 } = w.init; if (s.c >= 0) { s.y -= o.up[s.c] * dt; if (s.y <= top) { s.y = top; s.c = -1; } } else s.y = Math.max(top, Math.min(y1 - 20, s.y + (m.d ? o.NER : -o.UPP) * dt)); },
     put(s, p) { p[4] = s.c; }, ahead: 'f',
+  },
+  // Månlandningen: v är farten nedåt, fu bränslet i sekunder
+  mane: {
+    read: ([x, y, v, fu, st, g]) => ({ x, y, v, fu, st, g }), press: () => null,
+    step(s, m, dt, o, w) { if (s.st) return; s.on = m.d && s.fu > 0 ? 1 : 0; if (s.on) s.fu -= dt; s.v += (s.g - (s.on ? o.a : 0)) * dt; s.y = Math.min(w.init.y1 - o.r, s.y + s.v * dt); },
+    put(s, p) { if (s.st) return; p[4] = s.v; p[5] = Math.max(0, s.fu / 2.7 * 100); p[6] = s.on || 0; },
+  },
+  // Lianen: samma svängning och flykt som i server/games/lianen.js. md: 0 gungar, 1 flyger, 2 har ramlat
+  lian: {
+    read: ([f, k, md, t, px, py, vx, vy, ox, oy]) => ({ f, k, md, t, px, py, vx, vy, ox, oy, x: 0, y: 0 }),
+    press(s, e, o) { if (!e.d || s.md || s.t < 0.08) return null; const th = -o.A * Math.cos(o.W0 * s.t), om = o.A * o.W0 * Math.sin(o.W0 * s.t); s.md = 1; s.px = Math.sin(th) * o.L; s.py = Math.cos(th) * o.L; s.vx = o.L * om * Math.cos(th); s.vy = -o.L * om * Math.sin(th); return 'hopp'; },
+    step(s, m, dt, o, w) {
+      const swing = () => { const th = -o.A * Math.cos(o.W0 * Math.max(0, s.t)); s.px = Math.sin(th) * o.L; s.py = Math.cos(th) * o.L; };
+      const e = Math.exp(-dt * 8); s.ox *= e; s.oy *= e; if (s.md === 0) { s.t += dt; swing(); } else if (s.md === 2) { s.t -= dt; if (s.t <= 0) { s.md = 0; s.t = 0; } } else {
+        const x0 = s.px, y0 = s.py; s.vy += o.G * dt; s.px += s.vx * dt; s.py += s.vy * dt; if (x0 < o.D && s.px >= o.D) { const y = y0 + (s.py - y0) * (o.D - x0) / (s.px - x0); if (y > 15 && y < o.L + 62 && s.k < o.K - 1) { const gx = s.px + s.ox - o.D, gy = s.py + s.oy; s.k++; s.md = 0; s.t = o.GREPP; swing(); s.ox = gx - s.px; s.oy = gy - s.py; } }
+      }
+      const X = s.f % 2 ? 1455 - s.k * o.D : 145 + s.k * o.D; s.x = X + (s.f % 2 ? -1 : 1) * (s.px + s.ox); s.y = w.init.fl[s.f] + s.py + s.oy;
+    },
+    put(s, p) { p[3] = s.md === 2 ? 2 : s.md ? 3 : 0; p[4] = s.f; p[5] = s.k; },
   },
   rodljus: {
     read: ([x, v, st]) => ({ x, y: 0, v, st }), press: () => null,

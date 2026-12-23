@@ -41,6 +41,7 @@ export default class Stolar extends Survival(Arena) {
     if (this.st === 'klar' && this.t >= this.until && this.aliveCount > 1) this.dance();
     this.checkEnd();
   }
+  get left() { return 500; } // ingen klocka på skärmen
   edge(i) { const b = this.b[i], d = Math.min(3000, ...this.ch.map((c) => Math.hypot(c.x - b.x, c.y - b.y))); return 1 - d / 3001; } // närmast en stol
   snap() { return { p: this.bodies(), r: this.round, st: this.st === 'dans' ? 0 : this.st === 'sitt' ? 1 : 2, ch: this.ch.map((c) => [c.x, c.y, c.i]) }; }
 }

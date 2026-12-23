@@ -45,6 +45,7 @@ export default class Curling extends Game {
     }
     if (this.st === 'visa' && this.t >= this.until) this.next();
   }
+  get left() { return 500; } // ingen klocka på skärmen
   finish() { this.pts.forEach((p, i) => { this.scores[i] = p; this.tie[i] = -this.dist[i]; this.notes[i] = `${p} poäng`; }); }
   snap() { return { p: this.b.map((b, i) => [R(b.x), R(b.y), R(b.aim * 57.3), b.on ? 0 : 1, b.shot ? -1 : b.t0 < 0 ? 0 : R(this.power(this.t - b.t0) * 100), b.got, this.pts[i]]), st: this.st === 'visa' ? 1 : 0, r: this.round, left: this.st === 'sikta' ? Math.ceil(Math.max(0, this.until - this.t)) : 0 }; }
 }
