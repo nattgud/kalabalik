@@ -71,7 +71,7 @@ sock.on('ping', (i) => { if (app.scr === 'play') stage.ping(i); });
 sock.on('over', () => { if (!TV) pads.show({ type: 'msg', big: 'Slut!', text: 'Räknar poäng …' }); if (watching()) { banner('SLUT!'); if (loud()) sfx('over'); } });
 // Paus när TV:n hänger sig. Mobiler som visar spelet har redan nedräkningen i bilden.
 let pt = 0; const paus = (t, n = '') => { clearTimeout(pt); $('#paus').hidden = !t; $('#paus p').textContent = t || ''; $('#paus b').textContent = n; };
-sock.on('paus', (d) => { if (TV || app.scr !== 'play') return; if (d.on) return paus('Paus! Vi väntar på TV:n …'); if (watching()) return paus(); const f = (n) => { if (!n) return paus(); paus(d.again ? 'Omgången börjar om!' : 'Vi fortsätter!', n); pt = setTimeout(() => f(n - 1), 1000); }; f(3); });
+sock.on('paus', (d) => { if (!d.on) cnt = -1; /* visa trean igen */ if (TV || app.scr !== 'play') return; if (d.on) return paus('Paus! Vi väntar på TV:n …'); if (watching()) return paus(); const f = (n) => { if (!n) return paus(); paus(d.again ? 'Omgången börjar om!' : 'Vi fortsätter!', n); pt = setTimeout(() => f(n - 1), 1000); }; f(3); });
 sock.on('ready', (d) => { $('#i-count').textContent = `${d.r} av ${d.n} är redo`; });
 sock.on('votes', (d) => $$('#v-opts button').forEach((b, i) => { b.querySelector('.n').textContent = d.c[i] || ''; }));
 
