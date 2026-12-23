@@ -29,6 +29,7 @@ export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 38 : 36); //
 export const grow = (n, max = 9) => Math.min(max, Math.round(Math.max(1, (n / 8) ** 0.34) * 20) / 20);
 export const sec = (s, d = 1) => s.toFixed(d).replace('.', ',') + ' s';
 
+const NOT_SAVED = ['seats', 'events', 'pads', 'padOut', 'wall', 'marks', 'onEnd'];
 export class Game {
   constructor(seats) {
     this.seats = seats;          // [{ name, bot, skill, rtt() }]
@@ -46,7 +47,24 @@ export class Game {
     this.notes = Array(this.n).fill('');
     this.botAt = Array(this.n).fill(0);
     this.botRate = [0.1, 0.25];
+    // Läget sparas varje gång en omgång börjar, så att redo() kan börja om den
+    this.marks = [];
+    for (const k of ['next', 'restart', 'newRound']) { const f = this[k]; if (typeof f === 'function') this[k] = (...a) => { this.mark(k); return f.apply(this, a); }; }
   }
+  mark(k) {
+    if (typeof window !== 'undefined') return; // demon på introskärmen behöver det inte, och äldre Chromecast saknar structuredClone
+    const s = {}; for (const q of Object.keys(this)) if (typeof this[q] !== 'function' && !NOT_SAVED.includes(q)) s[q] = this[q];
+    try { this.marks.push({ k, t: this.t, s: structuredClone(s) }); } catch { this.marks = []; } // går läget inte att spara fortsätter spelet bara efter pausen
+    if (this.marks.length > 2) this.marks.shift();
+  }
+  // Börja om omgången som spelades för blind sekunder sedan, med poängen som den var då. Falskt i spel utan omgångar.
+  redo(blind = 0) {
+    const m = this.marks.findLast((x) => x.t <= this.t - blind) || this.marks[0]; if (!m) return false;
+    this.marks = this.marks.filter((x) => x.t < m.t); Object.assign(this, structuredClone(m.s)); this.onEnd = null; this.renew(); this[m.k]();
+    if (m.k === 'restart') this.ev('round', { r: this.round });
+    return true;
+  }
+  renew() {} // byt ut det som spelarna redan sett, till exempel frågan
   init() { return {}; }
   // Direkt styrning på mobilen (public/js/own.js): selfRules() är regler som gäller hela spelet, selfAt(i) spelarens läge just nu (null = ute)
   selfRules() { return null; }

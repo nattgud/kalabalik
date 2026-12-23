@@ -69,10 +69,14 @@ sock.on('ev', (l) => stage.events(l));
 sock.on('pad', (p) => { if (app.scr === 'play') pads.show(p); else app.latePad = p; });
 sock.on('ping', (i) => { if (app.scr === 'play') stage.ping(i); });
 sock.on('over', () => { if (!TV) pads.show({ type: 'msg', big: 'Slut!', text: 'Räknar poäng …' }); if (watching()) { banner('SLUT!'); if (loud()) sfx('over'); } });
+// Paus när TV:n hänger sig. Mobiler som visar spelet har redan nedräkningen i bilden.
+let pt = 0; const paus = (t, n = '') => { clearTimeout(pt); $('#paus').hidden = !t; $('#paus p').textContent = t || ''; $('#paus b').textContent = n; };
+sock.on('paus', (d) => { if (TV || app.scr !== 'play') return; if (d.on) return paus('Paus! Vi väntar på TV:n …'); if (watching()) return paus(); const f = (n) => { if (!n) return paus(); paus(d.again ? 'Omgången börjar om!' : 'Vi fortsätter!', n); pt = setTimeout(() => f(n - 1), 1000); }; f(3); });
 sock.on('ready', (d) => { $('#i-count').textContent = `${d.r} av ${d.n} är redo`; });
 sock.on('votes', (d) => $$('#v-opts button').forEach((b, i) => { b.querySelector('.n').textContent = d.c[i] || ''; }));
 
 function onScene(s) {
+  if (s.ph !== 'play') paus();
   app.scene = s; document.body.classList.toggle('ctrl', !TV && !s.watch && !!app.room?.tv); if (!TV && !app.me) return;
   const snd = loud();
   if (s.ph === 'lobby') { screen(TV ? 'tv' : 'lobby'); if (TV) tvLobby(); else lobby(); music(snd ? 'lobby' : null); } else if (s.ph === 'vote') vote(s); else if (s.ph === 'intro') intro(s); else if (s.ph === 'play') play(s); else if (s.ph === 'result') result(s); else if (s.ph === 'final') final(s);
@@ -214,8 +218,8 @@ addEventListener('resize', () => { if (stage.S) stage.resize(); if (app.demo?.st
 if (window.ResizeObserver) new ResizeObserver(() => stage.S && stage.resize()).observe($('#stagebox'));
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlock);
 if (TV) { unlock(); wake(); screen('tv'); }
-// TV:n berättar vilken bild den senast hann rita. Fastnar den visar servern spelet på mobilerna i stället (checkTvs i server/rooms.js).
-if (TV) setInterval(() => { if (sock.connected) sock.emit('seen', { T: app.scr === 'play' ? app.seen : 0 }); }, 1000);
+// TV:n berättar vilken bild den senast hann rita. Fastnar den pausar servern spelet, och mobilerna tar över om det dröjer (checkTvs i server/rooms.js).
+if (TV) setInterval(() => { if (sock.connected) sock.emit('seen', { T: app.scr === 'play' ? app.seen : 0 }); }, 300);
 document.fonts?.load('40px "Bagel Fat One"').catch(() => {}); document.fonts?.load('800 20px Figtree').catch(() => {});
 if (/^(localhost|127\.)/.test(location.hostname)) fetch('lan.json').then((r) => r.json()).then((d) => { if (d.host) { app.base = `http://${d.host}/`; if (TV) tvLobby(); else tvBox(); } }).catch(() => {});
 window.kalabalik = { app, stage, sock }; // för felsökning

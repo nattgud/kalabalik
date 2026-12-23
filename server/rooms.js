@@ -6,7 +6,8 @@ export const MAX = 32;
 const COLORS = 16, HATS = 16; // samma antal som i public/js/art.js
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXYZ';
 const FORGET_MS = 120000;
-const TV_LAG = 4; // så många sekunder får TV:ns bild stå still innan mobilerna visar spelet
+const TV_LAG = 1.5; // så många sekunder får TV:ns bild stå still innan spelet pausas
+const TV_WAIT = 4000; // så länge väntar vi på TV:n innan mobilerna visar spelet
 const BOT_NAMES = ['Bosse', 'Gunnel', 'Plåt-Nisse', 'Robban', 'Skruvis', 'Maja-Bot', 'Kugge', 'Mutter', 'Blecka', 'Surr', 'Pling', 'Dator-Doris', 'Volt', 'Fjäder', 'Klirr', 'Gnista', 'Sladden', 'Knappen', 'Bult', 'Tuta', 'Pixel', 'Glitch', 'Bettan', 'Roffe', 'Moj', 'Snurran', 'Krafs', 'Bip', 'Bop', 'Tickan', 'Rost', 'Lampan'];
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const fin = (v) => (Number.isFinite(+v) ? +v : 0);
@@ -95,19 +96,32 @@ class Room {
   sendPad(p) { const i = this.game?.seats.findIndex((s) => s.p === p) ?? -1; if (i >= 0 && this.game.pads[i]) p.sock.emit('pad', this.game.pads[i]); }
   // En TV som kommer mitt i ett spel tar över först i nästa skärm, så att mobilerna inte blir svarta mitt i
   addTv(sock) { sock.data.stuck = this.scene.ph === 'play'; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
-  removeTv(sock) { if (!this.tvs.has(sock)) return; sock.data.tv = null; sock.leave(this.code); sock.leave(this.code + ':v'); this.dropTvs(() => this.tvs.delete(sock)); }
-  // TV:n skickar 'seen' varje sekund med tiden på bilden den senast ritade. Står den still visar mobilerna spelet resten av minispelet.
+  removeTv(sock) {
+    if (!this.tvs.has(sock)) return; const had = this.tv, blind = this.tvLag(sock);
+    this.tvs.delete(sock); sock.data.tv = null; sock.leave(this.code); sock.leave(this.code + ':v'); this.sendRoom(); this.syncViewers();
+    if (had && !this.tv && this.pause(blind)) this.resume();
+  }
+  // TV:n skickar 'seen' tre gånger i sekunden med tiden på bilden den senast ritade. Så här många sekunder efter är den.
+  tvLag({ data: d }) { return this.game && d.seen ? (this.clock() - (d.seen.g === this.game ? d.seen.T / 1000 : 0)) / this.lobby.speed : 0; }
+  // Står TV-bilden still pausas spelet direkt. Kommer den igång räknar vi ner och fortsätter, annars visar mobilerna resten av minispelet.
   checkTvs() {
     if (this.scene.ph === 'lobby' || this.scene.ph === 'final') { if (this.freeTvs()) { this.sendRoom(); this.syncViewers(); } return; }
     if (this.scene.ph !== 'play' || !this.game) return;
-    const late = [...this.tvs].filter(({ data: d }) => d.seen && !d.stuck && (this.clock() - (d.seen.g === this.game ? d.seen.T / 1000 : 0)) / this.lobby.speed > TV_LAG);
-    if (late.length) { console.warn(`TV:n i rum ${this.code} hänger inte med i ${this.scene.id}`); this.dropTvs(() => { for (const t of late) t.data.stuck = true; }); }
+    const live = [...this.tvs].filter((t) => !t.data.stuck), late = live.filter((t) => this.tvLag(t) > (this.halt ? 0.8 : TV_LAG));
+    if (late.length && !this.halt) { console.warn(`TV:n i rum ${this.code} hänger inte med i ${this.scene.id}`); if (!this.pause(Math.max(...late.map((t) => this.tvLag(t))))) return; }
+    if (!this.halt) return;
+    this.game.hold = 3;
+    if (!late.length) return this.resume();
+    if (this.halts <= 2 && Date.now() - this.halt < TV_WAIT) return; // hänger den sig gång på gång väntar vi inte mer
+    for (const t of late) t.data.stuck = true; this.sendRoom(); this.syncViewers(); this.resume();
   }
-  // Var det den sista TV:n pausas spelet i tre sekunder, så att ingen förlorar innan mobilen visar bilden
-  dropTvs(f) {
-    const had = this.tv, g = this.game; f(); this.sendRoom(); this.syncViewers();
-    if (had && !this.tv && g && g.t > 0 && !g.over) { g.hold = Math.max(g.hold, 3); g.ev('say', { t: 'TV:n svarar inte. Spela här!' }); }
+  pause(blind) {
+    const g = this.game; if (!g || g.t === 0) return false; if (this.halt) return true;
+    this.again = g.redo(blind); if (g.over) return false;
+    if (this.again) { for (const p of this.players) if (p.sock && p.watching) { this.sendScene(p.sock, p); this.sendPad(p); } for (const t of this.tvs) this.sendScene(t); } // ny bana, nya bilder
+    this.halt = Date.now(); this.halts++; g.hold = 3; this.io.to(this.code).emit('paus', { on: 1 }); return true;
   }
+  resume() { this.halt = 0; this.game.hold = 3; this.game.ev('say', { t: this.again ? 'Omgången börjar om!' : 'Vi fortsätter!' }); this.io.to(this.code).emit('paus', { on: 0, again: this.again }); }
   freeTvs() { let n = 0; for (const { data: d } of this.tvs) if (d.stuck && (!d.seen || Date.now() - d.seen.at < 3000)) { d.stuck = false; n++; } return n; }
   addBot() {
     if (this.players.length >= MAX) return;
@@ -140,7 +154,7 @@ class Room {
     for (const t of this.tvs) this.sendScene(t);
   }
   after(ms, f) { clearTimeout(this.timer); this.timer = setTimeout(f, ms / this.lobby.speed); }
-  stop() { clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.freeTvs(); }
+  stop() { clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.halt = this.halts = 0; this.freeTvs(); }
 
   // ---------- Matchen ----------
   eligible() { const n = this.active.length; return CATALOG.filter((g) => !this.settings.off.includes(g.id) && n >= g.min); }
@@ -290,7 +304,7 @@ export class Lobby {
       for (const s of io.sockets.sockets.values()) if (s.data.p) { const t = Date.now(); s.timeout(4000).emit('hb', (e) => { const p = s.data.p; if (!e && p) p.rtt = p.rtt * 0.6 + (Date.now() - t) * 0.4; }); }
     }, 3000);
     this.sweep.unref();
-    this.watch = setInterval(() => { for (const r of this.rooms.values()) if (r.tvs.size) r.checkTvs(); }, 500); this.watch.unref();
+    this.watch = setInterval(() => { for (const r of this.rooms.values()) if (r.tvs.size) r.checkTvs(); }, 200); this.watch.unref();
   }
   create() {
     if (this.rooms.size > 500) return null;
