@@ -1,5 +1,5 @@
 // Strömavbrott: hitta ut ur en mörk labyrint. Ett spöke jagar den som har ficklampan tänd. Tre omgångar, ny labyrint varje gång.
-import { Arena, R, rnd, pick, shuffle, sec, grow } from './base.js';
+import { Arena, R, rnd, pick, shuffle, sec, ord, grow } from './base.js';
 const S = 150, X0 = 50, T = 8, ROUNDS = 3;
 export default class Stromavbrott extends Arena {
   static meta = { id: 'stromavbrott', name: 'Strömavbrott', rule: 'Kom ihåg vägen och hitta ut i mörkret! Spöket ser bara ljus. Knappen släcker och tänder lampan.', cat: 'bana', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 2, count: 5.4 };
@@ -71,7 +71,7 @@ export default class Stromavbrott extends Arena {
     if (!this.hinted && this.t - this.from > this.hint) { this.hinted = this.round; this.ev('say', { t: 'Nödutgången lyser!' }); }
     this.b.forEach((b, i) => {
       this.inv[i] -= dt; if (!b.on) return; this.push(b); const [x, y] = this.mid(this.exit); if (Math.hypot(b.x - x, b.y - y) > 40) return;
-      const t = this.t - this.from; b.on = false; this.done[i] = ++this.fin; this.outs[i]++; this.time[i] += t; this.best[i] = Math.min(this.best[i], t); this.pts[i] += this.n + 1 - this.fin; this.ev('ute', { x: R(x), y: R(y), i }); this.pad(i, { type: 'msg', tone: 'good', big: `${this.fin}:a ut!`, text: 'Skönt med dagsljus.' }); if (this.fin === 1) this.until = Math.min(this.until, this.t + 30);
+      const t = this.t - this.from; b.on = false; this.done[i] = ++this.fin; this.outs[i]++; this.time[i] += t; this.best[i] = Math.min(this.best[i], t); this.pts[i] += this.n + 1 - this.fin; this.ev('ute', { x: R(x), y: R(y), i }); this.pad(i, { type: 'msg', tone: 'good', big: `${ord(this.fin)} ut!`, text: 'Skönt med dagsljus.' }); if (this.fin === 1) this.until = Math.min(this.until, this.t + 30);
     });
     if (this.fin < this.n && this.t < this.until) return;
     this.b.forEach((b, i) => { if (b.on) this.time[i] += this.time0 + this.dist[this.cell(b)]; }); this.hinted = 0; this.pause = this.t + 1.8;

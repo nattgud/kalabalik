@@ -1,7 +1,7 @@
 // Klienten: start, lobby, TV-skärm och matchens skärmar
 import { io } from '../vendor/socket.io.esm.min.js';
 import { SOCKET_URL, SOCKET_PATH, VERSION } from './config.js';
-import { faceURL, Fx, COLORS } from './art.js';
+import { faceURL, Fx, COLORS, ord } from './art.js';
 import { Stage, Demo, thumb } from './stage.js';
 import { Pads, padPicture } from './pads.js';
 import { buzzAll } from './buzz.js';
@@ -31,7 +31,6 @@ function screen(id) { for (const s of $$('.screen')) s.hidden = s.id !== 's-' + 
 function stopDemo() { app.demo?.stop(); app.demo = null; }
 async function runDemo(cv, id) { stopDemo(); const d = (app.demo = new Demo(cv, { maxPx: TV ? 1 : 1.5 })); try { await d.start(id); } catch (e) { console.error(e); } }
 const face = (p, mood) => `<img src="${faceURL(p.c, p.h, mood)}" alt="">`;
-const ord = (n) => n + (n % 10 === 1 || n % 10 === 2 ? (n % 100 === 11 || n % 100 === 12 ? ':e' : ':a') : ':e');
 let lead = 0, span = 0;
 async function wake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && app.room) wake(); });
@@ -42,8 +41,8 @@ async function enter(ev, extra = {}) {
   store.set('name', name); unlock(); const look = store.get('look'), [c, h] = look ? look.split(',').map(Number) : [];
   const r = await call(ev, { cid, name, c, h, view: store.get('view', 'near'), ...extra });
   if (!r.ok) { $('#m-err').textContent = r.error || 'Det gick inte.'; if (app.scr !== 'menu') menu(); return; }
-  app.me = r.id; app.code = r.code; app.joined = true; document.body.classList.toggle('ishost', isHost()); $('#m-err').textContent = ''; $('#sheet').close?.();
-  const u = new URLSearchParams(location.search); u.set('room', r.code); history.replaceState(null, '', '?' + u); wake(); if (app.scene) onScene(app.scene);
+  const fresh = app.me !== r.id; app.me = r.id; app.code = r.code; app.joined = true; document.body.classList.toggle('ishost', isHost()); $('#m-err').textContent = ''; $('#sheet').close?.();
+  const u = new URLSearchParams(location.search); u.set('room', r.code); history.replaceState(null, '', '?' + u); wake(); if (fresh && app.scene) onScene(app.scene); // vid återanslutning har skärmen redan ritats, och handkontrollen ska vara kvar
 }
 function menu(msg) { app.me = 0; app.room = null; app.code = null; app.scene = null; app.joined = false; const u = new URLSearchParams(location.search); u.delete('room'); history.replaceState(null, '', location.pathname + (String(u) ? '?' + u : '')); screen('menu'); music(null); runDemo($('#menu-demo'), ['guld', 'sumo', 'farg', 'bomb'][Math.floor(Math.random() * 4)]); if (msg) $('#m-err').textContent = msg; }
 $('#m-name').value = store.get('name'); $('#m-name').oninput = () => { $('#m-err').textContent = ''; };
@@ -53,7 +52,7 @@ $('#m-join').onsubmit = (e) => { e.preventDefault(); const c = $('#m-code').valu
 sock.on('connect', async () => {
   $('#net').hidden = true;
   if (TV) { const r = await call('tv', { code: app.code || q.get('tv') || '' }); if (r.ok) { app.code = r.code; history.replaceState(null, '', '?tv=' + r.code); } return; }
-  const code = app.code || q.get('room'); if (!code) { if (!app.scr) menu(); return; }
+  const code = app.code || new URLSearchParams(location.search).get('room'); /* adressen just nu: den som lämnat rummet ska inte hamna där igen */ if (!code) { if (!app.scr) menu(); return; }
   $('#m-code').value = code.toUpperCase(); if (store.get('name')) await enter('join', { code }); else { if (!app.scr) menu(); $('#m-err').textContent = `Skriv ditt namn för att gå med i rum ${code.toUpperCase()}.`; $('#m-name').focus(); }
 });
 sock.on('disconnect', () => { $('#net').hidden = false; });
@@ -156,7 +155,7 @@ addEventListener('resize', showRot); for (const q of ['#i-ready', '#m-create', '
 function play(s) {
   app.seen = 0;
   screen('play'); if (s.duel) music(loud() ? 'fart' : null); const seat = s.seats.findIndex((p) => p.id === app.me); document.body.classList.toggle('nostage', !watching()); document.body.classList.toggle('klar', watching() && ['inkognito', 'stromavbrott', 'symbolgolv'].includes(s.id)); /* genomskinliga knappar: hela planen måste synas */ $('#h-banner').hidden = true; lead = 99;
-  stage.near = !TV && app.room?.tv > 0; stage.mute = !loud(); if (watching()) stage.open(s, seat); pads.show(app.latePad && seat >= 0 ? app.latePad : seat < 0 && !TV ? s.duel ? { type: 'msg', big: 'Avgörande!', text: `${s.seats.length} ligger lika. Först att trycka vinner.` } : { type: 'msg', big: 'Du är med snart', text: 'Du får vara med i nästa minispel.' } : null); app.latePad = null; if (TV) pads.show(null); requestAnimationFrame(() => stage.S && stage.resize());
+  stage.near = !TV && app.room?.tv > 0; stage.mute = !loud(); if (watching()) stage.open(s, seat); else stage.close(); pads.show(app.latePad && seat >= 0 ? app.latePad : seat < 0 && !TV ? s.duel ? { type: 'msg', big: 'Avgörande!', text: `${s.seats.length} ligger lika. Först att trycka vinner.` } : { type: 'msg', big: 'Du är med snart', text: 'Du får vara med i nästa minispel.' } : null); app.latePad = null; if (TV) pads.show(null); requestAnimationFrame(() => stage.S && stage.resize());
 }
 let bt = 0; function banner(t, who) { const b = $('#h-banner'); b.innerHTML = (who ? face(who, 'happy') : '') + esc(t); b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; clearTimeout(bt); bt = setTimeout(() => { b.hidden = true; }, 1900); } stage.onBanner = banner;
 

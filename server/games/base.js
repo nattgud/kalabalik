@@ -27,6 +27,7 @@ export const R2 = (v) => Math.round(Math.max(-1, v) * 100) / 100;
 export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 38 : 36); // samma i public/js/stage.js
 // Banan växer med antalet spelare, så att var och en har lika mycket plats: 1 upp till åtta spelare, 1,6 med 32
 export const grow = (n, max = 9) => Math.min(max, Math.round(Math.max(1, (n / 8) ** 0.34) * 20) / 20);
+export const ord = (n) => n + ([1, 2].includes(n % 10) && ![11, 12].includes(n % 100) ? ':a' : ':e'); // 1:a, 2:a, 3:e … 11:e, 21:a
 export const sec = (s, d = 1) => s.toFixed(d).replace('.', ',') + ' s';
 
 const NOT_SAVED = ['seats', 'events', 'pads', 'padOut', 'wall', 'marks', 'onEnd'];
@@ -74,6 +75,7 @@ export class Game {
   move() {}
   btn() {}
   answer() {}
+  get holds() { return false; } // sant i spel där man håller inne knappen: då räknas den även om man trycker under nedräkningen
   get daze() { return false; } // sant i spel där en bot ibland får stå och glo utan att det avgör allt direkt
   bot() {}
   finish() {}

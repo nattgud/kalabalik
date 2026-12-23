@@ -9,7 +9,7 @@ export default class Hopprep extends Survival(Game) {
   }
   restart() {
     this.ph = 0.25; this.per = 1.9; this.target = 1.9; this.count = 0; this.passes = [];
-    this.p = this.seats.map(() => ({ s: -9, lives: 3, hit: 0, plan: 0 }));
+    this.p = this.seats.map(() => ({ s: -9, lives: 3, hit: 0, plan: -1 }));
     this.padAll({ type: 'button', label: 'Hoppa', icon: 'up' });
   }
   btn(i, d) { const p = this.p[i]; if (!d || !this.alive[i]) return; const s = this.now - this.lag(i); if (s < p.s + AIR) return; p.s = s; this.ev('jump', { i }); }

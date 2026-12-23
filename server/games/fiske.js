@@ -12,6 +12,7 @@ export default class Fiske extends Game {
   }
   fish(x) { const q = Math.random(), k = q < 0.36 ? 0 : q < 0.62 ? 1 : q < 0.77 ? 2 : q < 0.96 ? 3 : 4, F = FISK[k], dir = Math.random() < 0.5 ? 1 : -1; this.f.set(++this.id, { x: x ?? (dir > 0 ? -90 : this.W + 90), y: this.y0 + 60 + rnd(...F.d) * (this.y1 - this.y0 - 90), v: rnd(...F.v) * dir, k }); }
   init() { return { y0: this.y0, y1: this.y1, top: this.top, r: this.r, lane: this.lane }; }
+  get holds() { return true; }
   btn(i, d) { this.b[i].d = d ? 1 : 0; }
   bot(i, sk) {
     const b = this.b[i]; if (b.c >= 0) { b.d = 0; return; }
