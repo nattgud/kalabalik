@@ -8,9 +8,10 @@ async function run(oneway, withT) {
   s.on('hb', (f) => later(() => later(() => f?.())));
   s.on('scene', (x) => { if (x.ph === 'play') { me = x.seats.findIndex((p) => p.name === 'Test'); b = x.init.b[me]; } if (x.ph === 'result') done(); });
   s.on('s', (x) => later(() => { const o = now() - x.T; off = off === null || o < off ? o : off + (o - off) * 0.02; buf.push(x); if (buf.length > 12) buf.shift(); }));
-  s.on('ev', (l) => later(() => { for (const e of l) if (e.i === me && (e.k === 'blk' || e.k === 'topple')) {
+  const events = (l) => later(() => { for (const e of l) if (e.i === me && (e.k === 'blk' || e.k === 'topple')) {
     if (!wait) early++; else if (e.k === 'blk') { const c = b[b.length - 1][0]; if (e.b[0] !== c) err.push(Math.abs(c + 2 * (e.b[0] - c) - wait.x)); } else tops++;
-    if (e.k === 'blk') b.push(e.b); else b = e.b; wait = null; } }));
+    if (e.k === 'blk') b.push(e.b); else b = e.b; wait = null; } });
+  s.on('ev', events); s.on('s', (x) => { if (x.ev) events(x.ev); }); // det som hänt följer oftast med bilden
   await new Promise((r) => s.on('connect', r)); await call('create', { name: 'Test', cid: 'torn' + oneway + withT }); s.emit('bots', { d: 1, n: 1 }); await new Promise((r) => setTimeout(r, 400)); await call('start', { id: 'tornet' }); s.emit('ready', {});
   const tick = setInterval(() => {
     if (off === null || !b || wait) return; const T = now() - off - DELAY; let i = buf.length - 1; while (i > 0 && buf[i].T > T) i--; const a = buf[i], z = buf[i + 1]; if (!a || !z || a.T > T) return;
