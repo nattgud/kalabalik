@@ -6,6 +6,7 @@ export const MAX = 32;
 const COLORS = 16, HATS = 16; // samma antal som i public/js/art.js
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXYZ';
 const FORGET_MS = 120000;
+const TV_LAG = 4; // så många sekunder får TV:ns bild stå still innan mobilerna visar spelet
 const BOT_NAMES = ['Bosse', 'Gunnel', 'Plåt-Nisse', 'Robban', 'Skruvis', 'Maja-Bot', 'Kugge', 'Mutter', 'Blecka', 'Surr', 'Pling', 'Dator-Doris', 'Volt', 'Fjäder', 'Klirr', 'Gnista', 'Sladden', 'Knappen', 'Bult', 'Tuta', 'Pixel', 'Glitch', 'Bettan', 'Roffe', 'Moj', 'Snurran', 'Krafs', 'Bip', 'Bop', 'Tickan', 'Rost', 'Lampan'];
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const fin = (v) => (Number.isFinite(+v) ? +v : 0);
@@ -24,7 +25,7 @@ class Room {
     this.timer = null; this.loop = null; this.game = null;
     this.emptyAt = Date.now();
   }
-  get tv() { return this.settings.tv ? this.tvs.size : 0; } // värden har valt att spela utan TV: då visar alla mobiler spelet
+  get tv() { return this.settings.tv ? [...this.tvs].filter((t) => !t.data.stuck).length : 0; } // värden har valt att spela utan TV: då visar alla mobiler spelet
   get humans() { return this.players.filter((p) => !p.bot && p.on); }
   get active() { return this.players.filter((p) => p.bot || p.on); }
 
@@ -39,7 +40,7 @@ class Room {
       if (w === p.watching) continue;
       p.watching = w;
       if (w) p.sock.join(room); else p.sock.leave(room);
-      if (send) this.sendScene(p.sock, p);
+      if (send) { this.sendScene(p.sock, p); this.sendPad(p); } // mobilen börjar om med en tom handkontroll när vyn byts
     }
   }
 
@@ -75,8 +76,6 @@ class Room {
     if (!this.host || !this.players.includes(this.host) || !this.host.on) this.host = this.host?.on ? this.host : p;
     this.sendRoom();
     this.syncViewers();
-    const seat = this.game?.seats.findIndex((s) => s.p === p) ?? -1;
-    if (seat >= 0 && this.game.pads[seat]) sock.emit('pad', this.game.pads[seat]);
     return { ok: true, code: this.code, id: p.id };
   }
   leave(p, gone) {
@@ -93,8 +92,23 @@ class Room {
     this.host = this.humans[0] || null;
     this.sendRoom();
   }
-  addTv(sock) { this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
-  removeTv(sock) { if (!this.tvs.delete(sock)) return; sock.data.tv = null; sock.leave(this.code); sock.leave(this.code + ':v'); this.syncViewers(); this.sendRoom(); }
+  sendPad(p) { const i = this.game?.seats.findIndex((s) => s.p === p) ?? -1; if (i >= 0 && this.game.pads[i]) p.sock.emit('pad', this.game.pads[i]); }
+  // En TV som kommer mitt i ett spel tar över först i nästa skärm, så att mobilerna inte blir svarta mitt i
+  addTv(sock) { sock.data.stuck = this.scene.ph === 'play'; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
+  removeTv(sock) { if (!this.tvs.has(sock)) return; sock.data.tv = null; sock.leave(this.code); sock.leave(this.code + ':v'); this.dropTvs(() => this.tvs.delete(sock)); }
+  // TV:n skickar 'seen' varje sekund med tiden på bilden den senast ritade. Står den still visar mobilerna spelet resten av minispelet.
+  checkTvs() {
+    if (this.scene.ph === 'lobby' || this.scene.ph === 'final') { if (this.freeTvs()) { this.sendRoom(); this.syncViewers(); } return; }
+    if (this.scene.ph !== 'play' || !this.game) return;
+    const late = [...this.tvs].filter(({ data: d }) => d.seen && !d.stuck && (this.clock() - (d.seen.g === this.game ? d.seen.T / 1000 : 0)) / this.lobby.speed > TV_LAG);
+    if (late.length) { console.warn(`TV:n i rum ${this.code} hänger inte med i ${this.scene.id}`); this.dropTvs(() => { for (const t of late) t.data.stuck = true; }); }
+  }
+  // Var det den sista TV:n pausas spelet i tre sekunder, så att ingen förlorar innan mobilen visar bilden
+  dropTvs(f) {
+    const had = this.tv, g = this.game; f(); this.sendRoom(); this.syncViewers();
+    if (had && !this.tv && g && g.t > 0 && !g.over) { g.hold = Math.max(g.hold, 3); g.ev('say', { t: 'TV:n svarar inte. Spela här!' }); }
+  }
+  freeTvs() { let n = 0; for (const { data: d } of this.tvs) if (d.stuck && (!d.seen || Date.now() - d.seen.at < 3000)) { d.stuck = false; n++; } return n; }
   addBot() {
     if (this.players.length >= MAX) return;
     const name = pick(BOT_NAMES.filter((n) => !this.players.some((p) => p.name === n))) || 'Bot';
@@ -126,7 +140,7 @@ class Room {
     for (const t of this.tvs) this.sendScene(t);
   }
   after(ms, f) { clearTimeout(this.timer); this.timer = setTimeout(f, ms / this.lobby.speed); }
-  stop() { clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; }
+  stop() { clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.freeTvs(); }
 
   // ---------- Matchen ----------
   eligible() { const n = this.active.length; return CATALOG.filter((g) => !this.settings.off.includes(g.id) && n >= g.min); }
@@ -276,6 +290,7 @@ export class Lobby {
       for (const s of io.sockets.sockets.values()) if (s.data.p) { const t = Date.now(); s.timeout(4000).emit('hb', (e) => { const p = s.data.p; if (!e && p) p.rtt = p.rtt * 0.6 + (Date.now() - t) * 0.4; }); }
     }, 3000);
     this.sweep.unref();
+    this.watch = setInterval(() => { for (const r of this.rooms.values()) if (r.tvs.size) r.checkTvs(); }, 500); this.watch.unref();
   }
   create() {
     if (this.rooms.size > 500) return null;
@@ -296,6 +311,7 @@ export class Lobby {
     on('create', (d) => { quit(true); const r = this.create(); return r ? r.join(s, d) : { ok: false, error: 'Servern är full just nu.' }; });
     on('join', (d) => { const r = this.find(d.code); if (!r) return { ok: false, error: 'Det finns inget rum med den koden.' }; if (s.data.room !== r) quit(true); return r.join(s, d); });
     on('tv', (d) => { quit(true); const r = this.find(d.code) || this.create(); if (!r) return { ok: false, error: 'Servern är full just nu.' }; r.addTv(s); return { ok: true, code: r.code }; });
+    on('seen', (d) => { const r = s.data.tv; if (r) s.data.seen = { T: clamp(fin(d.T), 0, ((r.game && r.clock?.()) || 0) * 1000), g: r.game, at: Date.now() }; });
     on('leave', () => quit(true));
     s.on('disconnect', () => quit(false));
 
