@@ -26,8 +26,14 @@ import siffror from './siffror.js';
 import femfel from './femfel.js';
 import inkognito from './inkognito.js';
 import stromavbrott from './stromavbrott.js';
+import stolar from './stolar.js';
+import grisar from './grisar.js';
+import slem from './slem.js';
+import curling from './curling.js';
+import skutten from './skutten.js';
+import fiske from './fiske.js';
 import duell from './duell.js';
 
-const all = [hinderbana, sumo, inkognito, quiz, stromavbrott, fallgolv, race, fotboll, snabbdrag, sant, flaxa, bomb, farg, udda, femfel, rodljus, kurva, symbolgolv, tornet, minne, guld, hopprep, hurmanga, dragkamp, tiosek, snoboll, siffror];
+const all = [hinderbana, stolar, sumo, grisar, inkognito, slem, quiz, skutten, fiske, curling, stromavbrott, fallgolv, race, fotboll, snabbdrag, sant, flaxa, bomb, farg, udda, femfel, rodljus, kurva, symbolgolv, tornet, minne, guld, hopprep, hurmanga, dragkamp, tiosek, snoboll, siffror];
 export const GAMES = Object.fromEntries([...all, duell].map((G) => [G.meta.id, G])); // duell avgör vid lika och kan inte väljas
 export const CATALOG = all.map((G) => G.meta);
