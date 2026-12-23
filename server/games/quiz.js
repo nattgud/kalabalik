@@ -5,6 +5,7 @@ let deck = [];
 export default class Quiz extends Stages {
   static meta = { id: 'quiz', name: 'Otroligt men sant', rule: 'Vilket svar är sant? Det låter ofta påhittat. Rätt och snabbt ger mest!', cat: 'quiz', pad: 'choice', min: 2, level: 2, count: 1.5 };
   constructor(s) { super(s); this.r = 0; this.sum = s.map(() => 0); this.ok = s.map(() => 0); if (deck.length < 6) deck = shuffle(QUIZ); this.qs = deck.splice(0, 6); this.next(); }
+  renew() { if (!deck.length) deck = shuffle(QUIZ).filter((x) => !this.qs.some((y) => y[0] === x[0])); this.qs[this.r] = deck.pop(); }
   next() {
     if (this.r >= 6) return this.end(); const [q, ...a] = this.qs[this.r++]; this.q = q; this.o = shuffle(a); this.k = this.o.indexOf(a[0]); this.a = this.seats.map(() => null); this.w = this.seats.map(() => 0); this.think(q, a);
     this.padAll({ type: 'choice', q, opts: this.o, style: 'color', cols: 1, key: this.r }); this.stage('ask', 14, () => this.show());

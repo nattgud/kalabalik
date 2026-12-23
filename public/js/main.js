@@ -61,7 +61,7 @@ sock.on('connect_error', () => { $('#net').hidden = false; if (!app.scr && !TV) 
 sock.on('hb', (cb) => cb?.());
 sock.on('kicked', (d) => menu(d.why));
 sock.on('catalog', (c) => { app.list = c; app.cat = Object.fromEntries(c.map((g) => [g.id, g])); if (app.scr === 'lobby') lobby(); });
-sock.on('room', (r) => { const n = app.room?.players.length || 0; app.room = r; document.body.classList.toggle('ishost', isHost()); if (r.players.length > n && r.ph === 'lobby' && (TV || !r.tv)) sfx('pop'); if (r.ph === 'lobby') { if (TV) tvLobby(); else if (app.scr === 'lobby') lobby(); } if (app.scr === 'final') finalWait(); });
+sock.on('room', (r) => { const n = app.room?.players.length || 0; app.room = r; document.body.classList.toggle('ishost', isHost()); stage.near = !TV && r.tv > 0; stage.mute = !loud(); /* TV:n kan försvinna mitt i ett spel */ if (r.players.length > n && r.ph === 'lobby' && (TV || !r.tv)) sfx('pop'); if (r.ph === 'lobby') { if (TV) tvLobby(); else if (app.scr === 'lobby') lobby(); } if (app.scr === 'final') finalWait(); });
 sock.on('scene', (s) => onScene(s));
 // s = läget. I samma meddelande kan det ligga saker som hänt (ev) och den egna figurens exakta läge (me).
 sock.on('s', ({ me: own, ev, ...s }) => { if (app.scr === 'play') { stage.push(s); if (own) stage.mine({ ...own, T: s.T }); } if (ev) stage.events(ev); });
@@ -69,10 +69,14 @@ sock.on('ev', (l) => stage.events(l));
 sock.on('pad', (p) => { if (app.scr === 'play') pads.show(p); else app.latePad = p; });
 sock.on('ping', (i) => { if (app.scr === 'play') stage.ping(i); });
 sock.on('over', () => { if (!TV) pads.show({ type: 'msg', big: 'Slut!', text: 'Räknar poäng …' }); if (watching()) { banner('SLUT!'); if (loud()) sfx('over'); } });
+// Paus när TV:n hänger sig. Mobiler som visar spelet har redan nedräkningen i bilden.
+let pt = 0; const paus = (t, n = '') => { clearTimeout(pt); $('#paus').hidden = !t; $('#paus p').textContent = t || ''; $('#paus b').textContent = n; };
+sock.on('paus', (d) => { if (!d.on) cnt = -1; /* visa trean igen */ if (TV || app.scr !== 'play') return; if (d.on) return paus('Paus! Vi väntar på TV:n …'); if (watching()) return paus(); const f = (n) => { if (!n) return paus(); paus(d.again ? 'Omgången börjar om!' : 'Vi fortsätter!', n); pt = setTimeout(() => f(n - 1), 1000); }; f(3); });
 sock.on('ready', (d) => { $('#i-count').textContent = `${d.r} av ${d.n} är redo`; });
 sock.on('votes', (d) => $$('#v-opts button').forEach((b, i) => { b.querySelector('.n').textContent = d.c[i] || ''; }));
 
 function onScene(s) {
+  if (s.ph !== 'play') paus();
   app.scene = s; document.body.classList.toggle('ctrl', !TV && !s.watch && !!app.room?.tv); if (!TV && !app.me) return;
   const snd = loud();
   if (s.ph === 'lobby') { screen(TV ? 'tv' : 'lobby'); if (TV) tvLobby(); else lobby(); music(snd ? 'lobby' : null); } else if (s.ph === 'vote') vote(s); else if (s.ph === 'intro') intro(s); else if (s.ph === 'play') play(s); else if (s.ph === 'result') result(s); else if (s.ph === 'final') final(s);
@@ -150,6 +154,7 @@ function showRot() {
 addEventListener('resize', showRot); for (const q of ['#i-ready', '#m-create', '#m-join button', '#l-start']) $(q).addEventListener('click', fullscreen);
 
 function play(s) {
+  app.seen = 0;
   screen('play'); if (s.duel) music(loud() ? 'fart' : null); const seat = s.seats.findIndex((p) => p.id === app.me); document.body.classList.toggle('nostage', !watching()); document.body.classList.toggle('klar', watching() && ['inkognito', 'stromavbrott', 'symbolgolv'].includes(s.id)); /* genomskinliga knappar: hela planen måste synas */ $('#h-banner').hidden = true; lead = 99;
   stage.near = !TV && app.room?.tv > 0; stage.mute = !loud(); if (watching()) stage.open(s, seat); pads.show(app.latePad && seat >= 0 ? app.latePad : seat < 0 && !TV ? s.duel ? { type: 'msg', big: 'Avgörande!', text: `${s.seats.length} ligger lika. Först att trycka vinner.` } : { type: 'msg', big: 'Du är med snart', text: 'Du får vara med i nästa minispel.' } : null); app.latePad = null; if (TV) pads.show(null); requestAnimationFrame(() => stage.S && stage.resize());
 }
@@ -199,7 +204,7 @@ function tick(now) {
   clearTimeout(raf); const dt = Math.max(0.001, (now - last) / 1000); last = now;
   try {
     if (app.scr === 'play' && stage.S) {
-      stage.frame(dt); const S = stage.S, c = Math.ceil(stage.countdown) || (S.v.goal > 0 ? 0 : S.s?.W || 0), C = $('#h-count'); if (c !== cnt) { cnt = c; C.hidden = !(c > 0); document.body.classList.toggle('counting', c > 0); if (c > 0) { C.textContent = c; C.style.animation = 'none'; void C.offsetWidth; C.style.animation = ''; if (loud()) sfx('tick'); } else if (stage.total && loud()) sfx('go'); }
+      stage.frame(dt); app.seen = stage.S.s?.T || 0; const S = stage.S, c = Math.ceil(stage.countdown) || (S.v.goal > 0 ? 0 : S.s?.W || 0), C = $('#h-count'); if (c !== cnt) { cnt = c; C.hidden = !(c > 0); document.body.classList.toggle('counting', c > 0); if (c > 0) { C.textContent = c; C.style.animation = 'none'; void C.offsetWidth; C.style.animation = ''; if (loud()) sfx('tick'); } else if (stage.total && loud()) sfx('go'); }
       const l = S.s?.l > 0 && S.s.l < 400 && S.run ? Math.ceil(S.s.l) : 0, t = l ? String(l) : ''; if (t !== tm) { if (l > (+tm || 0)) span = l; tm = t; hurry(l > 0 && l <= 10 && span > 20); $('#h-time').textContent = t; $('#h-time').hidden = !t; $('#h-time').classList.toggle('low', l <= 5); if (l && l <= 5 && l < lead && loud()) sfx('tick'); lead = l || 99; }
     } else cnt = -1;
     if (app.demo && (app.scr === 'intro' || app.scr === 'menu')) app.demo.frame(dt);
@@ -213,6 +218,8 @@ addEventListener('resize', () => { if (stage.S) stage.resize(); if (app.demo?.st
 if (window.ResizeObserver) new ResizeObserver(() => stage.S && stage.resize()).observe($('#stagebox'));
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlock);
 if (TV) { unlock(); wake(); screen('tv'); }
+// TV:n berättar vilken bild den senast hann rita. Fastnar den pausar servern spelet, och mobilerna tar över om det dröjer (checkTvs i server/rooms.js).
+if (TV) setInterval(() => { if (sock.connected) sock.emit('seen', { T: app.scr === 'play' ? app.seen : 0 }); }, 300);
 document.fonts?.load('40px "Bagel Fat One"').catch(() => {}); document.fonts?.load('800 20px Figtree').catch(() => {});
 if (/^(localhost|127\.)/.test(location.hostname)) fetch('lan.json').then((r) => r.json()).then((d) => { if (d.host) { app.base = `http://${d.host}/`; if (TV) tvLobby(); else tvBox(); } }).catch(() => {});
 window.kalabalik = { app, stage, sock }; // för felsökning
