@@ -15,9 +15,9 @@ export default {
       });
     }
     crowd(c, S, rad(S));
-    S.top(1300, (c) => {
+    S.top(1300, (c) => { // skylten håller sig ovanför rutorna (y0 på servern), även medan den växer fram
       if (st === 'look' || !t) { box(c, 540, 10, 520, 90, 45, CREAM, INK, 6); text(c, 'Titta på bilderna!', 800, 58, 52); return; }
-      const a = Math.max(0, 1 - (S.t - (S.v.call || 0)) / 0.5), z = 1 + a * a * 0.5; c.save(); c.translate(800, 56 + a * a * 200); c.scale(z, z); box(c, -640, -48, 1280, 98, 49, CREAM, INK, 7); text(c, `Ställ dig på ${t}!`, 0, 4, 66, { max: 1200 }); c.restore();
+      const a = Math.max(0, 1 - (S.t - (S.v.call || 0)) / 0.5), z = 1 + a * a * 0.15; c.save(); c.translate(800, 56); c.scale(z, z); box(c, -640, -48, 1280, 98, 49, CREAM, INK, 7); text(c, `Ställ dig på ${t}!`, 0, 4, 66, { max: 1200 }); c.restore();
     });
   },
 };
