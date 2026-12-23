@@ -2,8 +2,8 @@
 import { Arena, R, rnd, clamp } from './base.js';
 export default class Guld extends Arena {
   static meta = { id: 'guld', name: 'Guldruschen', rule: 'Samla mynt! Rusa in i andra så tappar de sina.', cat: 'arena', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 1 };
-  constructor(s) { super(s); this.limit = 50; this.speed = 340; this.dashV = 760; this.dashCd = 1.3; this.gold = s.map(() => 0); this.c = new Map(); this.id = 0; this.spawn = 0; this.spread(80, 120, 1520, 850); for (let i = 0; i < this.n + 8; i++) this.coin(); this.padAll({ type: 'stick', btn: 'Rusa', icon: 'dash' }); }
-  coin(x = rnd(70, 1530), y = rnd(125, 840), k = Math.random() < 0.08 ? 5 : 1, tx = x, ty = y, own = -1) { this.c.set(++this.id, { x, y, k, tx: clamp(tx, 60, 1540), ty: clamp(ty, 115, 850), t: this.t + 0.35, own }); }
+  constructor(s) { super(s); this.limit = 50; this.arena(); this.speed = 340; this.dashV = 760; this.dashCd = 1.3; this.gold = s.map(() => 0); this.c = new Map(); this.id = 0; this.spawn = 0; this.fill(); for (let i = 0; i < this.n + 8; i++) this.coin(); this.padAll({ type: 'stick', btn: 'Rusa', icon: 'dash' }); }
+  coin(x = rnd(this.box[0] + 40, this.box[2] - 40), y = rnd(this.box[1] + 40, this.box[3] - 40), k = Math.random() < 0.08 ? 5 : 1, tx = x, ty = y, own = -1) { this.c.set(++this.id, { x, y, k, tx: clamp(tx, this.box[0] + 30, this.box[2] - 30), ty: clamp(ty, this.box[1] + 30, this.box[3] - 30), t: this.t + 0.35, own }); }
   btn(i, d) { if (d) this.doDash(i); }
   get daze() { return true; }
   bot(i, sk) {
@@ -20,7 +20,7 @@ export default class Guld extends Arena {
     }
   }
   update(dt) {
-    this.physics(dt); this.walls(30, 85, 1570, 880);
+    this.physics(dt); this.walls();
     this.spawn -= dt * (1 + this.n * 0.42); if (this.spawn <= 0 && this.c.size < this.n * 2.2 + 12) { this.spawn = 0.7; this.coin(); }
     for (const [id, c] of this.c) {
       c.x += (c.tx - c.x) * Math.min(1, dt * 7); c.y += (c.ty - c.y) * Math.min(1, dt * 7);

@@ -113,7 +113,7 @@ class Room {
     const s = { ...this.scene };
     if (s.until) s.left = Math.max(0, s.until - Date.now());
     delete s.until;
-    if (this.game && s.ph === 'play') { s.init = this.game.init(); s.snap = this.fullSnap(); s.own = this.game.selfRules(); }
+    if (this.game && s.ph === 'play') { s.init = this.game.init(); s.wh = [this.game.W, this.game.H]; s.snap = this.fullSnap(); s.own = this.game.selfRules(); }
     if (p) s.watch = this.watches(p);
     return s;
   }

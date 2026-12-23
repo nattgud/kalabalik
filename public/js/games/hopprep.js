@@ -5,7 +5,7 @@ const pos = (S, i) => { const two = S.n > 10, per = two ? Math.ceil(S.n / 2) : S
 export default {
   // Eget hopp syns direkt. Servern räknar från samma ögonblick, det som bilden visade
   late: true, press(S) { if (S.s.p[S.me]?.[3] === 1 || S.t < (S.v.jump ?? -9) + 0.56) return; S.v.jump = S.t; S.sfx('jump'); },
-  bg: '#4aa3df', follow: true, near: [620, 560], focus: (S) => [pos(S, S.me)[0], 560], lerp: ['p', 'h'],
+  bg: '#4aa3df', follow: true, near: [820, 740], focus: (S) => [pos(S, S.me)[0], 560], lerp: ['p', 'h'],
   ev(e, S) { if (e.k === 'swish') S.sfx('swish'); if (e.k === 'jump' && e.i !== S.me) S.sfx('jump'); if (e.k === 'hit') { S.sfx('hit'); const [x] = pos(S, e.i); S.fx.burst(x, 720, ['#fff', MUSTARD], 10, 260); } },
   draw(c, S) {
     S.cache('bg', (c) => { c.fillStyle = '#4aa3df'; c.fillRect(0, 0, 1600, 900); c.fillStyle = '#67b7ea'; for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(800, 330); const a = i * 0.5236; c.arc(800, 330, 1200, a, a + 0.26); c.fill(); } c.fillStyle = '#f2b35e'; c.fillRect(0, 735, 1600, 200); c.fillStyle = '#e39d43'; for (let i = 0; i < 9; i++) c.fillRect(i * 190 - 20, 735, 8, 170); c.fillStyle = INK; c.fillRect(0, 731, 1600, 7); });

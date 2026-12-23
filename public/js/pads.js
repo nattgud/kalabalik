@@ -1,6 +1,7 @@
 // Handkontrollen: olika knappar beroende på minispel. send(händelse, data) skickar till servern.
 import { OPT, TEAM } from './art.js';
 import { bild, ring } from './bild.js';
+import { sakURL } from './saker.js';
 import { sfx } from './audio.js';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const svg = (d) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -58,13 +59,13 @@ export class Pads {
     this.bind(z, (v) => { const r = z.getBoundingClientRect(); o = [v.clientX, v.clientY]; b.style.left = v.clientX - r.left + 'px'; b.style.top = v.clientY - r.top + 'px'; b.classList.add('on'); }, (v) => { const R = b.offsetWidth * 0.46, dx = (v.clientX - o[0]) / R, dy = (v.clientY - o[1]) / R, l = Math.hypot(dx, dy); if (l > 1.25) { o[0] += (dx / l) * (l - 1.25) * R; o[1] += (dy / l) * (l - 1.25) * R; } this.axis = l < 0.14 ? [0, 0] : l > 1 ? [dx / l, dy / l] : [dx, dy]; this.knob(); this.flush(); }, () => { this.axis = [0, 0]; this.knob(); this.flush(true); b.classList.remove('on'); b.style.left = b.style.top = ''; });
     if (p.btn) { const a = el('button', 'actbtn'); a.innerHTML = svg(ICON[p.icon] || ICON.dash); a.append(el('span', '', p.btn)); a.classList.toggle('hot', !!p.hot); this.act = a; this.bind(a, () => this.press(true), null, () => this.press(false)); const w = el('div', 'actzone'); w.append(a); this.root.append(w); }
   }
-  updStick(p) { const a = this.act; if (!a) return; a.innerHTML = svg(ICON[p.icon] || ICON.dash); a.append(el('span', '', p.btn)); a.classList.toggle('hot', !!p.hot); buzz(p.hot ? 40 : 15); }
+  updStick(p) { const a = this.act; if (!a) return; a.innerHTML = svg(ICON[p.icon] || ICON.dash); a.append(el('span', '', p.btn)); a.classList.toggle('hot', !!p.hot); if (!p.quiet) buzz(p.hot ? 40 : 15); }
   button(p) { const b = el('button', 'bigbtn'); b.innerHTML = svg(ICON[p.icon] || ICON.up); b.append(el('span', '', p.label)); if (p.sub) b.append(el('small', '', p.sub)); this.bind(b, () => this.press(true), null, () => this.press(false)); this.root.append(b); }
   msg(p) { const d = el('div', 'msg'); d.append(el('b', '', p.big)); if (p.text) d.append(el('p', '', p.text)); this.root.append(d); }
 
   choice(p) {
     if (p.q) this.root.append((this.qe = el('p', 'q', p.q))); const g = el('div', 'opts ' + p.style); g.style.setProperty('--cols', p.cols); g.style.setProperty('--rows', Math.ceil(p.opts.length / p.cols));
-    p.opts.forEach((o, i) => { const b = el('button', 'opt', o); if (p.style.startsWith('color')) b.style.setProperty('--c', OPT[i]); b.onclick = () => { if (this.cool > performance.now()) return; buzz(12); sfx('pop'); this.send('a', { v: i }); }; g.append(b); }); this.root.append(g); this.cool = 0; if (p.done) this.gone(p);
+    p.opts.forEach((o, i) => { const b = el('button', 'opt', p.style === 'bilder' ? undefined : o); if (p.style === 'bilder') { const m = el('img'); m.src = sakURL(o); m.alt = `Bild ${i + 1}`; m.draggable = false; b.append(m); } if (p.style.startsWith('color')) b.style.setProperty('--c', OPT[i]); b.onclick = () => { if (this.cool > performance.now()) return; buzz(12); sfx('pop'); this.send('a', { v: i }); }; g.append(b); }); this.root.append(g); this.cool = 0; if (p.done) this.gone(p);
   }
   gone(p) { this.root.querySelectorAll('.opt').forEach((b) => b.classList.toggle('done', +b.textContent <= p.done)); }
   updChoice(p) { if (p.done !== undefined) this.gone(p); if (this.qe && p.q) this.qe.textContent = p.q; if (p.bad !== undefined) { const b = this.root.querySelectorAll('.opt')[p.bad]; b?.classList.add('bad'); buzz([60, 40, 60]); this.cool = performance.now() + p.cool; this.root.classList.add('frozen'); setTimeout(() => { this.root.classList.remove('frozen'); if (this.p === p && this.qe) this.qe.textContent = p.q0 || p.q; }, p.cool); } }

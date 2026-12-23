@@ -42,7 +42,7 @@ const M = {
   },
   rodljus: {
     read: ([x, v, st]) => ({ x, y: 0, v, st }), press: () => null,
-    step(s, m, dt, o, w) { if (s.st > 0) { s.st -= dt; s.x = Math.max(w.init.x0, s.x - 430 * dt); s.v = 0; return; } s.v += ((m.d ? 128 : 0) - s.v) * ease(m.d ? 5 : 16, dt); s.x = Math.min(w.init.x1, s.x + s.v * dt); },
+    step(s, m, dt, o, w) { if (s.st > 0) { s.st -= dt; s.x = Math.max(w.init.x0, s.x - 430 * (w.init.k || 1) * dt); s.v = 0; return; } s.v += ((m.d ? 128 * (w.init.k || 1) : 0) - s.v) * ease(m.d ? 5 : 16, dt); s.x = Math.min(w.init.x1, s.x + s.v * dt); },
     put(s, p) { p[3] = s.st > 0 ? 2 : s.v > 20 ? 3 : 0; },
   },
   hinderbana: {

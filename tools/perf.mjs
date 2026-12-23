@@ -17,7 +17,7 @@ for (const g of games.filter((x) => !ONLY || ONLY.includes(x))) {
   const r = await run(async (g) => {
     const G = (await import(`./sim/${g}.js${v}`)).default, seats = Array.from({ length: 32 }, (_, i) => ({ id: -1 - i, name: 'Spelare' + i, c: i % 16, h: (i * 5) % 16, bot: true, skill: 0.6, rtt: () => 0 }));
     const s = new G(seats), st = new M.Stage(document.querySelector('#c'), { quiet: true }); let T = 0; const J = (x) => JSON.parse(JSON.stringify(x)), snap = () => J({ ...s.snap(), T: Math.round(T * 1000), l: s.left }), step = (push) => { if (s.over) return; s.step(1 / 30); T += 1 / 30; s.padOut.clear(); const e = J(s.events.splice(0)); if (push) { st.events(e); st.push(snap()); } };
-    for (let i = 0; i < 90; i++) step(false); st.open({ id: g, seats, init: s.init(), snap: snap() }); const a = []; let last = performance.now(), acc = 0;
+    for (let i = 0; i < 90; i++) step(false); st.open({ id: g, seats, init: s.init(), wh: [s.W, s.H], snap: snap() }); const a = []; let last = performance.now(), acc = 0;
     for (let k = 0; k < 60; k++) { await new Promise(requestAnimationFrame); const n = performance.now(), dt = Math.max(0.001, (n - last) / 1000); last = n; acc = Math.min(0.2, acc + dt); while (acc > 1 / 30) { acc -= 1 / 30; step(true); } const t = performance.now(); st.frame(Math.min(dt, 0.033)); const m = performance.now(); st.c.getImageData(0, 0, 1, 1); a.push([m - t, performance.now() - t]); }
     const w = a.slice(30), all = w.map((x) => x[1]).sort((x, y) => x - y); st.close(); return { js: w.reduce((p, x) => p + x[0], 0) / w.length, all: all.reduce((p, x) => p + x, 0) / all.length, p95: all[Math.floor(all.length * 0.95)], warm: a.slice(0, 30).reduce((p, x) => p + x[1], 0) / 30 };
   }, g); worst = Math.max(worst, r.all);

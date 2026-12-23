@@ -9,7 +9,7 @@ export default {
     floor(S, '#2a7f78', '#2f8a82', '#ffc233'); const r = rad(S);
     for (const id in S.s.c) { const [x, y, k] = S.s.c[id], w = Math.round(Math.abs(Math.cos(S.t * 3 + +id)) * 6) / 6; if (k > 1) { const s = 1.4 + Math.round(Math.sin(S.t * 6) * 3) / 30; stamp(c, 'diamant' + s, x, y, 80, 80, (q) => { q.fillStyle = 'rgba(29,34,51,.25)'; q.beginPath(); q.ellipse(0, 33, 20, 6, 0, 0, 7); q.fill(); poly(q, [[-24 * s, -8 * s], [-13 * s, -24 * s], [13 * s, -24 * s], [24 * s, -8 * s], [0, 22 * s]], '#7df0ff', INK, 5); }); } else stamp(c, 'mynt' + w, x, y, 58, 72, (q) => { q.fillStyle = 'rgba(29,34,51,.25)'; q.beginPath(); q.ellipse(0, 27, 20, 6, 0, 0, 7); q.fill(); q.scale(0.3 + 0.7 * w, 1); circle(q, 0, 0, 24, MUSTARD, INK, 5); circle(q, 0, 0, 13, null, '#e09b12', 3); }); }
     const top = Math.max(...S.s.p.map((p) => p[5]));
-    crowd(c, S, r, { extra: (i, x, y, p) => { label(c, String(p[5]), x, y - r * 2.5, S.n > 16 ? 36 : 44, p[5] === top && top ? '#ffe27a' : '#fff', S.px); if (p[5] === top && top) stamp(c, 'krona', x, y - r * 2.5 - 33, 44, 34, (q) => poly(q, [[-16, 13], [-18, -9], [-8, 1], [0, -13], [8, 1], [18, -9], [16, 13]], MUSTARD, INK, 3)); } });
+    crowd(c, S, r, { extra: (i, x, y, p) => { label(c, String(p[5]), x, y - r * 2.5, Math.round((S.n > 16 ? 36 : 44) * S.nk), p[5] === top && top ? '#ffe27a' : '#fff', S.px); if (p[5] === top && top) stamp(c, 'krona', x, y - r * 2.5 - 33 * S.nk, 44, 34, (q) => poly(q, [[-16, 13], [-18, -9], [-8, 1], [0, -13], [8, 1], [18, -9], [16, 13]], MUSTARD, INK, 3)); } });
     void text;
   },
 };

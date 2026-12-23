@@ -1,10 +1,10 @@
 // Bilderna i Finn fem fel. Varje sak är [slag, x, y, storlek i procent, färg, variant 0–2, spegelvänd] i en ruta på 700 × 700.
 import { INK, circle, box, poly, star, shade } from './art.js';
-const F = ['#ff5a43', '#3d8bff', '#ffc233', '#2fb56a', '#ff8fb8', '#8a5cf0', '#ff8a1f', '#25c5d6'], W = '#fff', L = 4;
-const ell = (c, x, y, a, b, f, r = 0, s = INK) => { c.beginPath(); c.ellipse(x, y, a, b, r, 0, 7); c.fillStyle = f; c.fill(); if (s) { c.strokeStyle = s; c.lineWidth = L; c.stroke(); } };
-const path = (c, d, f, s = INK, w = L) => { const p = new Path2D(d); if (f) { c.fillStyle = f; c.fill(p); } if (s) { c.strokeStyle = s; c.lineWidth = w; c.stroke(p); } };
-const eye = (c, x, y, r = 4) => circle(c, x, y, r, INK);
-const D = {
+export const F = ['#ff5a43', '#3d8bff', '#ffc233', '#2fb56a', '#ff8fb8', '#8a5cf0', '#ff8a1f', '#25c5d6'], W = '#fff', L = 4;
+export const ell = (c, x, y, a, b, f, r = 0, s = INK) => { c.beginPath(); c.ellipse(x, y, a, b, r, 0, 7); c.fillStyle = f; c.fill(); if (s) { c.strokeStyle = s; c.lineWidth = L; c.stroke(); } };
+export const path = (c, d, f, s = INK, w = L) => { const p = new Path2D(d); if (f) { c.fillStyle = f; c.fill(p); } if (s) { c.strokeStyle = s; c.lineWidth = w; c.stroke(p); } };
+export const eye = (c, x, y, r = 4) => circle(c, x, y, r, INK);
+export const D = {
   moln(c, f, v) { path(c, v === 0 ? 'M-38 18a15 15 0 0 1 2-30a22 22 0 0 1 40-6a17 17 0 0 1 32 12a13 13 0 0 1 0 24Z' : v === 1 ? 'M-38 18a15 15 0 0 1 2-30a20 20 0 0 1 38 0a17 17 0 0 1 34 6a13 13 0 0 1 0 24Z' : 'M-38 18a14 14 0 0 1 0-26a15 15 0 0 1 24-8a18 18 0 0 1 32 0a14 14 0 0 1 18 14a11 11 0 0 1 0 20Z', W); },
   fagel(c, f, v) { path(c, 'M-34 4 -48-6-46 12Z', shade(f, -0.25)); ell(c, -6, 4, 30, 19, f); circle(c, 24, -10, 14, f, INK, L); poly(c, [[36, -13], [50, -7], [36, -3]], F[2], INK, L); eye(c, 27, -13); path(c, v === 0 ? 'M-14 2C-22-30-4-36 8-32 4-18 8-8 6 2Z' : v === 1 ? 'M-14 4C-22 34-4 36 8 32 4 20 8 12 6 4Z' : 'M-20 0C-14-12 4-12 10 2 2 14-14 12-20 0Z', shade(f, -0.25)); },
   sol(c, f, v) { const n = 7 + v; for (let i = 0; i < n; i++) { const a = i / n * 6.283 - 1.57; path(c, `M${Math.cos(a) * 30} ${Math.sin(a) * 30}L${Math.cos(a) * 45} ${Math.sin(a) * 45}`, null, INK, 9); path(c, `M${Math.cos(a) * 30} ${Math.sin(a) * 30}L${Math.cos(a) * 44} ${Math.sin(a) * 44}`, null, F[2], 4); } circle(c, 0, 0, 25, F[2], INK, L); eye(c, -8, -4); eye(c, 8, -4); path(c, 'M-9 6Q0 15 9 6', null); },
