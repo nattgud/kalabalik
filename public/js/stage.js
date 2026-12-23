@@ -4,7 +4,7 @@ import { Predict, TURN } from './predict.js';
 import { Clock, between } from './clock.js';
 import { Own } from './own.js';
 import { DRAW } from './games/index.js';
-import { sfx } from './audio.js';
+import { sfx, hush } from './audio.js';
 import { VERSION } from './config.js';
 export const W = 1600, H = 900;
 const TVMODE = new URLSearchParams(location.search).has('tv');
@@ -21,7 +21,7 @@ export class Stage {
     this.g = g; this.id = id; this.buf = []; this.clock = new Clock(); this.evq = []; this.evn = 0; this.turn = null; this.layers = new Map(); this.total = count;
     this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
       W: wh[0], H: wh[1], u: wh[0] / W, nk: 1, big: 1, rot: 0, // banans storlek, hur mycket större än grundmåttet den är, och hur mycket text och figurer förstoras för att synas
-           cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, top: (w, f) => this.top(w, f) };
+           cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, hush: (v) => { if (!this.quiet && !this.mute) hush(v); }, top: (w, f) => this.top(w, f) };
     this.pre = TURN[id] && me >= 0 && this.steer ? new Predict(TURN[id]) : null;
     this.own = own && me >= 0 && !this.quiet ? new Own(own, init, me) : null;
     if (snap) this.push(snap);
@@ -34,7 +34,7 @@ export class Stage {
     if (this.pre && s.p?.[this.S.me]) this.pre.server(s.p[this.S.me], s.T, now);
     this.buf.push(s); if (this.buf.length > 16) this.buf.shift();
   }
-  mine(d) { if (this.own) this.own.server(d, this.buf[this.buf.length - 1]?.p, performance.now()); }
+  mine(d) { if (this.own) this.own.w.all = this.buf[this.buf.length - 1]; if (this.own) this.own.server(d, this.buf[this.buf.length - 1]?.p, performance.now()); }
   input(e) { // spak eller knapp på den här mobilen
     const S = this.S; if (!S) return; if (e.d && S.run && !S.s?.W) this.g.press?.(S); if (!this.own) return; const k = this.own.input(e, performance.now()), s = this.own.s; if (k) this.g.ev?.({ k, x: s.x, y: s.y, i: S.me }, S);
   }
@@ -66,7 +66,7 @@ export class Stage {
     // Egen mobil: visa den egna figuren på nära håll. TV:n (eller en stor skärm) har översikten. Den som åkt ut får se allt.
     const mine = S.s?.p?.[S.me];
     if (this.g.follow && !this.g.wide?.(S) && !TVMODE && S.me >= 0 && mine?.[3] !== 1 && (this.near || chase || fit < 0.6)) {
-      const f = this.g.focus ? this.g.focus(S) : mine, [ww, wh] = this.g.near || (S.n > 12 ? [760, 640] : [840, 700]); z = Math.max(chase ? 0 : fit, Math.min(0.85, this.vw / ww, this.vh / wh));
+      const f = this.g.focus ? this.g.focus(S) : mine, [ww, wh] = (typeof this.g.near === 'function' ? this.g.near(S) : this.g.near) || (S.n > 12 ? [760, 640] : [840, 700]); z = Math.max(chase ? 0 : fit, Math.min(0.85, this.vw / ww, this.vh / wh));
       // cl låser bilden till banan. m är hur långt utanför den får gå, så att knapparna i hörnen inte täcker figuren.
       if (f && chase) { // kameran sitter på bilen: banan vrids när man svänger, och bilen pekar alltid uppåt med vägen framför sig
         S.zoom = true; const a = f[2] / 57.3, o = this.turn ?? a; this.turn = o + Math.atan2(Math.sin(a - o), Math.cos(a - o)) * Math.min(1, S.dt * 9); const ahead = this.vh / 2 / z * (this.vw > this.vh * 1.25 ? 0.3 : 0.45);

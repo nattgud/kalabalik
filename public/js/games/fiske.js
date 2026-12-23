@@ -1,0 +1,25 @@
+import { stamp, INK, COLORS, box, circle, char, label, poly, star, shade, MUSTARD } from '../art.js';
+import { tags } from '../stage.js';
+const W = [30, 44, 66, 32, 40], F = ['#ffb03a', '#4fc48a', '#7a6be0', '#8a5230', '#ffd23e'];
+function fisk(q, k, dir, z) { // k = 3 är stöveln
+  q.scale(dir * z, z); const w = W[k], h = w * 0.55; q.lineJoin = 'round';
+  if (k === 3) { q.beginPath(); q.moveTo(-14, -28); q.lineTo(10, -28); q.lineTo(10, 4); q.lineTo(30, 10); q.quadraticCurveTo(36, 26, 24, 26); q.lineTo(-14, 26); q.closePath(); q.fillStyle = F[3]; q.fill(); q.strokeStyle = '#fff'; q.lineWidth = 9; q.stroke(); q.strokeStyle = INK; q.lineWidth = 5; q.stroke(); q.fill(); box(q, -18, -32, 32, 11, 4, '#b0774a', INK, 4); return; }
+  poly(q, [[-w * 0.6, 0], [-w * 1.15, -h * 0.8], [-w * 1.0, 0], [-w * 1.15, h * 0.8]], shade(F[k], -0.25), INK, 5); poly(q, [[-w * 0.2, -h * 0.7], [w * 0.15, -h * 1.45], [w * 0.4, -h * 0.6]], shade(F[k], -0.25), INK, 5); q.beginPath(); q.ellipse(0, 0, w * 0.85, h, 0, 0, 7); q.fillStyle = F[k]; q.fill(); q.strokeStyle = INK; q.lineWidth = 5; q.stroke();
+  if (k === 4) star(q, -w * 0.15, 0, 13, '#fff', INK, 3); else { q.fillStyle = 'rgba(255,255,255,.35)'; q.beginPath(); q.ellipse(0, h * 0.45, w * 0.55, h * 0.3, 0, 0, 7); q.fill(); } circle(q, w * 0.48, -h * 0.2, w * 0.14 + 2, '#fff', INK, 3); circle(q, w * 0.53, -h * 0.2, w * 0.06 + 1, INK);
+}
+export default {
+  bg: '#2b7fc4', follow: true, near: [880, 780], lerp: ['p', 'f'], far: 300,
+  ev(e, S) { if (e.k === 'napp') { if (e.i === S.me || S.me < 0) S.sfx(e.k2 === 3 ? 'bad' : 'pop'); S.fx.burst(e.x, e.y, ['#fff', '#bfe9ff'], 8, 160); } if (e.k === 'upp') { if (e.i === S.me || S.me < 0) S.sfx(e.v < 0 ? 'hit' : e.v > 7 ? 'goal' : 'coin'); S.fx.burst(e.x, e.y, ['#fff', '#bfe9ff'], 8, 220); S.fx.text(e.x, e.y - 90 * S.u, (e.v > 0 ? '+' : '') + e.v, e.v < 0 ? '#ff8a78' : '#ffe27a', 50 * S.u); } },
+  draw(c, S) {
+    const { y0, y1, r, lane } = S.init, P = S.s.p, z = Math.min(1.35, S.big * 1.1);
+    S.cache('bg', (c) => { c.fillStyle = '#bfe6ff'; c.fillRect(0, 0, S.W, y0); const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#3fa4e8'); g.addColorStop(1, '#123f74'); c.fillStyle = g; c.fillRect(0, y0, S.W, S.H - y0); c.fillStyle = '#e6c384'; c.fillRect(0, y1, S.W, S.H - y1); c.fillStyle = INK; c.fillRect(0, y1 - 3, S.W, 6); c.lineCap = 'round'; for (let i = 0; i < S.W / 130; i++) { const x = 60 + i * 130, h = 50 + (i * 37) % 60; c.strokeStyle = i % 2 ? '#2a9d6c' : '#1f7f63'; c.lineWidth = 14; c.beginPath(); c.moveTo(x, y1); c.quadraticCurveTo(x + 26, y1 - h * 0.5, x + 4, y1 - h); c.stroke(); } c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse((i * 390 + 120) % S.W, y0 * 0.32 + (i % 3) * 22, 80, 18, 0, 0, 7); c.fill(); } c.strokeStyle = '#fff'; c.lineWidth = 7; c.beginPath(); for (let x = 0; x <= S.W; x += 10) c.lineTo(x, y0 + Math.sin(x / 24) * 5); c.stroke(); });
+    for (const id in S.s.f) { const [x, y, k, d] = S.s.f[id]; stamp(c, `fisk${k}|${d}|${z}`, x, y, W[k] * 2.6 * z + 12, W[k] * 1.9 * z + 22, (q) => fisk(q, k, d, z)); }
+    const best = Math.max(...P.map((p) => p[5]));
+    P.forEach(([x, y], i) => { c.strokeStyle = i === S.me ? '#ffe27a' : 'rgba(255,255,255,.75)'; c.lineWidth = i === S.me ? 5 : 3; c.beginPath(); c.moveTo(x, y0 - r * 0.2); c.lineTo(x, y); c.stroke(); });
+    P.forEach(([x, y, , , k], i) => { if (k >= 0) stamp(c, `fangst${k}|${z}`, x, y + W[k] * 0.8 * z, W[k] * 1.9 * z + 22, W[k] * 2.6 * z + 12, (q) => { q.rotate(-Math.PI / 2); fisk(q, k, 1, z); }); else { const col = COLORS[S.seats[i].c]; stamp(c, `krok${col}|${z}`, x, y, 56 * z, 64 * z, (q) => { q.scale(z, z); for (const [w, f] of [[12, INK], [6, '#fff']]) { q.strokeStyle = f; q.lineWidth = w; q.lineCap = 'round'; q.beginPath(); q.moveTo(0, -8); q.lineTo(0, 10); q.arc(-9, 10, 9, 0, 2.7); q.stroke(); } circle(q, 0, -13, 10, col, INK, 4); }); } });
+    const list = [], b = Math.min(lane * 0.94, r * 2.7); P.forEach(([x, , , , k, kg], i) => { const y = y0 - r * 0.95 + Math.round(Math.sin(S.t * 2 + i) * 3); char(c, S.seats[i], x, y - r * 0.15, r, { mood: k === 3 ? 'dizzy' : k >= 0 ? 'happy' : 'ok', px: S.px }); const col = COLORS[S.seats[i].c]; stamp(c, `bat${col}|${b}`, x, y + r * 0.95, b + 10, r * 1.2, (q) => { q.beginPath(); q.moveTo(-b / 2, -r * 0.4); q.lineTo(b / 2, -r * 0.4); q.quadraticCurveTo(b * 0.42, r * 0.45, b * 0.25, r * 0.45); q.lineTo(-b * 0.25, r * 0.45); q.quadraticCurveTo(-b * 0.42, r * 0.45, -b / 2, -r * 0.4); q.closePath(); q.fillStyle = shade(col, -0.2); q.fill(); q.strokeStyle = INK; q.lineWidth = 5; q.stroke(); }); label(c, String(kg), x, y - r * 2.7, Math.round(Math.min(58, lane * 0.55)) + 6, kg === best && kg ? '#ffe27a' : '#fff', S.px); list.push([i, x, y0 + r * 0.95]); });
+    if (lane > 110 * S.u || S.zoom) tags(c, S, list);
+    // På mobilen när kroken är djupt nere: visa den egna vikten överst i bilden
+    if (S.zoom && P[S.me] && P[S.me][1] - S.vh2 > y0) S.top(300, (c) => { box(c, 660, 8, 280, 76, 30, '#fff1d6', INK, 6); label(c, `${P[S.me][5]} kg`, 800, 48, 50, MUSTARD, S.px); });
+  },
+};
