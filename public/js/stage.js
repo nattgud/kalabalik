@@ -16,11 +16,12 @@ export class Stage {
   // Hinner skärmen inte med: först lättläge, sedan lägre upplösning. Nivån minns vi till nästa gång.
   level(n) { this.lv = n; this.q = [1, 1, 0.84, 0.7, 0.6][n]; if (!this.quiet) { perf.lite = n > 0; if (n !== LEVEL) { LEVEL = n; try { localStorage.setItem('kalabalik.level', n); } catch {} } } }
 
-  open({ id, seats, init, snap, count = 0, own }, me = -1) {
+  open({ id, seats, init, snap, count = 0, own, wh = [W, H] }, me = -1) {
     const g = DRAW[id]; if (!g) return;
-    this.g = g; this.id = id; this.buf = []; this.clock = new Clock(); this.evq = []; this.layers = new Map(); this.total = count;
+    this.g = g; this.id = id; this.buf = []; this.clock = new Clock(); this.evq = []; this.evn = 0; this.turn = null; this.layers = new Map(); this.total = count;
     this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
-      cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, top: (w, f) => this.top(w, f) };
+      W: wh[0], H: wh[1], u: wh[0] / W, nk: 1, big: 1, rot: 0, // banans storlek, hur mycket större än grundmåttet den är, och hur mycket text och figurer förstoras för att synas
+           cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, top: (w, f) => this.top(w, f) };
     this.pre = TURN[id] && me >= 0 && this.steer ? new Predict(TURN[id]) : null;
     this.own = own && me >= 0 && !this.quiet ? new Own(own, init, me) : null;
     if (snap) this.push(snap);
@@ -37,14 +38,15 @@ export class Stage {
   input(e) { // spak eller knapp på den här mobilen
     const S = this.S; if (!S) return; if (e.d && S.run && !S.s?.W) this.g.press?.(S); if (!this.own) return; const k = this.own.input(e, performance.now()), s = this.own.s; if (k) this.g.ev?.({ k, x: s.x, y: s.y, i: S.me }, S);
   }
-  events(list) { if (this.S) { const at = this.buf.length ? this.buf[this.buf.length - 1].T : 0, own = this.g.press && !this.g.late && this.S.me >= 0 ? this.S.me : -9; for (const e of list) { if (this.own && e.i === this.S.me && this.own.heard(e.k, performance.now())) continue; if (e.i === own) this.evq.unshift([-1e9, e]); else this.evq.push([at, e]); } this.evq.sort((a, b) => a[0] - b[0]); } }
+  events(list) { if (this.S) { const at = this.buf.length ? this.buf[this.buf.length - 1].T : 0, own = this.g.press && !this.g.late && this.S.me >= 0 ? this.S.me : -9; for (const e of list) { if (this.own && e.i === this.S.me && this.own.heard(e.k, performance.now())) continue; if (e.i === own) this.evq.push([-1e9 + this.evn++, e]); // egna händelser direkt, men alltid i den ordning de hände
+      else this.evq.push([at, e]); } this.evq.sort((a, b) => a[0] - b[0]); } }
   get countdown() { return this.S ? Math.max(0, this.total - (this.S.t || 0)) : 0; }
 
   // "Var är jag?": en ring som krymper in mot figuren, med namnet stort
   ping(i) { if (this.S) { this.S.ping = this.S.ping || {}; this.S.ping[i] = 1.8; if (!this.quiet && !this.mute) sfx('pop'); } }
   point(c) {
-    const S = this.S, P = (S.ping = S.ping || {}); if (S.me >= 0 && S.t < this.total + 1.2) P[S.me] = Math.max(P[S.me] || 0, 0.5);
-    for (const i in P) { const o = drawn.at.get(S.seats[i]); if ((P[i] -= S.dt) <= 0) { delete P[i]; continue; } if (!o) continue; const [x, y, r0] = o, r = Math.max(30, r0), k = (P[i] * 1.6) % 1, col = COLORS[S.seats[i].c]; circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, INK, 20); circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, '#fff', 13); circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, col, 7); const up = y - r * 3.2 > 60; label(c, +i === S.me ? 'DU!' : S.seats[i].name, Math.max(130, Math.min(W - 130, x)), up ? y - r * 3 : y + r * 2.6, 54, '#ffe27a', S.px); }
+    const S = this.S, big = S.nk, P = (S.ping = S.ping || {}); if (S.me >= 0 && S.t < this.total + 1.2) P[S.me] = Math.max(P[S.me] || 0, 0.5);
+    for (const i in P) { const o = drawn.at.get(S.seats[i]); if ((P[i] -= S.dt) <= 0) { delete P[i]; continue; } if (!o) continue; const [x, y, r0] = o, r = Math.max(30, r0), k = (P[i] * 1.6) % 1, col = COLORS[S.seats[i].c]; circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, INK, 20); circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, '#fff', 13); circle(c, x, y - r * 0.2, r * (1.6 + k * 2.2), null, col, 7); const up = y - r * 3.2 > 60; const [ox, oy] = down(S, up ? -r * 3 : r * 2.6); lab(c, S, +i === S.me ? 'DU!' : S.seats[i].name, S.rot ? x + ox : Math.max(130 * big, Math.min(S.W - 130 * big, x)), y + oy, 54 * big, '#ffe27a'); }
   }
 
   // Mellan två lägen från servern: glid mellan positionerna
@@ -60,20 +62,27 @@ export class Stage {
     this.k = k; this.vw = r.width; this.vh = r.height;
   }
   camera() {
-    const S = this.S, fit = Math.min(this.vw / W, this.vh / H); let z = fit, x = W / 2, y = H / 2; S.zoom = false;
+    const S = this.S, { W, H } = S, fit = Math.min(this.vw / W, this.vh / H), chase = this.g.chase; let z = fit, x = W / 2, y = H / 2; S.zoom = false; S.rot = 0;
     // Egen mobil: visa den egna figuren på nära håll. TV:n (eller en stor skärm) har översikten. Den som åkt ut får se allt.
     const mine = S.s?.p?.[S.me];
-    if (this.g.follow && !this.g.wide?.(S) && !TVMODE && S.me >= 0 && mine?.[3] !== 1 && (this.near || fit < 0.6)) {
-      const f = this.g.focus ? this.g.focus(S) : mine, [ww, wh] = this.g.near || (S.n > 12 ? [540, 460] : [620, 520]); z = Math.max(fit, Math.min(1.1, this.vw / ww, this.vh / wh));
+    if (this.g.follow && !this.g.wide?.(S) && !TVMODE && S.me >= 0 && mine?.[3] !== 1 && (this.near || chase || fit < 0.6)) {
+      const f = this.g.focus ? this.g.focus(S) : mine, [ww, wh] = this.g.near || (S.n > 12 ? [760, 640] : [840, 700]); z = Math.max(chase ? 0 : fit, Math.min(0.85, this.vw / ww, this.vh / wh));
       // cl låser bilden till banan. m är hur långt utanför den får gå, så att knapparna i hörnen inte täcker figuren.
-      if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, wide = this.vw > this.vh * 1.25, cl = (v, a, s, m) => { const lo = a - m, hi = s - a + m; return lo >= hi ? s / 2 : Math.max(lo, Math.min(hi, v)); }; if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * 7); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W, hw * (wide ? 0.5 : 0.3)); y = cl(this.cam[1], hh, H, wide ? hh * 0.5 : 0); } else z = fit;
+      if (f && chase) { // kameran sitter på bilen: banan vrids när man svänger, och bilen pekar alltid uppåt med vägen framför sig
+        S.zoom = true; const a = f[2] / 57.3, o = this.turn ?? a; this.turn = o + Math.atan2(Math.sin(a - o), Math.cos(a - o)) * Math.min(1, S.dt * 9); const ahead = this.vh / 2 / z * (this.vw > this.vh * 1.25 ? 0.3 : 0.45);
+        x = f[0] + Math.cos(this.turn) * ahead; y = f[1] + Math.sin(this.turn) * ahead; S.rot = -this.turn - Math.PI / 2;
+      } else if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, wide = this.vw > this.vh * 1.25, cl = (v, a, s, m) => { const lo = a - m, hi = s - a + m; return lo >= hi ? s / 2 : Math.max(lo, Math.min(hi, v)); }; if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * 7); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W, hw * (wide ? 0.5 : 0.3)); y = cl(this.cam[1], hh, H, wide ? hh * 0.5 : 0); } else z = fit;
     }
+    S.nk = S.zoom ? Math.max(1, Math.min(1.5, 13 / (nameSize(S.n) * z))) : S.u; S.big = S.zoom ? 1 : Math.min(1.5, 1 + (S.u - 1) * 0.45);
     S.px = perf.px = z * this.k; S.view = [x, y, z]; S.vh2 = this.vh / 2 / z;
-    this.c.setTransform(S.px, 0, 0, S.px, this.cv.width / 2 - x * S.px, this.cv.height / 2 - y * S.px);
+    if (S.rot) { const c = this.c; c.setTransform(1, 0, 0, 1, this.cv.width / 2, this.cv.height / 2); c.rotate(S.rot); c.scale(S.px, S.px); c.translate(-x, -y); } else {
+      // Hela pixlar när bilden står still: då kopieras bakgrund och figurer rakt av. Att räkna om dem är det som är dyrt på en gammal Chromecast.
+      const e = this.cv.width / 2 - x * S.px, f = this.cv.height / 2 - y * S.px, still = !S.zoom || perf.lite; this.c.setTransform(S.px, 0, 0, S.px, still ? Math.round(e) : e, still ? Math.round(f) : f);
+    }
   }
   // Poäng och liknande i överkanten: ritas som om hela banan syntes (mitt på x = 800, bredd w), men flyttas med när bilden är inzoomad
   top(w, f) {
-    const S = this.S, c = this.c; if (!S.zoom) return f(c); const [x, y, z] = S.view, k = Math.min(1.2, Math.max(150, this.vw - 190) / (w * z)); c.save(); c.translate(x - 800 * k, y - S.vh2 + 6 / z); c.scale(k, k); f(c); c.restore();
+    const S = this.S, c = this.c; if (!S.zoom) { c.save(); c.scale(S.u, S.u); f(c); c.restore(); return; } const [x, y, z] = S.view, k = Math.min(1.2, Math.max(150, this.vw - 190) / (w * z)); c.save(); c.translate(x - 800 * k, y - S.vh2 + 6 / z); c.scale(k, k); f(c); c.restore();
   }
   // Pil i bildkanten mot det som är viktigt men utanför bild. g.aim(S) → [[x, y, färg]]
   aim(c) {
@@ -84,14 +93,14 @@ export class Stage {
     }
   }
   cache(key, f) { // stillastående bakgrund som bild
-    const px = Math.min(this.S.px, 1.4), k = key + '|' + px.toFixed(2); let im = this.layers.get(k);
+    const { W, H } = this.S, px = Math.min(this.S.px, 2240 / W), k = key + '|' + px.toFixed(2); let im = this.layers.get(k);
     if (!im) { for (const q of this.layers.keys()) if (q.startsWith(key + '|')) this.layers.delete(q); im = canvas(W * px, H * px); const c = im.getContext('2d'); c.scale(px, px); f(c); this.layers.set(k, im); }
-    this.c.drawImage(im, 0, 0, W, H);
+    this.c.drawImage(im, 0, 0, im.width / px, im.height / px);
   }
   // En yta som spelet målar vidare på (i spelets enheter). Samma upplösning som skärmen, så att den kan kopieras rakt av.
   layer(key, f) {
-    const px = Math.min(this.S.px, 1.4); let im = this.layers.get(key); if (im && Math.abs(im.px - px) < 0.01) return im; const old = im;
-    im = canvas(W * px, H * px); im.px = px; im.c = im.getContext('2d'); if (old) im.c.drawImage(old, 0, 0, im.width, im.height); im.c.scale(px, px); if (!old) f?.(im.c); this.layers.set(key, im); return im;
+    const { W, H } = this.S, px = Math.min(this.S.px, 2240 / W); let im = this.layers.get(key); if (im && Math.abs(im.px - px) < 0.01) return im; const old = im;
+    im = canvas(W * px, H * px); im.px = px; im.w = im.width / px; im.h = im.height / px; im.c = im.getContext('2d'); if (old) im.c.drawImage(old, 0, 0, im.width, im.height); im.c.scale(px, px); if (!old) f?.(im.c); this.layers.set(key, im); return im;
   }
 
   frame(dt) {
@@ -113,8 +122,12 @@ export class Stage {
 
 // ---------- Hjälp till minispelens ritfiler ----------
 // Måtten utgår från en 35-tums TV (1 enhet ≈ 0,5 mm): inget namn under 26 enheter.
-export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 36 : 31); // samma som på servern
+export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 38 : 36); // samma som på servern
 export const nameSize = (n) => (n <= 8 ? 34 : n <= 16 ? 30 : 27);
+// Skärmens nedåt i banans mått, och text som står rakt även när bilden är vriden (Racet)
+export const down = (S, d) => [Math.sin(S.rot) * d, Math.cos(S.rot) * d];
+export const upright = (c, S, x, y, f) => { c.save(); c.translate(x, y); c.rotate(-S.rot); f(c); c.restore(); };
+export const lab = (c, S, s, x, y, size, fill) => { if (S.rot) upright(c, S, x, y, (c) => label(c, s, 0, 0, size, fill, S.px)); else label(c, s, x, y, size, fill, S.px); };
 export const short = (S, i, max = S.n <= 8 ? 14 : S.n <= 16 ? 10 : 8) => { const s = S.seats[i].name; if (s.length <= max) return s; const w = s.split(/[ -]/)[0]; return w.length <= max && w.length > 2 ? w : s.slice(0, max - 1) + '.'; };
 // Figurer sedda uppifrån. p[i] = [x, y, vinkel, läge, höjd]
 export function crowd(c, S, r, { team, extra, under, who, names = true } = {}) {
@@ -134,11 +147,11 @@ export function crowd(c, S, r, { team, extra, under, who, names = true } = {}) {
 }
 // Namn som skulle hamna ovanpå varandra göms hellre än blir en gröt. De som redan syns har företräde, så det blinkar inte.
 export function tags(c, S, list) {
-  const z = nameSize(S.n), on = S.v.tags || (S.v.tags = new Set()), used = [], turn = Math.floor(S.t * 1.4) * Math.ceil(S.n / 4); // under nedräkningen turas namnen om, så att alla hinner synas
-  for (const [i, x, y] of [...list].sort((a, b) => (b[0] === S.me) - (a[0] === S.me) || (S.run ? on.has(b[0]) - on.has(a[0]) || a[0] - b[0] : (a[0] + turn) % S.n - (b[0] + turn) % S.n))) {
-    const t = short(S, i), w = t.length * z * 0.27 + 4, h = z * 0.5, k = on.has(i) ? 0.72 : 1;
+  const z = Math.round(nameSize(S.n) * S.nk), C = Math.cos(S.rot), D = Math.sin(S.rot), on = S.v.tags || (S.v.tags = new Set()), used = [], turn = Math.floor(S.t * 1.4) * Math.ceil(S.n / 4); // under nedräkningen turas namnen om, så att alla hinner synas
+  for (const [i, x0, y0] of [...list].sort((a, b) => (b[0] === S.me) - (a[0] === S.me) || (S.run ? on.has(b[0]) - on.has(a[0]) || a[0] - b[0] : (a[0] + turn) % S.n - (b[0] + turn) % S.n))) {
+    const x = x0 * C - y0 * D, y = x0 * D + y0 * C, t = short(S, i), w = t.length * z * 0.27 + 4, h = z * 0.5, k = on.has(i) ? 0.72 : 1;
     if (i !== S.me && used.some(([X, Y, w2]) => Math.abs(X - x) < (w + w2) * k && Math.abs(Y - y) < h * 2 * k)) { on.delete(i); continue; }
-    on.add(i); used.push([x, y, w]); label(c, t, x, Math.min(y, H - z * 0.6), i === S.me ? z + 4 : z, i === S.me ? '#ffe27a' : '#fff', S.px);
+    on.add(i); used.push([x, y, w]); lab(c, S, t, x0, S.rot ? y0 : Math.min(y0, S.H - z * 0.6), i === S.me ? z + 4 : z, i === S.me ? '#ffe27a' : '#fff');
   }
 }
 export function me(c, S, x, y) { const b = Math.sin(S.t * 6) * 5; c.beginPath(); c.moveTo(x - 20, y - 27 + b); c.lineTo(x + 20, y - 27 + b); c.lineTo(x, y + b); c.closePath(); c.fillStyle = '#ffe27a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 4; c.stroke(); }
@@ -171,7 +184,7 @@ export class Demo {
     const G = await loadGame(id); if (this.dead) return this;
     this.G = G; this.id = id; this.again(); return this;
   }
-  again() { this.g = new this.G(FOLK.map((f, i) => ({ name: f.name, bot: true, skill: 0.55 + i * 0.06, rtt: () => 0 }))); this.acc = 0; this.T = 0; for (let k = 0; k < 20; k++) this.tick(false); this.st.open({ id: this.id, seats: FOLK, init: this.g.init(), snap: this.snap() }); }
+  again() { this.g = new this.G(FOLK.map((f, i) => ({ name: f.name, bot: true, skill: 0.55 + i * 0.06, rtt: () => 0 }))); this.acc = 0; this.T = 0; for (let k = 0; k < 20; k++) this.tick(false); this.st.open({ id: this.id, seats: FOLK, init: this.g.init(), wh: [this.g.W, this.g.H], snap: this.snap() }); }
   snap() { return JSON.parse(JSON.stringify({ ...this.g.snap(), T: Math.round(this.T * 1000), l: this.g.left, W: 0 })); }
   tick(push = true) { this.g.step(1 / 30); this.T += 1 / 30; this.g.padOut.clear(); const e = JSON.parse(JSON.stringify(this.g.events.splice(0))); if (push) { this.st.events(e); this.st.push(this.snap()); } else return e; }
   frame(dt) { if (!this.g || this.dead) return; this.acc += Math.min(dt, 0.1); while (this.acc > 1 / 30) { this.acc -= 1 / 30; this.tick(); if (this.g.over) { this.again(); break; } } this.st.frame(dt); }

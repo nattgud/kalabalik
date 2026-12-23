@@ -1,9 +1,11 @@
 // Sifferjakten: tryck på talen i ordning, snabbast totalt vinner
 import { Stages, rnd, shuffle, sec } from './base.js';
-const SIZE = [[3, 12], [4, 16], [4, 20]], MAX = 30;
+const SIZE = [[2, 8], [2, 10], [3, 12], [3, 14], [4, 16]], MAX = 30; // spalter och antal tal: två fler för varje runda
 export default class Siffror extends Stages {
   static meta = { id: 'siffror', name: 'Sifferjakten', rule: 'Tryck på 1, 2, 3 och så vidare i rätt ordning. Snabbast vinner!', cat: 'fart', pad: 'choice', min: 2, rot: 'hojd', level: 1 };
-  constructor(s) { super(s); this.r = 0; this.sum = s.map(() => 0); this.wins = s.map(() => 0); this.next(); }
+  constructor(s) { super(s); this.r = 0; this.sum = s.map(() => 0); this.wins = s.map(() => 0); this.m = SIZE[0][1]; this.k = s.map(() => 0); this.tm = s.map(() => null);
+    // Talen delas ut först när nedräkningen är slut: ingen ska kunna leta i förväg
+    this.padAll({ type: 'msg', big: 'Gör dig redo!', text: 'Talen kommer när det börjar.' }); this.stage('ready', 0, () => this.next()); }
   next() {
     if (this.r >= SIZE.length) return this.end(); const [c, n] = SIZE[this.r++]; this.c = c; this.m = n; this.g = shuffle([...Array(n).keys()]).map((x) => x + 1);
     this.k = this.seats.map(() => 0); this.tm = this.seats.map(() => null); this.ice = this.seats.map(() => 0); this.bt = this.seats.map(() => rnd(0.4, 1.2)); this.seats.forEach((_, i) => this.tell(i)); this.stage('run', MAX, () => this.show());
@@ -22,5 +24,5 @@ export default class Siffror extends Stages {
   // Den som inte hann klart får rundans tid plus tillägg för varje tal som saknas
   show() { this.tm.forEach((y, i) => { this.sum[i] += y ?? this.stT + (this.m - this.k[i]); if (y === null) this.pad(i, { type: 'msg', tone: 'bad', big: 'Tiden är ute', text: `Du kom till ${this.k[i]} av ${this.m}.` }); }); this.ev('show'); this.stage('show', 2.8, () => this.breath(this.r >= SIZE.length)); }
   finish() { this.sum.forEach((v, i) => { this.scores[i] = -v; this.notes[i] = `${sec(v)} totalt`; }); }
-  snap() { return { st: this.st, r: this.r, m: this.m, k: this.k, tm: this.tm.map((y) => (y === null ? null : Math.round(y * 100) / 100)) }; }
+  snap() { return { st: this.st, r: Math.max(1, this.r), of: SIZE.length, m: this.m, k: this.k, tm: this.tm.map((y) => (y === null ? null : Math.round(y * 100) / 100)) }; }
 }

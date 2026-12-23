@@ -1,17 +1,17 @@
 // Inkognito: alla ser likadana ut och de flesta styrs av datorn. Hitta dig själv, smält in och knuffa ut de andra spelarna.
 // this.b är först spelarna (0 till n-1) och sedan datorfigurerna.
-import { Arena, Survival, R, rnd, int, shuffle } from './base.js';
-const X0 = 30, Y0 = 85, X1 = 1570, Y1 = 880, CALM = 4;
+import { Arena, Survival, R, rnd, int, shuffle, grow } from './base.js';
+const CALM = 4;
 export default class Inkognito extends Survival(Arena) {
   static meta = { id: 'inkognito', name: 'Inkognito', rule: 'Alla ser likadana ut! Lista ut vem du är, smält in i mängden och knuffa ut de andra spelarna.', cat: 'arena', pad: 'stick', min: 2, rot: 'bredd', level: 2 };
   constructor(s) {
     super(s); this.limit = 100; this.speed = 135; this.grip = 12; this.dashV = 640; this.dashCd = 1.6; this.botRate = [0.1, 0.2]; this.hits = s.map(() => 0); this.look = [];
-    this.r = this.n <= 8 ? 42 : this.n <= 18 ? 37 : 32; this.total = Math.max(this.n <= 4 ? 24 : 28, this.n + 14);
+    this.r = this.n <= 8 ? 42 : this.n <= 18 ? 38 : 36; this.total = Math.max(this.n <= 4 ? 24 : 28, R(this.n * 1.6)); this.arena(grow(this.n, 1.5)); // alla ser hela banan, så den får inte bli för stor
     while (this.b.length < this.total) this.b.push({ ...this.b[0] }); for (const b of this.b) b.r = this.r;
     this.restart();
   }
   restart() {
-    this.revive(); const cols = 8, rows = Math.ceil(this.total / cols), cell = shuffle([...Array(cols * rows).keys()]);
+    this.revive(); const [X0, Y0, X1, Y1] = this.box, cols = Math.max(8, Math.ceil(Math.sqrt(this.total * 1.6))), rows = Math.ceil(this.total / cols), cell = shuffle([...Array(cols * rows).keys()]);
     this.b.forEach((b, k) => { b.x = X0 + ((cell[k] % cols) + rnd(0.3, 0.7)) * (X1 - X0) / cols; b.y = Y0 + (Math.floor(cell[k] / cols) + rnd(0.3, 0.7)) * (Y1 - Y0) / rows; b.a = int(0, 1) * 180; b.mx = b.my = 0; b.cd = CALM; b.next = this.t + rnd(0, 1.2); b.walk = false; b.sus = null; });
     let l; do l = [int(0, 7), int(1, 15)]; while (this.look.some((o) => o[0] === l[0])); this.look.push(l); this.leave = this.t + 14; this.from = this.t; this.lunge = [];
     this.padAll({ type: 'stick', btn: 'Knuffa', icon: 'dash' }); this.ev('say', { t: 'Vem är du?' });
@@ -23,7 +23,7 @@ export default class Inkognito extends Survival(Arena) {
   btn(i, d) { if (d && this.doDash(i)) this.lunge.push([this.t, i]); }
   // Så går en datorfigur: några steg åt ett håll, en paus, en ny riktning. Bottarna låtsas gå likadant.
   stroll(k) {
-    const b = this.b[k]; if (this.t < b.next) { if (b.walk && (b.x < X0 + b.r + 6 || b.x > X1 - b.r - 6 || b.y < Y0 + b.r + 6 || b.y > Y1 - b.r - 6)) { const a = Math.atan2(482 - b.y, 800 - b.x) + rnd(-0.9, 0.9); this.move(k, Math.cos(a), Math.sin(a)); } return; }
+    const b = this.b[k], [X0, Y0, X1, Y1] = this.box; if (this.t < b.next) { if (b.walk && (b.x < X0 + b.r + 6 || b.x > X1 - b.r - 6 || b.y < Y0 + b.r + 6 || b.y > Y1 - b.r - 6)) { const a = Math.atan2(this.my - b.y, this.mx - b.x) + rnd(-0.9, 0.9); this.move(k, Math.cos(a), Math.sin(a)); } return; }
     b.walk = !b.walk || Math.random() < 0.35; b.next = this.t + (b.walk ? rnd(0.4, 2.6) : rnd(0.3, 2.2)); const a = Math.random() < 0.6 ? int(0, 7) * 0.7854 : rnd(0, 6.283); this.move(k, b.walk ? Math.cos(a) : 0, b.walk ? Math.sin(a) : 0);
   }
   bot(i, sk) {
@@ -45,7 +45,7 @@ export default class Inkognito extends Survival(Arena) {
   update(dt) {
     for (let k = this.n; k < this.total; k++) if (this.b[k].on) this.stroll(k);
     if (this.t > this.leave) { this.leave = this.t + Math.max(1.4, 40 / this.total); const k = this.b.findIndex((b, j) => j >= this.n && b.on && b.stun <= 0); if (k > 0) { const b = this.b[k]; b.on = false; this.ev('hem', { x: R(b.x), y: R(b.y) }); } }
-    this.physics(dt); this.walls(X0, Y0, X1, Y1); this.lunge = this.lunge.filter(([t]) => t > this.t - 1); this.checkEnd();
+    this.physics(dt); this.walls(); this.lunge = this.lunge.filter(([t]) => t > this.t - 1); this.checkEnd();
   }
   edge(i) { return this.hits[i]; }
   finish() { super.finish(); this.notes.forEach((v, i) => { this.notes[i] = `${v} · ${this.hits[i]} avslöjade`; }); }

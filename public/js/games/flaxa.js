@@ -1,7 +1,7 @@
 import { perf, stamp, heart, INK, box, char, label, circle, MUSTARD } from '../art.js';
 import { tags, me } from '../stage.js';
 export default {
-  bg: '#ffd9a0', follow: true, near: [700, 620], focus: (S) => [(S.s.p[S.me]?.[0] || 0) + 230, S.s.p[S.me]?.[1] || 450], lerp: ['p', 'g'],
+  bg: '#ffd9a0', follow: true, near: [920, 800], focus: (S) => [(S.s.p[S.me]?.[0] || 0) + 230, S.s.p[S.me]?.[1] || 450], lerp: ['p', 'g'],
   ev(e, S) { if (e.k === 'flap') S.sfx('flap'); if (e.k === 'hit') { S.sfx('hit'); S.fx.burst(e.x, e.y, ['#fff', MUSTARD], 12, 260); S.fx.text(e.x, e.y - 50, 'Aj!'); } },
   draw(c, S) {
     S.cache('bg', (c) => { c.fillStyle = '#ffd9a0'; c.fillRect(0, 0, 1600, 900); circle(c, 1240, 280, 130, '#ffefc4'); c.fillStyle = '#ffc583'; c.beginPath(); c.moveTo(0, 900); for (let x = 0; x <= 1600; x += 20) c.lineTo(x, 690 + Math.sin(x / 130) * 45 + Math.sin(x / 51) * 14); c.lineTo(1600, 900); c.fill(); c.fillStyle = '#f7a65c'; c.beginPath(); c.moveTo(0, 900); for (let x = 0; x <= 1600; x += 20) c.lineTo(x, 790 + Math.sin(x / 90 + 2) * 30); c.lineTo(1600, 900); c.fill(); });

@@ -24,7 +24,9 @@ export const R = Math.round;
 export const R1 = (v) => Math.round(v * 10) / 10; // en decimal: hela steg syns som hack i kurvor
 export const R2 = (v) => Math.round(Math.max(-1, v) * 100) / 100;
 // Figurernas storlek i spelen uppifrån. Ska synas från soffan även på en 35-tums TV med 32 spelare.
-export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 36 : 31);
+export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 38 : 36); // samma i public/js/stage.js
+// Banan växer med antalet spelare, så att var och en har lika mycket plats: 1 upp till åtta spelare, 1,6 med 32
+export const grow = (n, max = 9) => Math.min(max, Math.round(Math.max(1, (n / 8) ** 0.34) * 20) / 20);
 export const sec = (s, d = 1) => s.toFixed(d).replace('.', ',') + ' s';
 
 export class Game {
@@ -32,6 +34,7 @@ export class Game {
     this.seats = seats;          // [{ name, bot, skill, rtt() }]
     this.n = seats.length;
     this.t = 0;
+    this.W = W; this.H = H; // världens storlek. Skickas till klienterna (wh), som anpassar bilden efter den
     this.limit = 60;
     this.hold = 0; // paus före nästa omgång: speltiden står still och skärmen räknar ner (skickas som W)
     this.over = false;
@@ -57,7 +60,7 @@ export class Game {
   bot() {}
   finish() {}
 
-  ev(k, o = {}) { this.events.push({ k, ...o }); }
+  ev(k, o = {}) { this.events.push({ ...o, k }); }
   pad(i, p) { this.pads[i] = p; this.padOut.set(i, p); }
   padAll(p) { for (let i = 0; i < this.n; i++) this.pad(i, typeof p === 'function' ? p(i) : p); }
   // Hur gammal bilden var när spelaren tryckte. Gör tajming rättvis även med långsammare nät.
@@ -136,6 +139,9 @@ export class Arena extends Game {
     this.dashCd = 1.1;
     this.b = seats.map(() => ({ x: W / 2, y: H / 2, vx: 0, vy: 0, mx: 0, my: 0, a: 90, r, on: true, stun: 0, cd: 0, dash: 0, z: 0, vz: 0, boost: 1, hitBy: -1 }));
   }
+  // Banans storlek: k gånger grundytan. Överst lämnas plats för klocka och poäng.
+  arena(k = grow(this.n)) { this.k = k; this.W = R(W * k); this.H = R(H * k); this.box = [30, 85, 1570, 880].map((v) => R(v * k)); this.mx = this.W / 2; this.my = R(483 * k); }
+  fill() { const [a, b, c, d] = this.box; this.spread(a + 50, b + 35, c - 50, d - 30); }
   revive() { for (const b of this.b) Object.assign(b, { on: true, vx: 0, vy: 0, stun: 0, cd: 0, dash: 0, z: 0, vz: 0 }); }
   ring(cx, cy, rad) {
     const o = shuffle(this.b);
@@ -196,7 +202,7 @@ export class Arena extends Game {
     }
   }
   touch() {}
-  walls(x0, y0, x1, y1) {
+  walls(x0 = this.box[0], y0 = this.box[1], x1 = this.box[2], y1 = this.box[3]) {
     this.box = [x0, y0, x1, y1];
     for (const b of this.b) {
       if (!b.on) continue;

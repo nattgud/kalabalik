@@ -5,7 +5,7 @@ const TRACKS = [
   [[230, 230], [560, 190], [700, 420], [900, 460], [1000, 210], [1370, 190], [1450, 470], [1300, 750], [900, 760], [560, 700], [240, 770], [160, 500]],
   [[300, 180], [800, 190], [1300, 180], [1450, 400], [1180, 480], [1330, 730], [950, 780], [760, 520], [540, 760], [220, 720], [330, 460], [150, 330]],
 ];
-const LAPS = 3, HALF = 80;
+const LAPS = 3;
 function sample(pts, n) {
   const raw = []; const L = pts.length;
   for (let i = 0; i < L; i++) for (let k = 0; k < 40; k++) {
@@ -21,22 +21,25 @@ const N = 220;
 export default class Race extends Game {
   static meta = { id: 'race', name: 'Racet', rule: 'Följ de gröna pilarna i tre varv! Bilen gasar själv, du svänger.', cat: 'fart', pad: 'steer', min: 2, near: true, rot: 'bredd', level: 2 };
   constructor(s) {
-    super(s); this.limit = 100;
-    const tr = pick(TRACKS), rev = Math.random() < 0.5;
+    super(s);
+    // Fler spelare: större bana och bredare väg, och högre fart så att loppet inte blir för långt. Med 32 får nio bilar plats i bredd.
+    const k0 = clamp(1.15 * (this.n / 4) ** 0.35, 1.15, 2.4), HALF = (this.half = R(92 * k0)); this.W = R(1600 * k0); this.H = R(900 * k0); this.q = Math.sqrt(k0); this.limit = R(85 * this.q + 10);
+    const tr = pick(TRACKS).map(([x, y]) => [x * k0, y * k0]), rev = Math.random() < 0.5;
     const o = sample(rev ? [...tr].reverse() : tr, N); this.tr = o.pts; this.seg = o.len / N; this.fin = 0;
-    this.boosts = [55, 120, 180].map((k) => ({ k: k + R(rnd(-12, 12)), o: rnd(-35, 35) })).map(({ k, o: off }) => { const a = this.dir(k), p = this.tr[k]; return [R(p[0] - Math.sin(a) * off), R(p[1] + Math.cos(a) * off), R(a * 57.3)]; });
-    this.c = s.map((_, i) => { const back = 3 + Math.floor(i / 4) * (66 / this.seg), lane = (i % 4 - 1.5) * 38, k = R(N - back) % N, a = this.dir(k), p = this.tr[k]; return { x: p[0] - Math.sin(a) * lane, y: p[1] + Math.cos(a) * lane, a, v: 0, m: 0, k, prog: -back, done: 0, bst: 0, lane: rnd(-30, 30), lost: 0 }; });
+    const wide = Math.max(1, Math.floor(HALF / 75)); this.boosts = [55, 120, 180].flatMap((k) => { k += R(rnd(-12, 12)); return Array.from({ length: wide }, (_, j) => ({ k, o: (wide > 1 ? ((j + 0.5) / wide * 2 - 1) * HALF * 0.8 : 0) + rnd(-18, 18) })); }).map(({ k, o: off }) => { const a = this.dir(k), p = this.tr[k]; return [R(p[0] - Math.sin(a) * off), R(p[1] + Math.cos(a) * off), R(a * 57.3)]; });
+    const per = Math.max(4, Math.floor((HALF * 2 - 24) / 46)); this.c = s.map((_, i) => { const row = Math.floor(i / per), back = 3 + row * (66 / this.seg), lane = (i % per - (Math.min(per, this.n - row * per) - 1) / 2) * 46, k = R(N - back) % N, a = this.dir(k), p = this.tr[k]; return { x: p[0] - Math.sin(a) * lane, y: p[1] + Math.cos(a) * lane, a, v: 0, m: 0, k, prog: -back, done: 0, bst: 0, lane: rnd(-0.5, 0.5) * HALF, lost: 0 }; });
     this.padAll({ type: 'steer', soft: 1 });
   }
   dir(k) { const a = this.tr[(k + N) % N], b = this.tr[(k + 1) % N]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }
-  init() { return { track: this.tr.map((p) => p.map(R)), half: HALF, boosts: this.boosts, laps: LAPS }; }
+  init() { return { track: this.tr.map((p) => p.map(R)), half: this.half, boosts: this.boosts, laps: LAPS }; }
   move(i, x) { this.c[i].m = clamp(x, -1, 1); }
   bot(i, sk) {
     const c = this.c[i], k = (c.k + 9) % N, a = this.dir(k), p = this.tr[k], ta = Math.atan2(p[1] + Math.cos(a) * c.lane - c.y, p[0] - Math.sin(a) * c.lane - c.x);
     let d = ta - c.a; d = Math.atan2(Math.sin(d), Math.cos(d)) + rnd(-1, 1) * (1 - sk) * 0.35;
-    c.m = Math.abs(d) < 0.07 ? 0 : Math.sign(d) * Math.min(1, 0.4 + Math.abs(d) * 2); c.lane = clamp(c.lane + rnd(-8, 8), -42, 42);
+    c.m = Math.abs(d) < 0.07 ? 0 : Math.sign(d) * Math.min(1, 0.4 + Math.abs(d) * 2); c.lane = clamp(c.lane + rnd(-8, 8), -0.6 * this.half, 0.6 * this.half);
   }
   update(dt) {
+    const HALF = this.half, q = this.q;
     const lead = Math.max(...this.c.map((c) => c.prog));
     this.c.forEach((c, i) => {
       let bd = 1e9, bk = c.k;
@@ -45,13 +48,13 @@ export default class Race extends Game {
       const off = bd > HALF + 6;
       c.bst -= dt;
       // Bottar lättar på gasen. Lite medvind för den som halkat efter
-      const max = c.done ? 120 : (off ? 170 : c.bst > 0 ? 500 : this.seats[i].bot ? 258 + this.seats[i].skill * 50 : 300) + clamp((lead - c.prog) * 0.35, 0, 35);
+      const max = q * (c.done ? 120 : (off ? 170 : c.bst > 0 ? 500 : this.seats[i].bot ? 258 + this.seats[i].skill * 50 : 300) + clamp((lead - c.prog) * 0.35, 0, 35));
       c.v += (max - c.v) * Math.min(1, dt * (max < c.v ? 3 : 1.6));
       if (c.done) c.m = clamp(Math.atan2(Math.sin(this.dir(c.k + 6) - c.a), Math.cos(this.dir(c.k + 6) - c.a)) * 2, -1, 1);
       c.a += c.m * 2.9 * dt * clamp(c.v / 160, 0.25, 1);
       c.x += Math.cos(c.a) * c.v * dt; c.y += Math.sin(c.a) * c.v * dt;
       if (bd > HALF + 70) c.lost += dt; else c.lost = 0;
-      if (bd > 210 || c.lost > 1.6) { const p = this.tr[c.k]; c.x = p[0]; c.y = p[1]; c.a = this.dir(c.k); c.v = 60; c.lost = 0; this.ev('pop', { x: R(c.x), y: R(c.y) }); }
+      if (bd > HALF + 130 || c.lost > 1.6) { const p = this.tr[c.k]; c.x = p[0]; c.y = p[1]; c.a = this.dir(c.k); c.v = 60; c.lost = 0; this.ev('pop', { x: R(c.x), y: R(c.y) }); }
       if (c.bst <= 0) for (const b of this.boosts) if (Math.hypot(b[0] - c.x, b[1] - c.y) < 44) { c.bst = 0.9; this.ev('boost', { x: R(c.x), y: R(c.y) }); }
       if (!c.done && c.prog >= LAPS * N) { c.done = ++this.fin; this.scores[i] = 1e6 - this.t; this.notes[i] = sec(this.t); this.ev('goal', { x: R(c.x), y: R(c.y), i }); this.pad(i, { type: 'msg', tone: 'good', big: `${c.done}:a i mål!`, text: 'Hejdundrande kört.' }); if (this.fin === 1) this.limit = Math.min(this.limit, this.t + 18); if (this.fin === this.n) this.end(); }
     });

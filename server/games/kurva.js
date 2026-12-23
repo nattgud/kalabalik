@@ -1,19 +1,20 @@
 // Kurvkampen: lämna ett spår efter dig och krocka inte med något
-import { Game, rnd, R, R1, clamp, shuffle } from './base.js';
-const X0 = 20, Y0 = 80, X1 = 1580, Y1 = 880, C = 4, GW = (X1 - X0) / C, GH = (Y1 - Y0) / C;
+import { Game, rnd, R, R1, clamp, shuffle, grow } from './base.js';
+const C = 4; // rutnätets steg: spåren sparas i rutor
 export default class Kurva extends Game {
   static meta = { id: 'kurva', name: 'Kurvkampen', rule: 'Sväng vänster och höger. Kör inte in i väggar eller spår. Sist kvar vinner!', cat: 'fart', pad: 'steer', min: 2, near: true, rot: 'bredd', level: 3 };
-  constructor(s) { super(s); this.limit = 200; this.rounds = this.n <= 6 ? 3 : 2; this.round = 0; this.pts = Array(this.n).fill(0); this.botRate = [0.05, 0.09]; this.newRound(); }
+  constructor(s) { super(s); this.limit = 200; const k = grow(this.n); this.W = R(1600 * k); this.H = R(900 * k); this.x0 = 20; this.y0 = R(80 * k); this.gw = Math.floor((this.W - 40) / C); this.gh = Math.floor((this.H - this.y0 - 20) / C); this.x1 = this.x0 + this.gw * C; this.y1 = this.y0 + this.gh * C; this.rounds = this.n <= 6 ? 3 : 2; this.round = 0; this.pts = Array(this.n).fill(0); this.botRate = [0.05, 0.09]; this.newRound(); }
   newRound() {
-    this.round++; this.own = new Uint8Array(GW * GH); this.when = new Float32Array(GW * GH); this.path = this.seats.map(() => []); this.wait = 0.4; if (this.round > 1) this.hold = 3; this.start = this.t; this.tick = 0; this.outN = 0;
+    const { x0: X0, y0: Y0, x1: X1, y1: Y1, gw: GW, gh: GH } = this; this.round++; this.own = new Uint8Array(GW * GH); this.when = new Float32Array(GW * GH); this.path = this.seats.map(() => []); this.wait = 0.4; if (this.round > 1) this.hold = 3; this.start = this.t; this.tick = 0; this.outN = 0;
     const k = shuffle([...Array(this.n).keys()]), cols = Math.ceil(Math.sqrt(this.n * 1.9)), rows = Math.ceil(this.n / cols);
-    this.p = k.map((q) => { const x = X0 + ((q % cols) + 0.5) * (X1 - X0) / cols, y = Y0 + (Math.floor(q / cols) + 0.5) * (Y1 - Y0) / rows; return { x, y, a: Math.atan2(480 - y, 800 - x) + rnd(-1, 1), m: 0, on: true, gap: rnd(1.5, 3), g: false }; });
+    this.p = k.map((q) => { const x = X0 + ((q % cols) + 0.5) * (X1 - X0) / cols, y = Y0 + (Math.floor(q / cols) + 0.5) * (Y1 - Y0) / rows; return { x, y, a: Math.atan2(this.H / 2 - y, this.W / 2 - x) + rnd(-1, 1), m: 0, on: true, gap: rnd(1.5, 3), g: false }; });
     this.padAll({ type: 'steer' });
     this.ev('round', { r: this.round, of: this.rounds });
   }
-  init() { return { box: [X0, Y0, X1, Y1], path: this.path, round: this.round }; }
+  init() { return { box: [this.x0, this.y0, this.x1, this.y1], path: this.path, round: this.round }; }
   move(i, x) { this.p[i].m = clamp(x, -1, 1); }
   solid(x, y, i) {
+    const { x0: X0, y0: Y0, gw: GW, gh: GH } = this;
     const cx = Math.floor((x - X0) / C), cy = Math.floor((y - Y0) / C);
     if (cx < 1 || cy < 1 || cx >= GW - 1 || cy >= GH - 1) return true;
     const k = cy * GW + cx, o = this.own[k];
@@ -31,7 +32,7 @@ export default class Kurva extends Game {
   update(dt) {
     if (this.wait > 0) { this.wait -= dt; return; }
     this.tick++;
-    const v = this.v, dead = [];
+    const v = this.v, dead = [], { x0: X0, y0: Y0, gw: GW } = this;
     this.p.forEach((p, i) => {
       if (!p.on) return;
       p.a += p.m * 2.7 * dt; p.x += Math.cos(p.a) * v * dt; p.y += Math.sin(p.a) * v * dt;

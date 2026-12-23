@@ -12,7 +12,7 @@ const M = {
   symbolgolv: ['golv per omgång', (g) => [g.laps / g.round], (g) => { if (g.st === 'drop' && g.was !== 'drop') g.laps = (g.laps || 0) + 1; g.was = g.st; }],
   femfel: ['fel av 10', (g) => g.sum],
   hurmanga: ['% fel i snitt', (g) => g.err.map((e) => e / 3 * 100)],
-  siffror: ['s per tal', (g) => g.sum.map((s) => s / 48)],
+  siffror: ['s per tal', (g) => g.sum.map((s) => s / 60)],
   udda: ['hittade av 5', (g) => g.found],
   tiosek: ['s fel per försök', (g) => g.err.map((e) => e / 3)],
   snabbdrag: ['bästa ms', (g) => g.best.filter((v) => v < 9999)],

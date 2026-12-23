@@ -4,8 +4,9 @@ export default class Fallgolv extends Survival(Arena) {
   static meta = { id: 'fallgolv', name: 'Fallande golv', rule: 'Rutorna spricker när du står på dem. Fortsätt springa och hoppa över hålen!', cat: 'arena', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 2 };
   constructor(s) {
     super(s); this.limit = 110; this.speed = 300; this.bounce = 0.4;
-    const [c, r] = this.n <= 4 ? [11, 6] : this.n <= 12 ? [14, 7] : [17, 9];
-    this.c = c; this.rw = r; this.sz = Math.floor(Math.min(1480 / c, 760 / r)); this.x0 = R(800 - c * this.sz / 2); this.y0 = R(485 - r * this.sz / 2);
+    // Lika många rutor per spelare oavsett hur många som är med (drygt 20), och rutor som är lagom stora för figurerna
+    const cells = Math.max(98, this.n * 21), r = R(Math.sqrt(cells * 0.54)), c = Math.ceil(cells / r), sz = (this.sz = R(this.r * 2.2));
+    this.c = c; this.rw = r; this.W = Math.max(c * sz + 120, R((r * sz + 60) * 1.98)); this.y0 = R(this.W * 0.057); this.H = this.y0 + r * sz + 50; this.x0 = R((this.W - c * sz) / 2);
     this.restart();
   }
   restart() {
@@ -39,7 +40,7 @@ export default class Fallgolv extends Survival(Arena) {
       if (q < 0 || this.tl[q] < 0) { b.on = false; this.ev('fall', { x: R(b.x), y: R(b.y), i }); this.out(i, 'Golvet tog slut.'); } else if (!this.tl[q] && this.t - this.t0 > 1) this.tl[q] = life;
     });
     this.nextR -= dt;
-    if (this.nextR <= 0) { this.nextR = Math.max(0.12, 1.1 - (this.t - this.t0) * 0.02); const w = this.tl.map((v, k) => (v === 0 ? k : -1)).filter((k) => k >= 0); if (w.length) this.tl[pick(w)] = life + 0.3; }
+    if (this.nextR <= 0) { this.nextR = Math.max(0.12, 1.1 - (this.t - this.t0) * 0.02) * 98 / this.tl.length; const w = this.tl.map((v, k) => (v === 0 ? k : -1)).filter((k) => k >= 0); if (w.length) this.tl[pick(w)] = life + 0.3; }
     for (let k = 0; k < this.tl.length; k++) if (this.tl[k] > 0) { this.tl[k] -= dt; if (this.tl[k] <= 0) this.tl[k] = -1; }
     this.checkEnd();
   }
