@@ -45,7 +45,7 @@ export default class Stromavbrott extends Arena {
       b.x = px + dx / d * r; b.y = py + dy / d * r; const v = (b.vx * dx + b.vy * dy) / d; if (v < 0) { b.vx -= v * dx / d; b.vy -= v * dy / d; }
     }
   }
-  knob(i) { const l = this.lamp[i]; this.pad(i, { type: 'stick', btn: l ? 'Släck' : 'Tänd', icon: l ? 'lamp' : 'ljus', hot: l ? 0 : 1, key: 'lamp' }); }
+  knob(i) { const l = this.lamp[i]; this.pad(i, { type: 'stick', btn: l ? 'Släck' : 'Tänd', icon: l ? 'lamp' : 'ljus', hot: l ? 0 : 1, quiet: 1, key: 'lamp' }); }
   btn(i, d) { if (d && this.b[i].on) { this.lamp[i] ^= 1; this.knob(i); } } // ett tryck släcker, nästa tänder
   // Boten minns vägen ungefär: ju sämre, desto oftare fel håll. Släcker när spöket är nära, om den hinner märka det.
   bot(i, sk) {

@@ -128,7 +128,7 @@ function intro(s) {
   // Tidskänslan är tyst: där räknar man sekunder i huvudet, och musiken stör takten
   screen('intro'); const g = app.cat[s.id], w = watching(); music(loud() && s.id !== 'tiosek' ? s.id === 'stromavbrott' ? 'tank' : ({ quiz: 'tank', klurigt: 'tank', minne: 'tank', tajming: 'tank', fart: 'fart', bana: 'bana' }[g.cat] || 'arena') : null);
   const m = me(); $('#i-you').innerHTML = m && !TV ? `${face(m, 'happy')}<b>Det här är du</b>` : '';
-  $('#i-round').textContent = roundText(s); $('#i-name').textContent = g.name; $('#i-rule').textContent = g.rule; $('#i-pad').innerHTML = padPicture(g.pad === 'stick' && ['farg', 'symbolgolv'].includes(g.id) ? 'stick0' : g.pad); $('#i-ready').hidden = TV; $('#i-ready').disabled = false; $('#i-ready').textContent = 'Redo!'; $('#i-count').textContent = TV ? 'Tryck Redo på mobilen' : '';
+  $('#i-round').textContent = roundText(s); $('#i-name').textContent = g.name; $('#i-rule').textContent = g.rule; $('#i-pad').innerHTML = padPicture(g.pad === 'stick' && g.id === 'symbolgolv' ? 'stick0' : g.pad); $('#i-ready').hidden = TV; $('#i-ready').disabled = false; $('#i-ready').textContent = 'Redo!'; $('#i-count').textContent = TV ? 'Tryck Redo på mobilen' : '';
   const still = s.id === 'quiz'; $('#i-demo').hidden = still; $('#i-img').hidden = !still; stopDemo(); if (still) thumb(s.id).then((u) => { $('#i-img').src = u; }); else if (w) runDemo($('#i-demo'), s.id); if (loud()) sfx('go');
 }
 $('#i-ready').onclick = () => { sock.emit('ready', {}); $('#i-ready').disabled = true; $('#i-ready').textContent = 'Väntar på de andra …'; };
