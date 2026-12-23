@@ -47,7 +47,8 @@ export default class Hinderbana extends Game {
     if (want && p.h <= 0) { this.btn(i, true); miss(); } else if (p.vh < 0) p.hold = false;
   }
   hit(i, back = 70) { const p = this.p[i]; if (p.inv > 0) return; p.st = 1; p.tm = 0.65; p.inv = 1.7; p.s = Math.max(p.s - back, 0); p.h = 0; p.vh = 0; this.ev('hit', { x: this.wx(p.f, p.s), y: this.fl[p.f] - 26, i }); }
-  update(dt) {
+  update(dt) { this.spring(dt / 2); this.spring(dt / 2); } // samma steg (1/60 s) som mobilen i public/js/own.js, så att hoppen blir lika höga
+  spring(dt) {
     const LEN = this.len;
     this.p.forEach((p, i) => {
       if (p.done) return;

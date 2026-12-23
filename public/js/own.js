@@ -14,9 +14,9 @@ function maze({ m: { w, x0, y0, s: z, cols, rows, t } }, b, r) {
 const M = {
   // Alla spel med spak: samma rörelser som Arena.physics i server/games/base.js
   arena: {
-    read: ([x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box]) => ({ x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box }),
+    read: ([x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box, lamp]) => ({ x, y, vx, vy, a, z, vz, stun, dash, cd, sp, box, lamp }),
     press(s, e, o) {
-      if (!e.d || s.stun > 0) return null;
+      if (o.maze) { if (e.d) s.lamp ^= 1; return null; } if (!e.d || s.stun > 0) return null;
       if (e.icon === 'dash' && s.cd <= 0) { s.vx += Math.cos(s.a / 57.2958) * o.dashV; s.vy += Math.sin(s.a / 57.2958) * o.dashV; s.cd = o.dashCd; s.dash = 0.28; return 'dash'; }
       if (e.icon === 'up' && s.z <= 0) { s.vz = 500; s.z = 0.1; return 'jump'; } return null;
     },
@@ -33,7 +33,7 @@ const M = {
         if (w.init.cut) for (const [x, y, sx, sy] of [[a, b, 1, 1], [c, b, -1, 1], [a, d, 1, -1], [c, d, -1, -1]]) { const e = ((s.x - x) * sx + (s.y - y) * sy - w.init.cut) * 0.7071 - o.r; if (e < 0) push(0.7071 * sx, 0.7071 * sy, -e); }
       }
     },
-    put(s, p, m, o) { p[2] = s.a; p[3] = s.stun > 0 ? 2 : s.dash > 0 ? 3 : 0; p[4] = Math.max(0, s.z); if (o.maze) p[5] = m.d ? 0 : 1; },
+    put(s, p, m, o) { p[2] = s.a; p[3] = s.stun > 0 ? 2 : s.dash > 0 ? 3 : 0; p[4] = Math.max(0, s.z); if (o.maze) p[5] = s.lamp; },
   },
   flaxa: {
     read: ([x, y, vy, t]) => ({ x, y, vy, t }), press(s, e) { if (!e.d) return null; s.vy = -470; return 'flap'; },
@@ -56,6 +56,13 @@ const M = {
       }
       s.x = s.f % 2 ? x1 - s.s : x0 + s.s; s.y = floors[s.f] - s.h;
     },
+    // Hoppet startar aldrig exakt samtidigt på servern som här. Därför äger mobilen sin egen hoppbåge, annars rycker figuren i varje hopp.
+    // Servern avgör sträckan, träffar och fall, och tar över höjden om lägena skiljer sig en kvarts sekund efter landningen.
+    keep(old, s, now, { init: { x0, x1, floors } }) {
+      if (old.st || s.st) return; if (old.f !== s.f) { if (old.f === s.f + 1 && x1 - x0 - s.s < 45) Object.assign(s, old); return; } // nyss nere på nästa våning: hoppa inte tillbaka
+      if (old.h < 0) return; if (old.vh === 0 && Math.abs(old.h - s.h) > 2) { s.wait = old.wait || now; if (now - s.wait > 250) return; }
+      s.h = old.h; s.vh = old.vh; s.q = old.q; s.y = floors[s.f] - s.h;
+    },
     put(s, p) { p[2] = s.f % 2 ? 180 : 0; p[3] = s.st; }, ahead: 'o',
   },
 };
@@ -77,6 +84,7 @@ export class Own {
     const old = this.s, s = this.m.read(d.s), m = { ...this.m0 }; let t = d.T + this.D; this.at = t; t = Math.max(t, now - 450);
     if (this.m === M.hinderbana) this.run(s, m, 1e-3);
     if (!d.h) { for (const e of this.in) { if (e.t > t) { this.run(s, m, (e.t - t) / 1000); t = e.t; } this.use(e, m); if (e.d !== undefined) this.m.press(s, e, this.o); } this.run(s, m, Math.max(0, now - t) / 1000); }
+    if (old && !d.h) this.m.keep?.(old, s, now, this.w);
     if (old) { this.ex += old.x - s.x; this.ey += old.y - s.y; if (Math.hypot(this.ex, this.ey) > 130) this.ex = this.ey = 0; } this.s = s; this.last = now; this.ahead = Math.max(0, Math.min(450, now - this.at)); this.got = now;
   }
   frame(now, p) { // p = figuren som servern visar den. Ger figuren som den ska ritas

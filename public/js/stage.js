@@ -62,7 +62,7 @@ export class Stage {
     this.k = k; this.vw = r.width; this.vh = r.height;
   }
   camera() {
-    const S = this.S, { W, H } = S, fit = Math.min(this.vw / W, this.vh / H), chase = this.g.chase; let z = fit, x = W / 2, y = H / 2; S.zoom = false; S.rot = 0;
+    const S = this.S, { W, H } = S, fit = Math.min(this.vw / W, this.vh / H), chase = this.g.chase; let z = fit, x = W / 2, y = H / 2; S.zoom = false; S.rot = 0; S.close = !!this.near;
     // Egen mobil: visa den egna figuren på nära håll. TV:n (eller en stor skärm) har översikten. Den som åkt ut får se allt.
     const mine = S.s?.p?.[S.me];
     if (this.g.follow && !this.g.wide?.(S) && !TVMODE && S.me >= 0 && mine?.[3] !== 1 && (this.near || chase || fit < 0.6)) {

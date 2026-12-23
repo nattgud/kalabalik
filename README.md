@@ -42,6 +42,7 @@ node tools/test-screens.mjs   # letar layoutfel i 18 skärmstorlekar (kräver Ch
 node tools/test-minne.mjs     # Kom ihåg! visar samma mönster som facit (kräver igång server)
 node tools/test-styrning.mjs  # svängen i Kurvkampen och Racet med långsam ledning
 node tools/test-nat.mjs        # hur mjukt spelet flyter på ojämnt wifi och 4G
+node tools/test-hopp.mjs       # hoppen i Hinderbanan är mjuka även på ojämnt nät
 node tools/perf.mjs           # mäter ritningen med strypt processor, som på en äldre Chromecast
 npm run build   # färdiga filer i dist/
 .\deploy.ps1    # publicerar enligt deploy.json (se deploy.example.json)

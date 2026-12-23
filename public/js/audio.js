@@ -34,9 +34,9 @@ export function sfx(n, gap = 45) { const t = performance.now(); if (!S[n] || t -
 // Musik: låtarna finns i music.js. Tonarten slumpas så att samma låt inte låter likadant varje gång.
 let key = 0, rush = false;
 export function music(k) { if (k === wantMusic) return; wantMusic = k; stepN = 0; rush = false; key = Math.floor(Math.random() * 5) - 2; clearInterval(timer); timer = 0; if (!k) return; nextT = 0; timer = setInterval(beat, 60); }
-export const hurry = (on) => { rush = on; }; // sista sekunderna: snabbare och högre
+export const hurry = (on) => { rush = on; }; // sista sekunderna: snabbare, men i samma tonart
 function beat() {
   if (!ac || ac.state !== 'running' || muted || document.hidden) { nextT = 0; return; }
   const s = SONGS[wantMusic]; if (!s) return; if (!nextT || nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
-  while (nextT < ac.currentTime + 0.2) { const len = 30 / s.bpm / (rush ? 1.25 : 1); step(ac, mus, s, stepN++, nextT, { key: key + (rush ? 2 : 0), len }); nextT += len; }
+  while (nextT < ac.currentTime + 0.2) { const len = 30 / s.bpm / (rush ? 1.25 : 1); step(ac, mus, s, stepN++, nextT, { key, len }); nextT += len; }
 }

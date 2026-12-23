@@ -4,6 +4,7 @@ import { SOCKET_URL, SOCKET_PATH, VERSION } from './config.js';
 import { faceURL, Fx, COLORS } from './art.js';
 import { Stage, Demo, thumb } from './stage.js';
 import { Pads, padPicture } from './pads.js';
+import { buzzAll } from './buzz.js';
 import { sfx, music, hurry, unlock, isMuted, setMuted } from './audio.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -12,7 +13,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const store = { get(k, d = '') { try { return localStorage.getItem('kalabalik.' + k + SLOT) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kalabalik.' + k + SLOT, v); } catch {} } };
 let cid = store.get('cid'); if (!cid) { cid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); store.set('cid', cid); }
 const app = { room: null, me: 0, code: null, scene: null, cat: {}, list: [], demo: null, base: location.origin + location.pathname, joined: false };
-document.body.classList.toggle('tv', TV);
+document.body.classList.toggle('tv', TV); if (!TV) buzzAll();
 
 const sock = io(SOCKET_URL || undefined, { path: SOCKET_PATH, transports: ['websocket', 'polling'], reconnectionDelayMax: 3000 });
 const call = (ev, d = {}) => new Promise((res) => sock.timeout(8000).emit(ev, d, (e, r) => res(e ? { ok: false, error: 'Servern svarar inte. Försök igen.' } : r || { ok: false })));
@@ -149,7 +150,7 @@ function showRot() {
 addEventListener('resize', showRot); for (const q of ['#i-ready', '#m-create', '#m-join button', '#l-start']) $(q).addEventListener('click', fullscreen);
 
 function play(s) {
-  screen('play'); if (s.duel) music(loud() ? 'fart' : null); const seat = s.seats.findIndex((p) => p.id === app.me); document.body.classList.toggle('nostage', !watching()); document.body.classList.toggle('klar', watching() && ['inkognito', 'stromavbrott'].includes(s.id)); /* genomskinliga knappar: hela planen måste synas */ $('#h-banner').hidden = true; lead = 99;
+  screen('play'); if (s.duel) music(loud() ? 'fart' : null); const seat = s.seats.findIndex((p) => p.id === app.me); document.body.classList.toggle('nostage', !watching()); document.body.classList.toggle('klar', watching() && ['inkognito', 'stromavbrott', 'symbolgolv'].includes(s.id)); /* genomskinliga knappar: hela planen måste synas */ $('#h-banner').hidden = true; lead = 99;
   stage.near = !TV && app.room?.tv > 0; stage.mute = !loud(); if (watching()) stage.open(s, seat); pads.show(app.latePad && seat >= 0 ? app.latePad : seat < 0 && !TV ? s.duel ? { type: 'msg', big: 'Avgörande!', text: `${s.seats.length} ligger lika. Först att trycka vinner.` } : { type: 'msg', big: 'Du är med snart', text: 'Du får vara med i nästa minispel.' } : null); app.latePad = null; if (TV) pads.show(null); requestAnimationFrame(() => stage.S && stage.resize());
 }
 let bt = 0; function banner(t, who) { const b = $('#h-banner'); b.innerHTML = (who ? face(who, 'happy') : '') + esc(t); b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; clearTimeout(bt); bt = setTimeout(() => { b.hidden = true; }, 1900); } stage.onBanner = banner;

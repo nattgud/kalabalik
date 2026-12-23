@@ -3,7 +3,7 @@
 import { GAMES } from '../server/games/index.js'; import { Clock, between } from '../public/js/clock.js'; import { Own } from '../public/js/own.js';
 const NET = { 'bra wifi': () => 10 + Math.random() * 8, 'skakigt wifi': () => 18 + Math.random() * 30 + (Math.random() < 0.03 ? 90 : 0), '4G': () => 40 + Math.random() * 50 + (Math.random() < 0.02 ? 150 : 0) };
 const at = (a, k) => [...a].sort((x, y) => x - y)[Math.floor(a.length * k)] ?? 0, mix = (p, q, k) => { if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 170) return k > 1 ? q : p; const r = (k > 1 ? q : p).slice(); r[0] = p[0] + (q[0] - p[0]) * k; r[1] = p[1] + (q[1] - p[1]) * k; return r; };
-const ID = ['guld', 'farg', 'sumo', 'fotboll', 'snoboll', 'fallgolv', 'flaxa', 'rodljus', 'hinderbana', 'inkognito', 'stromavbrott']; let bad = 0;
+const ID = ['guld', 'farg', 'sumo', 'fotboll', 'snoboll', 'fallgolv', 'flaxa', 'rodljus', 'hinderbana', 'inkognito', 'stromavbrott', 'symbolgolv']; let bad = 0;
 // Hur ojämnt något rör sig: skillnaden i steg mellan två bilder
 const jerk = (h) => h.slice(2).map((p, i) => Math.hypot(p[0] - 2 * h[i + 1][0] + h[i][0], p[1] - 2 * h[i + 1][1] + h[i][1])).filter((v) => v < 150);
 for (const [net, lag] of Object.entries(NET)) for (const id of ID) {

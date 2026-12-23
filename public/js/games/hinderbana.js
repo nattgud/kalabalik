@@ -3,6 +3,12 @@ import { tags, me } from '../stage.js';
 const R0 = 28;
 export default {
   bg: '#7fd6cf', follow: true, lerp: ['p', 'o'],
+  // Kameran följer våningen, inte hoppet: annars guppar hela banan varje gång man hoppar
+  focus(S) {
+    const m = S.s?.p?.[S.me]; if (!m) return null; const { floors } = S.init;
+    if (m[3] !== 2 || S.golv === undefined) { let b = m[2] ? 1 : 0; for (let f = b; f < floors.length; f += 2) if (Math.abs(floors[f] - m[1]) < Math.abs(floors[b] - m[1])) b = f; S.golv = b; }
+    return [m[0], floors[S.golv] - 60];
+  },
   ev(e, S) {
     if (e.k === 'jump') S.sfx('jump');
     if (e.k === 'hit') { S.sfx('hit'); S.fx.burst(e.x, e.y, ['#fff', MUSTARD], 9, 240); }

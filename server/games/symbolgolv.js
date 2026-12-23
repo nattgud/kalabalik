@@ -3,7 +3,7 @@ import { Arena, Survival, R, rnd, pick } from './base.js';
 import { golv } from '../data/saker.js';
 const SX = 330, SY = 247, LAPS = 10;
 export default class Symbolgolv extends Survival(Arena) {
-  static meta = { id: 'symbolgolv', name: 'Symbolgolvet', rule: 'Läs vad du ska ställa dig på och spring dit innan de andra rutorna försvinner!', cat: 'klurigt', pad: 'stick', min: 2, rot: 'bredd', level: 1 };
+  static meta = { id: 'symbolgolv', name: 'Symbolgolvet', rule: 'Läs vad du ska ställa dig på och spring dit innan de andra rutorna försvinner!', cat: 'klurigt', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 1 };
   constructor(s) {
     super(s); this.limit = 150; this.speed = 400; this.bounce = 0.5; const [c, r] = this.n <= 8 ? [4, 3] : this.n <= 14 ? [5, 3] : this.n <= 22 ? [6, 4] : [7, 5];
     this.c = c; this.rw = r; this.W = c * SX + 200; this.x0 = 100; this.y0 = R(135 * this.W / 1600); this.H = this.y0 + r * SY + 45; this.box = [this.x0, this.y0, this.x0 + c * SX, this.y0 + r * SY]; this.speed = R(400 * (c / 4) ** 0.5); this.old = []; this.restart();
