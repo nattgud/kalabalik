@@ -109,7 +109,7 @@ export class Stage {
     if (this.pre && S.s?.p?.[S.me]) { const q = this.pre.step(this.steer(), performance.now()), o = S.s.p[S.me]; if (q && o[3] !== 1) { S.raw = o; S.live = this.pre.since(S.t * 1000); S.s = { ...S.s, p: S.s.p.slice() }; S.s.p[S.me] = [q[0], q[1], q[2] * 57.3, ...o.slice(3)]; } } S.run = S.t >= this.total;
     if (this.own && S.s?.p?.[S.me]) { const now = performance.now(), o = S.s.p[S.me], q = this.own.frame(now, o); if (q) { S.raw = o; S.s = { ...this.own.world(S.s, this.buf, now), p: S.s.p.slice() }; S.s.p[S.me] = q; if (this.own.pop) { this.g.ev?.({ k: this.own.pop, x: q[0], y: q[1], i: S.me }, S); this.own.pop = null; } } }
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = typeof this.g.bg === 'function' ? this.g.bg(S) : this.g.bg; c.fillRect(0, 0, this.cv.width, this.cv.height);
-    if (!S.s) return;
+    if (!this.vw) this.resize(); if (!S.s || !this.vw) return; // en dold skärm har ingen storlek än
     this.camera();
     const T = this.clock.T || 0;
     while (this.evq.length && this.evq[0][0] <= T) { const e = this.evq.shift()[1]; if (e.k === 'round') { if (e.r > 1) this.onBanner?.(`Omgång ${e.r}`); } else if (e.k === 'say') this.onBanner?.(e.t); else if (e.k === 'win' && S.seats[e.i]) this.onBanner?.(`${S.seats[e.i].name} vann!`, S.seats[e.i]); this.g.ev?.(e, S); }
