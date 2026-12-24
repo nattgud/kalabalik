@@ -1,4 +1,4 @@
-import { stamp, INK, box, circle, poly, char, label, COLORS, MUSTARD, TOMATO } from '../art.js';
+import { stamp, INK, box, circle, char, label, COLORS, MUSTARD, TOMATO } from '../art.js';
 import { tags } from '../stage.js';
 // Det som ska hållas kvar, ett nytt per omgång: tårta, gelé, kaffe och spaghetti. z = halva bredden
 const SAK = [
@@ -10,7 +10,7 @@ const SAK = [
 export default {
   bg: '#1f6f78', ghost: 0.75, follow: true, far: 400, quick: 14, tight: 2.4, near: (S) => [S.init.rad * 5.2, S.init.rad * 4.1], focus: (S) => [S.init.c[S.me][0], S.init.c[S.me][1] - S.init.rad * 0.42],
   ev(e, S) {
-    if (e.k === 'akta') { S.v.arm = e.a / 57.3; S.v.armT = 0.7; S.sfx('warn'); }
+    if (e.k === 'akta') { S.v.arm = e.a / 57.3; S.v.armT = 1; S.sfx('warn'); }
     if (e.k === 'knuff') { S.v.hit = 0.35; S.v.hitA = e.a / 57.3; S.sfx('bump'); if (S.me >= 0) try { navigator.vibrate?.(50); } catch {} }
     if (e.k === 'tappad') { S.sfx('fall'); S.sfx('splash'); S.fx.burst(e.x, e.y, ['#f7b2c4', '#fff1d6', TOMATO], 16, 320); if (S.n <= 12 || e.i === S.me) S.fx.text(e.x, e.y - 40, 'KRASCH!', '#ffe27a', 46 * S.nk); }
   },
@@ -29,10 +29,11 @@ export default {
     P.forEach(([x, y, , st], i) => {
       if (st === 1) return; const [cx, cy] = C[i], d = Math.hypot(x - cx, y - cy) / rad, X = x + sx, Y = y + sy; if (d > 0.62) circle(c, cx + sx, cy + sy, rad * 0.93, null, Math.sin(S.t * 22) > 0 ? '#ff3b2f' : '#fff', rad * 0.09);
       stamp(c, `sak${k}|${z}`, X, Y - z * 0.25, z * 3.2, z * 3.2, (q) => { q.fillStyle = 'rgba(29,34,51,.25)'; q.beginPath(); q.ellipse(0, z * 0.72, z * 1.05, z * 0.35, 0, 0, 7); q.fill(); SAK[k](q, z); });
-      // Vinden, och knuffen som är på väg
-      if (fl > 0.2) { const q = (S.t * 1.6) % 1; c.save(); c.translate(cx, cy); c.rotate(fa); c.globalAlpha = 0.75 * Math.sin(q * 3.14); c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineWidth = rad * 0.06; c.beginPath(); for (const w of [-0.62, 0.62]) { const a = (q * 1.4 - 1) * rad; c.moveTo(a, w * rad); c.lineTo(a + rad * Math.min(0.7, 0.2 + fl * 0.25), w * rad); } c.stroke(); c.restore(); }
-      if (v.armT) { c.save(); c.translate(cx, cy); c.rotate(v.arm); const q = -rad * (0.95 + Math.sin(S.t * 26) * 0.06), w = rad * 0.26; poly(c, [[q - w * 1.6, -w * 0.5], [q - w * 0.3, -w * 0.5], [q - w * 0.3, -w * 1.1], [q + w, 0], [q - w * 0.3, w * 1.1], [q - w * 0.3, w * 0.5], [q - w * 1.6, w * 0.5]], MUSTARD, INK, 5); c.restore(); }
+      // Boxhandsken syns en sekund i förväg på den sida den slår ifrån. Den drar sig bakåt, och slår sedan tvärs in på brickan
+      if (v.armT || v.hit) { const a = v.armT ? v.arm : v.hitA, q = v.armT ? 1.12 + (1 - v.armT) * 0.22 + Math.sin(S.t * 40) * 0.02 : 1.3 - Math.sin(Math.min(1, (0.35 - v.hit) / 0.3) * 3.14) * 0.75, w = rad * 0.3, r = Math.round(a * 3.8197) / 3.8197, ut = q * rad + w * 0.9; stamp(c, `handske${w}|${r.toFixed(2)}`, cx - Math.cos(a) * ut, cy - Math.sin(a) * ut, w * 5.7, w * 5.7, (q) => { q.rotate(r); if (Math.cos(r) < 0) q.scale(1, -1); q.translate(w * 0.9, 0); q.strokeStyle = INK; q.lineCap = q.lineJoin = 'round'; for (const [l, k] of [[w * 0.42, INK], [w * 0.2, '#c3cad9']]) { q.strokeStyle = k; q.lineWidth = l; q.beginPath(); for (let i = 0; i < 6; i++) q.lineTo(-w * 1.2 - i * w * 0.36, i % 2 ? -w * 0.38 : w * 0.38); q.stroke(); } box(q, -w * 1.2, -w * 0.62, w * 0.6, w * 1.24, w * 0.16, '#fff', INK, 5); box(q, -w * 0.72, -w * 0.95, w * 1.75, w * 1.9, w * 0.8, TOMATO, INK, 5); box(q, -w * 0.45, -w * 1.12, w * 0.95, w * 0.62, w * 0.3, TOMATO, INK, 5); }); }
     });
-    const left = P.filter((p) => p[3] !== 1).length; S.top(420, (c) => { box(c, 590, 6, 420, 66, 30, v.armT ? TOMATO : '#fff1d6', INK, 6); label(c, v.armT ? 'KNUFF!' : `${left} kvar`, 800, 41, 44, '#fff', S.px); });
+    // Vinden: vita strimmor, lika för alla och därför ett enda drag
+    if (fl > 0.2) { const q = (S.t * 1.6) % 1, X = Math.cos(fa) * rad, Y = Math.sin(fa) * rad, a = q * 1.4 - 1, b = a + Math.min(0.7, 0.2 + fl * 0.25); c.globalAlpha = 0.75 * Math.sin(q * 3.14); c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineWidth = rad * 0.06; c.beginPath(); P.forEach((p, i) => { if (p[3] !== 1) for (const w of [-0.62, 0.62]) { c.moveTo(C[i][0] + a * X - w * Y, C[i][1] + a * Y + w * X); c.lineTo(C[i][0] + b * X - w * Y, C[i][1] + b * Y + w * X); } }); c.stroke(); c.globalAlpha = 1; }
+    const left = P.filter((p) => p[3] !== 1).length; S.top(420, (c) => { box(c, 590, 6, 420, 66, 30, v.armT ? TOMATO : '#fff1d6', INK, 6); label(c, v.armT ? (S.me >= 0 ? 'Luta mot handsken!' : 'Handsken slår!') : `${left} kvar`, 800, 41, 44, '#fff', S.px); });
   },
 };

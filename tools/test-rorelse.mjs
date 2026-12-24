@@ -61,5 +61,24 @@ for (const [name, o] of PHONES) {
     const med = (a) => a.sort((x, y) => x - y)[a.length >> 1]; ok(!fel, `Västern: 60 drag, ${fel} fel`); ok(Math.abs(med(res.snabb) - med(res.seg)) < 90, `rycket räknas efter ${Math.round(med(res.snabb))} ms med snabb arm och ${Math.round(med(res.seg))} ms med långsam`);
     const p = await phone(o), log = [], d = new p.Draw((w) => log.push(w)); p.run(1500, () => [flat(0, 0, -88)], (t) => d.step(t)); p.run(3000, (t) => [flat(0, 0, -88 + Math.min(60, t * 25))], (t) => d.step(t)); ok(!log.includes('drag') && log.includes('ut'), 'att sakta lyfta mobilen för att titta räknas inte som drag');
   }
+  { // Alla grepp: stående, liggande, upp och ner, på rygg och på tvären med låst rotation. Höger ska alltid vara höger, och fullt utslag ska gå att nå åt alla håll
+    const vrid = (u, a) => { const r = a / 57.2958; return [u[0] * Math.cos(r) - u[1] * Math.sin(r), u[0] * Math.sin(r) + u[1] * Math.cos(r), u[2]]; }, daligt = []; let n = 0;
+    for (const [namn, v, bs] of [['som tänkt', 0, [5, 30, 60, 88, 110]], ['snett i handen', 25, [30, 60, 80]], ['på tvären åt vänster', 90, [45, 70, 95]], ['på tvären åt höger', -90, [45, 70, 95]], ['upp och ner', 180, [45, 70, 95]]]) for (const b of bs) {
+      const p = await phone(o), g = (x, y) => vrid(flat(x, y, b), v); p.run(1200, () => [g(0, 0)]); const z = p.sens.mean(), get = (x, y) => { p.run(900, () => [g(x, y)]); return p.sens.stick(z); };
+      for (const [x, y, k, s] of [[24, 0, 0, 1], [-24, 0, 0, -1], [0, 24, 1, 1], [0, -24, 1, -1]]) { const a = get(x, y); n++; if (a[k] * s < 0.8 || Math.abs(a[1 - k]) > 0.6) daligt.push(`${namn} ${b}°: ${a.map((q) => q.toFixed(2))}`); }
+    }
+    ok(!daligt.length, `${n} lutningar i 17 grepp går åt rätt håll${daligt.length ? ': ' + daligt.slice(0, 4).join('; ') : ''}`);
+    // På rygg i soffan med mobilen ovanför ansiktet: vrids mobilen som vanligt ska det bli samma håll som vanligt
+    const p = await phone(o), G = (x) => { const r = x / 57.2958; return [Math.sin(r), 0.2, -Math.cos(r)]; }; p.run(1200, () => [G(0)]); const z = p.sens.mean(); p.run(900, () => [G(24)]); ok(p.sens.stick(z)[0] > 0.8, 'liggande på rygg: höger är höger');
+  }
+  { // Västern i konstiga grepp: alla ska bli redo, kunna dra, och inte dömas för tjuvstart när de sänker armen
+    const hall = { 'pekar neråt': [0, -1, 0.05], 'överkanten uppåt': [0, 1, 0.05], 'på tvären': [1, 0.05, 0.1], 'på tvären åt andra hållet': [-1, 0.05, 0.1], 'platt i handen': [0, 0.2, 1], 'snett': [0.6, -0.6, 0.5], 'skärmen neråt': [0.1, 0.1, -1] }; const daligt = [];
+    for (const h in hall) for (let k = 0; k < 4; k++) {
+      const p = await phone(o), log = [], d = new p.Draw((w) => log.push([w, T])), A = hall[h], B = Math.abs(A[1]) > 0.5 ? [0, 0.3, 0.95] : [0, 0.95, 0.3], t0 = T; p.run(6500, (t) => [[A[0] + Math.sin(t * 3) * 0.05, A[1], A[2] + Math.cos(t * 2) * 0.05]], (t) => d.step(t)); if (log.length !== 1 || log[0][0] !== 'in') daligt.push(`${h}: blir inte redo (${log.map((x) => x[0])})`);
+      p.run(700, (t) => { const q = Math.min(1, t / 0.25); return [A.map((v, i) => v + (B[i] - v) * q + 0.001)]; }, (t) => d.step(t)); if (!log.some((x) => x[0] === 'drag')) daligt.push(`${h}: draget märks inte`); void t0;
+    }
+    ok(!daligt.length, `Västern: ${Object.keys(hall).length} olika grepp blir redo och kan dra${daligt.length ? ': ' + [...new Set(daligt)].slice(0, 5).join('; ') : ''}`);
+    const p = await phone(o), log = [], d = new p.Draw((w) => log.push(w)); p.run(7000, () => [flat(0, 0, 35)], (t) => d.step(t)); p.run(400, (t) => [flat(0, 0, 35 - Math.min(1, t / 0.35) * 123)], (t) => d.step(t)); p.run(1500, () => [flat(0, 0, -88)], (t) => d.step(t)); ok(!log.includes('drag') && log[log.length - 1] === 'in', `den som läser länge och sedan sänker armen tjuvstartar inte (${log})`);
+  }
 }
 void real; console.log(fails ? `\n${fails} fel` : '\nAlla låtsastelefoner klarade testet.'); process.exit(fails ? 1 : 0);

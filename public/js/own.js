@@ -62,12 +62,11 @@ const M = {
   },
   // Skutten: studsar på molnen, som glider nedåt med farten v. c är hur långt de har hunnit sedan serverns läge.
   skutten: {
-    read: ([x, y, vx, vy, v]) => ({ x, y, vx, vy, v, c: 0, e: 0 }), press: () => null,
+    read: ([x, y, vx, vy, v]) => ({ x, y, vx, vy, v, c: 0 }), press: () => null,
     step(s, m, dt, o, w) {
-      const d = s.v * dt, y0 = s.y + d, r = o.r; s.c += d; s.e += dt; s.vx += (Math.max(-1, Math.min(1, m.x)) * o.FART - s.vx) * ease(10, dt); s.vy += o.G * dt; s.x += s.vx * dt; s.y = y0 + s.vy * dt; if (s.y < o.TAK) { s.y = o.TAK; s.vy = Math.max(0, s.vy); } if (s.x < 30 + r) { s.x = 30 + r; s.vx = 0; } if (s.x > 1570 - r) { s.x = 1570 - r; s.vx = 0; }
-      if (s.vy > 0) for (const id in w.all?.g || {}) { const [x, y, wd, k] = w.all.g[id], gy = y + s.c; if (Math.abs(s.x - x) >= wd / 2 + r * o.KANT || y0 + r > gy + 6 || s.y + r < gy) continue; const v = k === 2 ? o.FJADER : o.HOPP, q = Math.min(dt, (s.y + r - gy) / s.vy); s.y = gy - r - v * q; s.vy = o.G * q - v; w.pop?.(k === 2 ? 'boing' : 'studs'); break; }
-      // De andras huvuden: räkna fram var de är just nu
-      if (s.vy > 120) for (const [i, q] of (w.p || []).entries()) { if (i === w.me || q[3] === 1) continue; const u = q[4] + o.G * s.e, y = q[1] + s.c + (q[4] + u) / 2 * s.e - s.y; if (y > r * 0.8 && y < r * 1.9 && Math.abs(q[0] + q[5] * s.e - s.x) < r * 1.2 && s.vy > u + 80) { s.vy = -o.HOPP; break; } }
+      const d = s.v * dt, r = o.r; s.c += d; s.vx += (Math.max(-1, Math.min(1, m.x)) * o.FART - s.vx) * ease(10, dt); s.x += s.vx * dt; if (s.x < 30 + r) { s.x = 30 + r; s.vx = 0; } if (s.x > 1570 - r) { s.x = 1570 - r; s.vx = 0; }
+      const y0 = s.y + d; s.y = y0 + s.vy * dt + o.G * dt * dt / 2; s.vy += o.G * dt; if (s.vy <= 0) return;
+      for (const id in w.all?.g || {}) { const [x, y, wd, k] = w.all.g[id], gy = y + s.c; if (gy < o.TOPP || Math.abs(s.x - x) >= wd / 2 + r * o.KANT || y0 + r > gy + 0.5 || s.y + r < gy) continue; const v = k === 2 ? o.FJADER : o.HOPP, q = Math.min(dt, (s.y + r - gy) / s.vy); s.y = gy - r - v * q + o.G * q * q / 2; s.vy = o.G * q - v; w.pop?.(k === 2 ? 'boing' : 'studs'); break; }
     },
     put(s, p) { p[4] = s.vy; p[5] = s.vx; }, ahead: 'g',
   },

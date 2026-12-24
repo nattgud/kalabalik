@@ -51,11 +51,17 @@ class Sensor {
   // Hur mycket mobilen rör sig: 1 = det syns att man rör sig
   get move() { return Math.max(0, this.idx - this.floor); }
   mean() { const s = [0, 0, 0]; for (const [, u] of this.last) for (let i = 0; i < 3; i++) s[i] += u[i]; return this.last.length ? unit(s) : this.up || [0, 0, 1]; }
+  // Har handen hållit mobilen någorlunda still den senaste halva sekunden?
+  get still() { const m = this.mean(); return this.last.length > 3 && this.last.every(([, u]) => turned(u, m) < 7); }
+  // Hur mobilen hålls när nolläget tas. Hålls den på tvären eller upp och ner mot bilden (låst rotation) gäller handens höger, inte bildens.
+  // Ligger man på rygg med skärmen neråt är höger kant bort från en själv fortfarande höger.
+  grip(z) { const [x, y, d] = this.flat(z), side = Math.abs(x) > 0.6 && Math.abs(y) < 0.45; return { q: side ? (x > 0 ? 1 : 3) : y < -0.6 ? 2 : 0, s: d < -0.7 ? -1 : 1 }; }
   // Lutningen i skärmens riktningar (radianer). Höger kant ner = plus, närmaste kanten ner = plus.
-  angles(u) { const a = (window.screen.orientation?.angle ?? window.orientation ?? 0) / 57.2958, c = Math.cos(a), s = Math.sin(a), x = u[0] * c - u[1] * s, y = u[0] * s + u[1] * c; return [Math.atan2(-x, Math.hypot(y, u[2])), Math.atan2(y, u[2])]; }
+  angles(u, { q, s } = { q: 0, s: 1 }) { let [x, y, z] = this.flat(u); if (q === 1) [x, y] = [-y, x]; else if (q === 3) [x, y] = [y, -x]; else if (q === 2) [x, y] = [-x, -y]; return [Math.atan2(-x, Math.hypot(y, z)) * s, Math.atan2(y, z)]; }
+  flat(u) { const a = (window.screen.orientation?.angle ?? window.orientation ?? 0) / 57.2958, c = Math.cos(a), s = Math.sin(a), x = u[0] * c - u[1] * s, y = u[0] * s + u[1] * c; return [x, y, u[2]]; }
   // Samma utslag som en styrspak: 0 i nolläget, 1 vid FULL grader, aldrig mer
   stick(zero) {
-    if (!this.up) return [0, 0]; const [a, b] = this.angles(this.up), [c, d] = this.angles(zero); let x = (a - c) * 57.2958, y = wrap(b - d) * 57.2958; const l = Math.hypot(x, y); if (l < DEAD) return [0, 0];
+    if (!this.up) return [0, 0]; const g = this.grip(zero), [a, b] = this.angles(this.up, g), [c, d] = this.angles(zero, g); let x = (a - c) * 57.2958, y = wrap(b - d) * 57.2958; const l = Math.hypot(x, y); if (l < DEAD) return [0, 0];
     const k = Math.min(1, (l - DEAD) / (FULL - DEAD)) / l; return [x * k, y * k];
   }
 }
@@ -72,14 +78,21 @@ export class Dance {
   }
 }
 // Vilda västern: mobilen hänger rakt ner och rycks upp. Tiden räknas från när den lämnade hölstret, inte från när armen var uppe.
+// Hänger den på något annat sätt (på tvären, i en ficka, vågrätt) duger det också, bara den hålls still en stund. Ingen ska fastna på hur man håller.
+let fritt = false; // spelaren har redan visat att hen håller på sitt eget sätt
 export class Draw {
-  constructor(say) { this.say = say; this.ref = null; this.since = 0; this.low = 0; this.done = false; } // say('in' | 'ut' | 'drag', ms sedan ryckets början)
+  constructor(say) { this.say = say; this.ref = null; this.since = 0; this.low = 0; this.done = false; this.t0 = 0; } // say('in' | 'ut' | 'drag', ms sedan ryckets början)
   step(t) {
-    const u = sens.up; if (this.done || !u) return;
-    if (!this.ref) { if (Math.abs(u[1]) < 0.7 || !this.near || turned(u, this.near) > 12) { this.near = u; this.since = t; if (Math.abs(u[1]) < 0.7) return; } if (t - this.since > 450) { this.ref = u; this.low = t; this.say('in'); } return; }
-    const a = turned(u, this.ref); if (a < 12) { this.low = t; this.ref = unit(this.ref.map((v, i) => v + (u[i] - v) * 0.01)); this.was = a; return; }
+    const u = sens.up; if (this.done || !u) return; this.t0 ||= t;
+    if (!this.ref) {
+      const ner = Math.abs(u[1]) >= 0.7, duger = ner || fritt || t - this.t0 > 4000;
+      if (!duger || !this.near || turned(u, this.near) > 15) { this.near = u; this.since = t; return; }
+      if (t - this.since > (ner ? 450 : 1000)) { this.ref = u; this.low = t; this.egen = !ner; if (!ner) fritt = true; this.say('in'); } return;
+    }
+    const a = turned(u, this.ref); if (a < 12) { this.low = t; this.ref = unit(this.ref.map((v, i) => v + (u[i] - v) * 0.01)); return; }
     if (a < 45) { if (t - this.low > 1100) this.drop(); return; } // sakta uppåt är att titta på skärmen, inte att dra
-    if (t - this.low > 1100) return this.drop(); this.done = true; this.say('drag', t - this.low);
+    if (t - this.low > 1100 || (this.egen && u[1] < this.ref[1] - 0.3)) return this.drop(); // den som sänker armen till slut drar inte
+    this.done = true; this.say('drag', t - this.low);
   }
   drop() { this.ref = this.near = null; this.say('ut'); }
 }

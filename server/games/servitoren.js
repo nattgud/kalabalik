@@ -3,7 +3,7 @@ import { Game, Survival, R, R1, rnd, clamp } from './base.js';
 export const LUT = 2.6, KUPA = 0.8, FRIK = 0.8, SNABB = 6; // allt i brickans radier: lutningens kraft, brickans kupighet, friktionen, och hur snabbt brickan hinner luta
 const SAKER = 4;
 export default class Servitoren extends Survival(Game) {
-  static meta = { id: 'servitoren', name: 'Servitören', rule: 'Luta mobilen så att tårtan stannar på brickan. Du knuffas åt olika håll! Den som tappar sist vinner.', cat: 'tajming', pad: 'luta', min: 2, near: true, rot: 'bredd', level: 2, aktiv: true };
+  static meta = { id: 'servitoren', name: 'Servitören', rule: 'Luta mobilen så att tårtan stannar på brickan. Det blåser, och boxhandsken slår till! Luta emot. Den som tappar sist vinner.', cat: 'tajming', pad: 'luta', min: 2, near: true, rot: 'bredd', level: 2, aktiv: true };
   constructor(s) {
     super(s); this.limit = 150; this.botRate = [0.08, 0.16]; const n = this.n, cols = [0, 1, 2, 3, 2, 3, 3, 4, 4][n] || (n <= 10 ? 5 : n <= 12 ? 6 : n <= 18 ? 6 : 8), rows = Math.ceil(n / cols), cw = 1540 / cols, ch = 800 / rows; this.rad = R(Math.min(170, cw * 0.41, ch * 0.36));
     this.c = s.map((_, i) => { const k = Math.floor(i / cols), m = Math.min(cols, n - k * cols); return [R(800 + (i % cols - (m - 1) / 2) * cw), R(90 + (k + 0.5) * ch + this.rad * 0.22)]; }); this.restart();
@@ -16,13 +16,14 @@ export default class Servitoren extends Survival(Game) {
   // Boten känner vart tårtan är på väg och lutar emot, men reagerar sent och lite snett. Ju sämre, desto mer.
   bot(i, sk) {
     const b = this.b[i]; if (!this.alive[i]) return; const e = 1.1 - sk; b.ex += (rnd(-1, 1) - b.ex) * 0.35; b.ey += (rnd(-1, 1) - b.ey) * 0.35;
-    const see = (k) => (b.old?.[k] ?? b[k]); this.move(i, -see('x') * 1.5 - see('vx') * 0.95 + b.ex * e * 0.95, -see('y') * 1.5 - see('vy') * 0.95 + b.ey * e * 0.95); if (Math.random() < 0.75) b.old = { x: b.x, y: b.y, vx: b.vx, vy: b.vy };
+    (b.h ||= []).push([b.x, b.y, b.vx, b.vy]); if (b.h.length > 6) b.h.shift(); const n = Math.floor(1 + e * 1.1 + Math.random()), [x, y, vx, vy] = b.h[Math.max(0, b.h.length - 1 - n)], fel = (0.5 + e) * 1.6; // n: så många blickar gammal är bilden den styr efter
+    this.move(i, -x * 1.5 - vx * 0.95 + b.ex * fel, -y * 1.5 - vy * 0.95 + b.ey * fel);
   }
   update(dt) {
     if (this.pause) return this.checkEnd(); if (!this.zeroed) this.tilt(1); const T = this.t - this.t0;
     if (this.t > this.next_) { this.a += rnd(1.2, 4.2); this.next_ = this.t + rnd(1.3, 2.4); const g = 0.45 + T * 0.042; this.to = [Math.cos(this.a) * g, Math.sin(this.a) * g]; } // vinden: byter håll och blir starkare
     if (this.to) this.f = this.f.map((v, k) => v + (this.to[k] - v) * Math.min(1, dt * 4));
-    if (!this.arm && this.t > this.puff - 0.7) { const a = rnd(6.28); this.arm = a; this.ev('akta', { a: R(a * 57.3) }); } // knuffen syns i förväg
+    if (!this.arm && this.t > this.puff - 1) { const a = rnd(6.28); this.arm = a; this.ev('akta', { a: R(a * 57.3) }); } // knuffen syns i förväg
     if (this.t > this.puff) { const v = 0.55 + T * 0.018, a = this.arm; this.b.forEach((b) => { b.vx += Math.cos(a) * v; b.vy += Math.sin(a) * v; }); this.ev('knuff', { a: R(a * 57.3) }); this.arm = null; this.puff = this.t + Math.max(1.7, rnd(3, 4.4) - T * 0.05); }
     this.b.forEach((b, i) => {
       if (!this.alive[i]) return; for (let k = 0; k < 2; k++) this.slide(b, dt / 2);
