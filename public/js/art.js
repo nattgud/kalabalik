@@ -22,6 +22,7 @@ export function shade(hex, k) { // k < 0 mörkare, k > 0 ljusare
   const n = parseInt(hex.slice(1), 16), f = (v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k);
   return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 }
+export const ord = (n) => n + ([1, 2].includes(n % 10) && ![11, 12].includes(n % 100) ? ':a' : ':e'); // samma som på servern
 export const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export function circle(c, x, y, r, fill, stroke, w = 5) { c.beginPath(); c.arc(x, y, r, 0, TAU); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = w; c.stroke(); } }
 export function box(c, x, y, w, h, r, fill, stroke, lw = 5) { c.beginPath(); c.roundRect(x, y, w, h, r); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); } }
@@ -137,6 +138,11 @@ export function char(c, who, x, y, r, { face = 1, mood = 'ok', sq = 1, rot = 0, 
 export const drawn = { on: false, at: new Map() };
 const faces = new Map();
 export function faceURL(cn, h, mood = 'ok') { const k = `${cn}|${h}|${mood}`; if (!faces.has(k)) faces.set(k, sprite(COLORS[cn], h, mood, 72).toDataURL()); return faces.get(k); }
+
+// Färdigmålade bilder sparas i flera storlekar och blir till slut många. Därför börjar varje minispel med tomt förråd,
+// så att en TV med lite minne orkar hela kvällen. Storleken 0 ger tillbaka minnet direkt.
+export const free = (list) => { for (const im of list) im.width = im.height = 0; };
+export function clearArt() { for (const m of [labels, stamps, sprites, baked]) { free(m.values()); m.clear(); } }
 
 // ---------- Partiklar ----------
 export class Fx {

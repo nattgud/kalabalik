@@ -1,5 +1,5 @@
 // Hinderbanan: fyra våningar uppifrån och ner. Figuren springer själv, spelaren hoppar.
-import { Game, rnd, pick, R, sec, clamp, grow } from './base.js';
+import { Game, rnd, pick, R, sec, ord, clamp, grow } from './base.js';
 const X0 = 50, G = 1900, RUN = 235, RAD = 26;
 export default class Hinderbana extends Game {
   static meta = { id: 'hinderbana', name: 'Hinderbanan', rule: 'Du springer själv. Hoppa över allt som är i vägen och kom först i mål!', cat: 'bana', pad: 'button', min: 2, near: true, rot: 'bredd', level: 2 };
@@ -69,7 +69,7 @@ export default class Hinderbana extends Game {
         if (o.type === 'spik' ? d < 28 && p.h < 30 : Math.hypot(d, p.h + RAD - h) < RAD + 18) { this.hit(i); break; }
       }
       if (p.s >= LEN) {
-        if (p.f === 3) { p.done = ++this.finished; this.tie[i] = p.s - LEN; p.s = LEN; p.h = 0; this.scores[i] = 1e6 - this.t; this.notes[i] = sec(this.t); this.ev('goal', { x: this.wx(3, LEN), y: this.fl[3] - 65, i }); this.pad(i, { type: 'msg', tone: 'good', big: `${p.done}:a i mål!`, text: 'Snyggt sprunget.' }); if (this.finished === 1) this.limit = Math.min(this.limit, this.t + 22); if (this.finished === this.n) this.end(); }
+        if (p.f === 3) { p.done = ++this.finished; this.tie[i] = p.s - LEN; p.s = LEN; p.h = 0; this.scores[i] = 1e6 - this.t; this.notes[i] = sec(this.t); this.ev('goal', { x: this.wx(3, LEN), y: this.fl[3] - 65, i }); this.pad(i, { type: 'msg', tone: 'good', big: `${ord(p.done)} i mål!`, text: 'Snyggt sprunget.' }); if (this.finished === 1) this.limit = Math.min(this.limit, this.t + 22); if (this.finished === this.n) this.end(); }
         else { p.f++; p.s = 0; p.h = 150; p.vh = 0; p.cp = 0; }
       }
     });

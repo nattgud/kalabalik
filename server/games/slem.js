@@ -26,7 +26,7 @@ export default class Slem extends Arena {
     let f = null, bd = 1e9; for (const q of this.food) { const d = Math.hypot(q[0] - b.x, q[1] - b.y) * rnd(0.85, 1.4 - sk * 0.4); if (d < bd) { bd = d; f = q; } } if (f) this.go(i, f[0], f[1], 0.6 + sk * 0.4);
   }
   update(dt) {
-    this.b.forEach((b, i) => { if (!b.on && this.t >= this.back[i]) { let best = null, far = -1; for (let k = 0; k < 12; k++) { const p = this.spot(), d = Math.min(...this.b.map((o) => (o.on ? Math.hypot(o.x - p[0], o.y - p[1]) - o.r : 9e3))); if (d > far) { far = d; best = p; } } Object.assign(b, { on: true, x: best[0], y: best[1], vx: 0, vy: 0, cd: 0, dash: 0 }); this.safe[i] = this.t + 2; this.ev('ny', { x: best[0], y: best[1], i }); } });
+    this.b.forEach((b, i) => { if (!b.on && this.t >= this.back[i]) { let best = null, far = -Infinity; for (let k = 0; k < 12; k++) { const p = this.spot(), d = Math.min(...this.b.map((o) => (o.on ? Math.hypot(o.x - p[0], o.y - p[1]) - o.r : 9e3))); if (d > far) { far = d; best = p; } } Object.assign(b, { on: true, x: best[0], y: best[1], vx: 0, vy: 0, cd: 0, dash: 0 }); this.safe[i] = this.t + 2; this.ev('ny', { x: best[0], y: best[1], i }); } });
     this.physics(dt); this.walls();
     this.b.forEach((b, i) => { if (!b.on) return; this.food.forEach((f, k) => { if (Math.abs(f[0] - b.x) < b.r + 8 && Math.hypot(f[0] - b.x, f[1] - b.y) < b.r + 8) { this.m[i] = Math.min(MAX, this.m[i] + 0.05); this.fit(i); this.food[k] = this.spot(); this.ev('mums', { k2: k, f: this.food[k], i }); } }); });
     const o = [...this.b.keys()].sort((a, b) => this.m[b] - this.m[a]);

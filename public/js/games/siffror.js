@@ -1,4 +1,4 @@
-import { INK, CREAM, MUSTARD, box, text, char, label } from '../art.js';
+import { ord, INK, CREAM, MUSTARD, box, text, char, label } from '../art.js';
 import { short } from '../stage.js';
 export default {
   bg: '#2d8fd0',
@@ -11,7 +11,7 @@ export default {
     S.seats.forEach((q, i) => {
       y[i] += (s.k[i] / s.m - y[i]) * Math.min(1, S.dt * 9); const x = 800 + (i - (n - 1) / 2) * st, py = bot - (bot - top) * y[i], pl = o.indexOf(i);
       c.fillStyle = 'rgba(29,34,51,.28)'; c.beginPath(); c.roundRect(x - 6, top, 12, bot - top + r, 6); c.fill(); char(c, q, x, py, r, { mood: pl >= 0 ? 'happy' : 'ok', px: S.px, up: 0 });
-      if (pl >= 0 && pl < 3) label(c, `${pl + 1}:a`, x, py + r * 1.7, 44, pl ? '#fff' : '#ffe27a', S.px); else if (pl < 0 && !two) label(c, String(s.k[i]), x, py - r * 2.3, 44, '#fff', S.px);
+      if (pl >= 0 && pl < 3) label(c, ord(pl + 1), x, py + r * 1.7, 44, pl ? '#fff' : '#ffe27a', S.px); else if (pl < 0 && !two) label(c, String(s.k[i]), x, py - r * 2.3, 44, '#fff', S.px);
       if (st >= 120 || i === S.me) label(c, st >= 120 ? short(S, i, 9) : 'Du', x, 868, 34, i === S.me ? '#ffe27a' : '#fff', S.px);
     }); void box; void CREAM; void MUSTARD;
   },

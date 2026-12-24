@@ -3,9 +3,9 @@ import { Stages, R, rnd, int, shuffle } from './base.js';
 const ANTAL = [3, 3, 4, 4, 5, 5], BYTEN = [4, 6, 7, 9, 10, 12], TEMPO = [0.6, 0.48, 0.46, 0.38, 0.36, 0.3], SIST = 6;
 export default class Kopparna extends Stages {
   static meta = { id: 'kopparna', name: 'Kopparna', rule: 'Följ kulan med blicken när kopparna blandas. Tryck sedan på rätt kopp, snabbt!', cat: 'klurigt', pad: 'choice', min: 2, level: 2, count: 1.5 };
-  constructor(s) { super(s); this.r = 0; this.ok = s.map(() => 0); this.time = s.map(() => 0); this.pick = s.map(() => null); this.fram(); }
+  constructor(s) { super(s); this.r = 0; this.ok = s.map(() => 0); this.time = s.map(() => 0); this.pick = s.map(() => null); this.next(); }
   at(slot) { return 800 + (slot - (this.m - 1) / 2) * (this.m > 4 ? 280 : 330); }
-  fram() {
+  next() {
     if (this.r >= SIST) return this.end(); this.r++; const k = this.r - 1; this.m = ANTAL[k]; this.slot = [...Array(this.m).keys()]; this.ball = int(0, this.m - 1); this.pick = this.seats.map(() => null); this.swap = null; this.kvar = BYTEN[k]; this.dur = TEMPO[k];
     this.padAll({ type: 'msg', big: 'Följ kulan!', text: `Omgång ${this.r} av ${SIST}` }); this.stage('visa', 2, () => { this.stage('blanda', 60, () => this.ask()); this.byt(); });
   }
@@ -19,7 +19,7 @@ export default class Kopparna extends Stages {
   }
   answer(i, v) { if (this.st !== 'gissa' || this.pick[i] !== null || !(v >= 0 && v < this.m)) return; this.pick[i] = v; if (v === this.slot[this.ball]) { this.ok[i]++; this.time[i] += Math.max(0, this.now - this.stStart - this.lag(i)); } this.pad(i, { type: 'msg', big: `Kopp ${v + 1}`, text: 'Väntar på de andra …' }); this.ev('svar', { i }); if (this.pick.every((x) => x !== null)) this.hurry(0.5); }
   bot(i) { if (this.st === 'gissa' && this.pick[i] === null && this.stT > this.plan[i].t) this.answer(i, this.plan[i].v); }
-  show() { const k = this.slot[this.ball]; this.pick.forEach((v, i) => this.pad(i, v === k ? { type: 'msg', tone: 'good', big: 'Rätt!', text: `${this.ok[i]} rätt hittills` } : { type: 'msg', tone: 'bad', big: v === null ? 'För sent!' : 'Fel kopp!', text: `Kulan låg under ${k + 1}` })); this.ev('facit', { x: this.at(k) }); this.stage('facit', 2.6, () => this.fram()); }
+  show() { const k = this.slot[this.ball]; this.pick.forEach((v, i) => this.pad(i, v === k ? { type: 'msg', tone: 'good', big: 'Rätt!', text: `${this.ok[i]} rätt hittills` } : { type: 'msg', tone: 'bad', big: v === null ? 'För sent!' : 'Fel kopp!', text: `Kulan låg under ${k + 1}` })); this.ev('facit', { x: this.at(k) }); this.stage('facit', 2.6, () => this.next()); }
   finish() { this.ok.forEach((v, i) => { this.scores[i] = v; this.tie[i] = -this.time[i]; this.notes[i] = `${v} av ${SIST} rätt`; }); }
   snap() {
     const lift = this.st === 'visa' ? Math.max(0, Math.min(1, this.stT * 4, (1.7 - this.stT) * 4)) : this.st === 'facit' ? Math.min(1, this.stT * 5) : 0;

@@ -115,7 +115,7 @@ class Room {
   checkTvs() {
     if (this.scene.ph === 'lobby' || this.scene.ph === 'final') { if (this.freeTvs()) { this.sendRoom(); this.syncViewers(); } return; }
     if (this.scene.ph !== 'play' || !this.game) return;
-    const live = [...this.tvs].filter((t) => !t.data.stuck), late = live.filter((t) => this.tvLag(t) > (this.halt ? 0.8 : TV_LAG));
+    const live = (this.settings.tv ? [...this.tvs] : []).filter((t) => !t.data.stuck), late = live.filter((t) => this.tvLag(t) > (this.halt ? 0.8 : TV_LAG));
     if (late.length && !this.halt) { console.warn(`TV:n i rum ${this.code} hänger inte med i ${this.scene.id}`); if (!this.pause(Math.max(...late.map((t) => this.tvLag(t))))) return; }
     if (!this.halt) return;
     this.game.hold = 3;
@@ -125,8 +125,15 @@ class Room {
   }
   pause(blind) {
     const g = this.game; if (!g || g.t === 0) return false; if (this.halt) return true;
-    this.again = g.redo(blind); if (g.over) return false;
-    if (this.again) { for (const p of this.players) if (p.sock && p.watching) { this.sendScene(p.sock, p); this.sendPad(p); } for (const t of this.tvs) this.sendScene(t); } // ny bana, nya bilder
+    try { this.again = g.redo(blind); } catch (e) { this.crash(this.scene.id, e); return false; } if (g.over) return false;
+    if (this.again) { // ny bana, nya bilder
+      for (const p of this.players) {
+        if (!p.sock) continue; const val = g.pads[g.seats.findIndex((x) => x.p === p)]?.type === 'choice';
+        if (val) p.sock.emit('pad', null); // annars behåller mobilen knapparna från frågan före pausen
+        if (p.watching) this.sendScene(p.sock, p); if (p.watching || val) this.sendPad(p);
+      }
+      for (const t of this.tvs) this.sendScene(t);
+    }
     this.halt = Date.now(); this.halts++; g.hold = 3; this.io.to(this.code).emit('paus', { on: 1 }); return true;
   }
   resume() { this.halt = 0; this.game.hold = 3; this.game.ev('say', { t: this.again ? 'Omgången börjar om!' : 'Vi fortsätter!' }); this.io.to(this.code).emit('paus', { on: 0, again: this.again }); }
@@ -161,8 +168,9 @@ class Room {
     this.io.to(this.code + ':v').emit('scene', this.sceneFor(true));
     this.io.to(this.code).except(this.code + ':v').emit('scene', this.sceneFor(false));
   }
-  after(ms, f) { clearTimeout(this.timer); this.timer = setTimeout(f, ms / this.lobby.speed); }
-  stop() { clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.halt = this.halts = 0; this.freeTvs(); }
+  // Ett fel här får aldrig stoppa servern, för där spelar även andra rum
+  after(ms, f) { clearTimeout(this.timer); this.timer = setTimeout(() => { try { f(); } catch (e) { console.error(`Fel i rum ${this.code}:`, e); if (this.lobby.strict) throw e; this.toLobby(); } }, ms / this.lobby.speed); }
+  stop() { this.duel = null; clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.halt = this.halts = 0; this.freeTvs(); }
 
   // ---------- Matchen ----------
   eligible() { const n = this.active.length; return CATALOG.filter((g) => !this.settings.off.includes(g.id) && n >= g.min); }
@@ -233,7 +241,7 @@ class Room {
 
   // duel = { players, done(vinnaren) }: de som ligger lika i toppen gör upp om vinsten
   play(id, duel) {
-    this.stop();
+    this.stop(); this.duel = duel || null;
     const roster = duel ? duel.players : shuffle(this.active);
     if (roster.length < 2) return this.final();
     const G = GAMES[id];
@@ -244,8 +252,10 @@ class Room {
     let count = G.meta.count ?? (roster.length > 12 ? 4.6 : 3.4), ending = 0, last = performance.now(), acc = 0, clock = 0;
     this.clock = () => clock;
     this.seat = new Map(roster.map((p, i) => [p, i])); this.sig = null;
-    this.setScene({ ph: 'play', id, duel: duel ? 1 : 0, seats: roster.map((p) => ({ id: p.id, name: p.name, c: p.c, h: p.h })), count, round: this.round, rounds: this.rounds });
-    this.flush(g);
+    try {
+      this.setScene({ ph: 'play', id, duel: duel ? 1 : 0, seats: roster.map((p) => ({ id: p.id, name: p.name, c: p.c, h: p.h })), count, round: this.round, rounds: this.rounds });
+      this.flush(g);
+    } catch (e) { return this.crash(id, e); }
     // Väcks en gång per steg, på utsatt tid. Då kommer bilderna jämnt, och servern vaknar inte i onödan.
     const every = 1000 * TICK / this.lobby.speed; let due = last;
     const beat = () => {
@@ -264,7 +274,7 @@ class Room {
         if (!this.lobby.busy || (this.skip = !this.skip) === false) this.picture(g, count > 0 || g.hold > 0 || g.over);
         this.flush(g);
       } catch (e) { return this.crash(id, e); }
-      if (g.over && ending <= 0) { if (duel) { this.stop(); duel.done(g.seats[g.scores.indexOf(Math.max(...g.scores))].p); } else this.result(id, g); }
+      if (g.over && ending <= 0) try { if (duel) { this.stop(); duel.done(g.seats[g.scores.indexOf(Math.max(...g.scores))].p); } else this.result(id, g); } catch (e) { this.crash(id, e); }
     };
     this.loop = setTimeout(beat, every);
   }
@@ -290,7 +300,9 @@ class Room {
     g.padOut.clear();
   }
   // Ett fel i ett minispel ska aldrig stoppa festen
-  crash(id, e) { console.error(`Fel i minispelet ${id}:`, e); if (this.lobby.strict) throw e; this.stop(); this.after(300, () => this.next()); }
+  crash(id, e) { console.error(`Fel i minispelet ${id}:`, e); if (this.lobby.strict) throw e; const { duel } = this; this.stop(); this.duel = duel; this.after(300, () => this.pass()); }
+  // Vidare till nästa. Ett avgörande som hoppas över lottas, så att poängen räknas och matchen får en vinnare.
+  pass() { const { duel } = this; if (!duel) return this.next(); this.stop(); duel.done(pick(duel.players)); }
 
   // Placering → poäng: ettan får 100, sista plats 10. Det finns alltid exakt en vinnare (eller ett vinnande lag). Sista rundan ger dubbelt.
   result(id, g) {
@@ -334,7 +346,7 @@ export class Lobby {
       for (const s of io.sockets.sockets.values()) if (s.data.p) { const t = Date.now(); s.timeout(4000).emit('hb', (e) => { const p = s.data.p; if (!e && p) p.rtt = p.rtt * 0.6 + (Date.now() - t) * 0.4; }); }
     }, 3000);
     this.sweep.unref();
-    this.watch = setInterval(() => { for (const r of this.rooms.values()) if (r.tvs.size) r.checkTvs(); }, 200); this.watch.unref();
+    this.watch = setInterval(() => { for (const r of this.rooms.values()) if (r.tvs.size) try { r.checkTvs(); } catch (e) { console.error(`TV:n i rum ${r.code}:`, e); if (strict) throw e; } }, 200); this.watch.unref();
   }
   create() {
     if (this.rooms.size > 500) return null;
@@ -357,7 +369,7 @@ export class Lobby {
     on('tv', (d) => { quit(true); const r = this.find(d.code) || this.create(); if (!r) return { ok: false, error: 'Servern är full just nu.' }; r.addTv(s); return { ok: true, code: r.code }; });
     on('seen', (d) => { const r = s.data.tv; if (r) s.data.seen = { T: clamp(fin(d.T), 0, ((r.game && r.clock?.()) || 0) * 1000), g: r.game, at: Date.now() }; });
     on('leave', () => quit(true));
-    s.on('disconnect', () => quit(false));
+    s.on('disconnect', () => { try { quit(false); } catch (e) { console.error('disconnect', e); } });
 
     on('look', (d) => {
       const { room, p } = s.data; if (!p) return;
@@ -390,7 +402,7 @@ export class Lobby {
       if (p.bot) { r.players = r.players.filter((q) => q !== p); r.sendRoom(); } else r.leave(p, true);
     }));
     on('start', host((r, d) => (['lobby', 'final'].includes(r.scene.ph) ? r.start(GAMES[d.id] ? d.id : null) : { ok: false })));
-    on('skip', host((r) => { if (r.scene.ph === 'intro') r.play(r.scene.id); else if (r.scene.ph === 'vote') r.closeVote(); else if (['play', 'result'].includes(r.scene.ph)) r.next(); }));
+    on('skip', host((r) => { if (r.scene.ph === 'intro') r.play(r.scene.id); else if (r.scene.ph === 'vote') r.closeVote(); else if (['play', 'result'].includes(r.scene.ph)) r.pass(); }));
     on('stop', host((r) => { if (r.scene.ph === 'final' || !r.scene.ph) r.toLobby(); else if (r.scene.ph !== 'lobby') (r.players.some((p) => p.total) ? r.final() : r.toLobby()); }));
     on('lobby', host((r) => r.toLobby()));
     // "Var är jag?" på handkontrollen: figuren blinkar på TV:n
@@ -405,11 +417,11 @@ export class Lobby {
     });
 
     // Inmatning i spelet
-    const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over || g.t === 0) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
+    const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
     // Hur gammal var bilden som spelaren såg vid trycket? T är tiden på mobilens bild.
-    const aged = (f) => seat((g, i, d) => { if (g.hold > 0 && d.d !== 0) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000; g.seats[i].age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; f(g, i, d); });
+    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000; g.seats[i].age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; f(g, i, d); });
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
-    s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) { g.seats[i].q = d.q | 0; mv(g, i, d); } } });
+    s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { g.seats[i].q = d.q | 0; mv(g, i, d); } catch (e) { console.error('Inmatning:', e); } } });
     const btn = aged((g, i, d) => g.btn(i, !!d.d)), mark = seat((g, i, d) => { if (Number.isInteger(d.q)) g.seats[i].q = d.q; }); on('b', (d) => { mark(d); btn(d); });
     on('a', aged((g, i, d) => g.answer(i, d.v, d.k)));
   }

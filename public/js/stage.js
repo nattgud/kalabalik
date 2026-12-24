@@ -1,5 +1,5 @@
 // Scenen: tar emot lägen från servern, jämnar ut rörelserna och ritar minispelet.
-import { perf, stamp, drawn, COLORS, Fx, canvas, char, label, text, box, circle, INK, TEAM, BODY } from './art.js';
+import { perf, clearArt, free, stamp, drawn, COLORS, Fx, canvas, char, label, text, box, circle, INK, TEAM, BODY } from './art.js';
 import { Predict, TURN } from './predict.js';
 import { Clock, between } from './clock.js';
 import { Own } from './own.js';
@@ -17,7 +17,7 @@ export class Stage {
   level(n) { this.lv = n; this.q = [1, 1, 0.84, 0.7, 0.6][n]; if (!this.quiet) { perf.lite = n > 0; if (n !== LEVEL) { LEVEL = n; try { localStorage.setItem('kalabalik.level', n); } catch {} } } }
 
   open({ id, seats, init, snap, count = 0, own, wh = [W, H] }, me = -1) {
-    const g = DRAW[id]; if (!g) return;
+    const g = DRAW[id]; if (!g) return; this.close(); if (!this.quiet) clearArt();
     this.g = g; this.id = id; this.buf = []; this.clock = new Clock(); this.evq = []; this.evn = 0; this.turn = null; this.layers = new Map(); this.total = count;
     this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
       W: wh[0], H: wh[1], u: wh[0] / W, nk: 1, big: 1, rot: 0, // banans storlek, hur mycket större än grundmåttet den är, och hur mycket text och figurer förstoras för att synas
@@ -27,7 +27,7 @@ export class Stage {
     if (snap) this.push(snap);
     this.resize(); if (this.k) this.camera(); g.start?.(this.S);
   }
-  close() { this.S = null; this.g = null; this.layers = null; }
+  close() { if (this.layers) free(this.layers.values()); this.S = null; this.g = null; this.layers = null; }
   push(s) {
     if (!this.S) return; const now = performance.now(); this.clock.push(s.T, now);
     if (this.buf.length && s.T < this.buf[this.buf.length - 1].T) this.buf = [];
@@ -94,7 +94,7 @@ export class Stage {
   }
   cache(key, f) { // stillastående bakgrund som bild
     const { W, H } = this.S, px = Math.min(this.S.px, 2240 / W), k = key + '|' + px.toFixed(2); let im = this.layers.get(k);
-    if (!im) { for (const q of this.layers.keys()) if (q.startsWith(key + '|')) this.layers.delete(q); im = canvas(W * px, H * px); const c = im.getContext('2d'); c.scale(px, px); f(c); this.layers.set(k, im); }
+    if (!im) { for (const q of this.layers.keys()) if (q.startsWith(key + '|')) { free([this.layers.get(q)]); this.layers.delete(q); } im = canvas(W * px, H * px); const c = im.getContext('2d'); c.scale(px, px); f(c); this.layers.set(k, im); }
     this.c.drawImage(im, 0, 0, im.width / px, im.height / px);
   }
   // En yta som spelet målar vidare på (i spelets enheter). Samma upplösning som skärmen, så att den kan kopieras rakt av.

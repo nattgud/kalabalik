@@ -1,15 +1,17 @@
 // Rött ljus, grönt ljus: håll inne för att springa, släpp när vakten vänder sig om
-import { Game, rnd, R, sec, grow } from './base.js';
+import { Game, rnd, R, sec, ord, grow } from './base.js';
 const X0 = 90;
 export default class Rodljus extends Game {
   static meta = { id: 'rodljus', name: 'Rött ljus, grönt ljus', rule: 'Håll inne för att springa. Släpp innan ugglan vänder sig om, annars åker du bakåt!', cat: 'bana', pad: 'button', min: 2, near: true, rot: 'bredd', level: 1 };
   constructor(s) {
-    super(s); this.limit = 70; const k = (this.k = grow(this.n, 1.6)); this.W = R(1600 * k); this.H = R(900 * k); this.x1 = this.W - 220; // fler spelare: större äng, och alla springer i motsvarande mån fortare this.botRate = [0.04, 0.08];
+    super(s); this.limit = 70; const k = (this.k = grow(this.n, 1.6)); this.W = R(1600 * k); this.H = R(900 * k); this.x1 = this.W - 220; // fler spelare: större äng, och alla springer i motsvarande mån fortare
+    this.botRate = [0.04, 0.08];
     this.p = s.map(() => ({ x: X0, v: 0, go: false, done: 0, st: 0, rel: 0 }));
     this.light = 'g'; this.next = rnd(2.2, 3.5); this.redAt = 0; this.fin = 0; this.react = s.map(() => 0.2);
     this.padAll({ type: 'button', label: 'Spring', sub: 'Håll inne', icon: 'run', hold: true });
   }
   init() { return { x0: X0, x1: this.x1, k: this.k }; }
+  get holds() { return true; }
   btn(i, d) { this.p[i].go = d; if (!d) this.p[i].rel = this.t; }
   // Bottar är som folk: sega i starten, stannar ibland av rädsla mitt i det gröna, och springer ibland för länge
   bot(i, sk) {
@@ -31,7 +33,7 @@ export default class Rodljus extends Game {
       p.v += ((p.go ? 128 * k : 0) - p.v) * Math.min(1, dt * (p.go ? 5 : 16));
       p.x += p.v * dt;
       if (this.light === 'r' && p.go && this.t - this.redOn > 0.12 + this.lag(i)) { p.st = 0.75; this.ev('caught', { x: R(p.x), i }); }
-      if (p.x >= X1) { p.done = ++this.fin; this.tie[i] = p.x - X1; p.x = X1 + 30; this.scores[i] = 1e6 - this.t; this.notes[i] = sec(this.t); this.ev('goal', { i }); this.pad(i, { type: 'msg', tone: 'good', big: `${p.done}:a i mål!`, text: 'Ugglan såg dig aldrig.' }); if (this.fin === 1) this.limit = Math.min(this.limit, this.t + 20); if (this.fin === this.n) this.end(); }
+      if (p.x >= X1) { p.done = ++this.fin; this.tie[i] = p.x - X1; p.x = X1 + 30; this.scores[i] = 1e6 - this.t; this.notes[i] = sec(this.t); this.ev('goal', { i }); this.pad(i, { type: 'msg', tone: 'good', big: `${ord(p.done)} i mål!`, text: 'Ugglan såg dig aldrig.' }); if (this.fin === 1) this.limit = Math.min(this.limit, this.t + 20); if (this.fin === this.n) this.end(); }
     });
   }
   selfRules() { return { m: 'rodljus' }; }

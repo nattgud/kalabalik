@@ -11,6 +11,7 @@ export default class Mane extends Game {
   }
   get max() { return MJUKT * this.k; }
   init() { return { y1: this.y1, r: this.r, lane: this.lane, max: this.max, tank: TANK }; }
+  get holds() { return true; }
   btn(i, d) { this.down[i] = d ? 1 : 0; }
   bot(i, sk) { const b = this.b[i]; if (b.st) return; if (b.err === null) b.err = rnd(-0.55, 1) * (1.15 - sk) * 0.42; const h = this.y1 - this.r - b.y, stop = (b.v * b.v - (this.max * 0.6) ** 2) / 2 / (this.a - this.g); this.down[i] = b.v > this.max * 0.62 && h < stop * (1 + b.err) + 14 * this.k ? 1 : 0; }
   update(dt) {
