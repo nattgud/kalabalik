@@ -13,7 +13,7 @@ const ghost = (c, x, y, w, hunt) => stamp(c, 'spok' + hunt, x, y + w, 150, 170, 
   for (const s of [-18, 18]) { circle(q, s, -10, 14, '#fff', INK, 4); circle(q, s + 2, -7, 6, hunt ? '#e0231c' : INK); } if (hunt) { q.beginPath(); q.ellipse(0, 22, 13, 17, 0, 0, 7); q.fillStyle = INK; q.fill(); }
 });
 export default {
-  bg: '#060916', follow: true, near: [850, 640], lerp: ['p', 'q'], wide: (S) => !S.run || S.s?.W > 0, aim: (S) => (S.s.h ? [[...S.init.m.exit, '#3ddc84']] : []),
+  ghost: 0.65, bg: '#060916', follow: true, near: [850, 640], lerp: ['p', 'q'], wide: (S) => !S.run || S.s?.W > 0, aim: (S) => (S.s.h ? [[...S.init.m.exit, '#3ddc84']] : []),
   ev(e, S) {
     if (e.k === 'maze') { S.init.m = e.m; S.v.dark = 0; } if (e.k === 'blixt') { S.v.bolt = 0.75; S.sfx('thunder'); }
     if (e.k === 'bu') { S.sfx('boo'); S.fx.text(e.x, e.y - 40, 'BU!', '#ff8a78', 80); S.fx.ring(e.x, e.y, '#ff8a78', 170, 0.6); if (e.i === S.me) try { navigator.vibrate?.([80, 40, 160]); } catch {} }

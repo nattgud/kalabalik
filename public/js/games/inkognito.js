@@ -3,7 +3,7 @@ import { crowd } from '../stage.js';
 import { kant } from './bomb.js';
 // Ingen märks ut: man ska själv lista ut vem man är. Först när någon åker ut (eller vinner) syns det riktiga utseendet.
 export default {
-  bg: '#e8c98f',
+  ghost: 1, soft: true, bg: '#e8c98f',
   ev(e, S) {
     if (e.k === 'dash') S.sfx('dash'); if (e.k === 'oj') { S.sfx('bump'); S.fx.text(e.x, e.y - 60, 'Aj!', '#fff', 40); S.fx.burst(e.x, e.y, ['#fff'], 6, 180); } if (e.k === 'hem') { S.sfx('puff'); S.fx.burst(e.x, e.y, ['#fff', '#f6e3bd'], 9, 150); }
     if (e.k === 'ut') { S.sfx('hit'); S.fx.burst(e.x, e.y, ['#fff', MUSTARD, '#ff5a43'], 20, 320); S.fx.ring(e.x, e.y, '#fff', 130, 0.5); (S.v.out ||= []).push({ ...e, t: 0 }); }

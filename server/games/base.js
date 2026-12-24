@@ -211,7 +211,7 @@ export class Arena extends Game {
     }
   }
   // [x, y, vinkel, läge (0 ok, 1 ute, 2 vimmelkantig, 3 rusar), höjd]
-  body(i) { const b = this.b[i]; return [R(b.x), R(b.y), b.a, !b.on ? 1 : b.stun > 0 ? 2 : b.dash > 0 ? 3 : 0, R(b.z)]; }
+  body(i) { const b = this.b[i]; return [R1(b.x), R1(b.y), b.a, !b.on ? 1 : b.stun > 0 ? 2 : b.dash > 0 ? 3 : 0, R(b.z)]; }
   bodies(extra) { return this.b.map((b, i) => (extra ? [...this.body(i), ...extra(b, i)] : this.body(i))); }
   go(i, x, y, power = 1) { const b = this.b[i], dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy); if (d < 8) this.move(i, 0, 0); else this.move(i, dx / d * power, dy / d * power); return d; }
   nearest(i, list, f = () => true) {

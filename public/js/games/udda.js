@@ -2,7 +2,7 @@ import { INK, CREAM, box, circle, text, stamp, TOMATO } from '../art.js';
 import { row } from '../stage.js';
 import { sak } from '../saker.js';
 export default {
-  bg: '#6f8fe8',
+  ghost: 1, bg: '#6f8fe8',
   ev(e, S) { if (e.k === 'hit') S.sfx('good'); if (e.k === 'wrong') S.sfx('bad'); },
   draw(c, S) {
     const s = S.s, C = s.c, R = s.g.length / C; S.cache('bg', (c) => { c.fillStyle = '#6f8fe8'; c.fillRect(0, 0, 1600, 900); c.fillStyle = '#7d9bec'; for (let i = 0; i < 9; i++) c.fillRect(i * 200, 0, 100, 900); });

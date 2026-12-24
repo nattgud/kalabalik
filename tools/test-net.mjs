@@ -51,5 +51,13 @@ try {
   for (const [id, o, want] of [['sumo', {}, 1], ['fotboll', { team: [...Array(32).keys()].map((i) => i % 2) }, 16]]) { room.round = room.rounds = 1; host.scene = {}; room.result(id, fake(o)); await wait(80); ok(host.scene.id === 'duell' && host.scene.duel, 'duell vid lika'); while (host.scene.ph === 'play') { P.forEach((s, i) => { if (s.pad?.type === 'button' && i % 3) s.emit('b', { d: Math.random() < 0.2 }); }); await wait(20); } ok(host.scene.ph === 'result' && host.scene.rows.filter((x) => x.place === 1).length === want, 'duellens vinnare ' + id); }
   // Värden försvinner: någon annan tar över. TV:n försvinner: alla ser spelet själva.
   tv.disconnect(); await wait(100); await call(host, 'lobby'); await call(host, 'start', { id: 'sumo' }); P.forEach((s) => s.emit('ready', {})); await wait(1500); ok(P[1].snaps > 3, 'utan TV ska mobilen få spelbilden'); await call(host, 'leave'); await wait(100); ok(P[1].room.host !== r.id, 'ny värd');
+  // Inga människor kvar i en pågående match: rummet stängs och TV:n får veta det. Tappar man bara nätet hinner man tillbaka.
+  for (const how of ['lämnar', 'tappar nätet', 'kommer tillbaka']) {
+    let [a, q] = await join('e1', 'create'); const c = q.code, [b] = await join('e2', 'join', { code: c }), [t] = await join('etv', 'tv', { code: c }); let shut = 0; t.on('closed', () => shut++);
+    await call(a, 'bots', { n: 3 }); await call(a, 'start', { id: 'sumo' }); await wait(40); [a, b].forEach((s) => s.emit('ready', {})); await wait(150); ok(t.scene.ph === 'play', 'spelet ska vara igång: ' + t.scene.ph);
+    await call(b, 'leave'); await wait(40); ok(lobby.rooms.has(c) && !shut, 'en människa är kvar: rummet ska leva');
+    if (how === 'lämnar') { await call(a, 'leave'); await wait(60); } else { a.disconnect(); await wait(300); ok(lobby.rooms.has(c), 'rummet ska vänta en stund'); if (how === 'kommer tillbaka') { [a, q] = await join('e1', 'join', { code: c }); ok(q.ok, 'tillbaka i matchen'); } await wait(20000 / SPEED); }
+    const back = how === 'kommer tillbaka'; ok(lobby.rooms.has(c) === back && shut === (back ? 0 : 1), `alla ${how}: rummet ${back ? 'ska leva' : 'ska stängas'}`); if (!back) { const n = await call(t, 'tv', { code: '' }); ok(n.ok && n.code !== c, 'TV:n får ett nytt rum'); }
+  }
   console.log('Nätverkstestet klart.'); process.exit(0);
 } catch (e) { console.error('FEL:', e.message, e.stack.split('\n')[2]); process.exit(1); }

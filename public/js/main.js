@@ -50,12 +50,15 @@ $('#m-name').value = store.get('name'); $('#m-name').oninput = () => { $('#m-err
 $('#m-create').onclick = () => enter('create');
 $('#m-join').onsubmit = (e) => { e.preventDefault(); const c = $('#m-code').value.trim(); if (c.length !== 4) { $('#m-err').textContent = 'Koden har fyra bokstäver.'; return; } enter('join', { code: c }); };
 
+const openTv = async (code) => { const r = await call('tv', { code }); if (r.ok) { app.code = r.code; history.replaceState(null, '', '?tv=' + r.code); } };
 sock.on('connect', async () => {
   $('#net').hidden = true;
-  if (TV) { const r = await call('tv', { code: app.code || q.get('tv') || '' }); if (r.ok) { app.code = r.code; history.replaceState(null, '', '?tv=' + r.code); } return; }
+  if (TV) return openTv(app.code || q.get('tv') || '');
   const code = app.code || q.get('room'); if (!code) { if (!app.scr) menu(); return; }
   $('#m-code').value = code.toUpperCase(); if (store.get('name')) await enter('join', { code }); else { if (!app.scr) menu(); $('#m-err').textContent = `Skriv ditt namn för att gå med i rum ${code.toUpperCase()}.`; $('#m-name').focus(); }
 });
+// Matchen stängdes för att ingen var kvar: TV:n visar ett nytt rum med ny kod
+sock.on('closed', () => { app.code = null; openTv(''); });
 sock.on('disconnect', () => { $('#net').hidden = false; });
 sock.on('connect_error', () => { $('#net').hidden = false; if (!app.scr && !TV) menu(); });
 sock.on('hb', (cb) => cb?.());

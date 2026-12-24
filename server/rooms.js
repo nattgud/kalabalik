@@ -6,6 +6,7 @@ export const MAX = 32;
 const COLORS = 16, HATS = 16; // samma antal som i public/js/art.js
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXYZ';
 const FORGET_MS = 120000;
+const CLOSE_MS = 20000; // så länge väntar en pågående match på att någon ska hinna tillbaka (tappat nät, omladdad sida)
 const BOT_NAMES = ['Bosse', 'Gunnel', 'Plåt-Nisse', 'Robban', 'Skruvis', 'Maja-Bot', 'Kugge', 'Mutter', 'Blecka', 'Surr', 'Pling', 'Dator-Doris', 'Volt', 'Fjäder', 'Klirr', 'Gnista', 'Sladden', 'Knappen', 'Bult', 'Tuta', 'Pixel', 'Glitch', 'Bettan', 'Roffe', 'Moj', 'Snurran', 'Krafs', 'Bip', 'Bop', 'Tickan', 'Rost', 'Lampan'];
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const fin = (v) => (Number.isFinite(+v) ? +v : 0);
@@ -87,6 +88,17 @@ class Room {
     if (this.host === p) setTimeout(() => this.fixHost(), gone ? 0 : 6000);
     this.sendRoom();
     this.checkReady();
+    this.checkEmpty();
+  }
+  // Pågår en match utan en enda människa kvar stängs rummet: direkt om alla valt att lämna, annars efter en kort väntan
+  checkEmpty() {
+    clearTimeout(this.closing); if (this.closed || this.scene.ph === 'lobby' || this.humans.length) return;
+    const away = this.players.filter((p) => !p.bot), ms = away.length ? Math.max(...away.map((p) => p.left)) + CLOSE_MS / this.lobby.speed - Date.now() : 0;
+    if (ms <= 0) return this.close(); this.closing = setTimeout(() => this.checkEmpty(), ms); this.closing.unref();
+  }
+  close() {
+    this.closed = true; this.stop(); this.lobby.rooms.delete(this.code);
+    for (const t of this.tvs) { t.data.tv = null; t.leave(this.code); t.leave(this.code + ':v'); t.emit('closed'); } this.tvs.clear(); this.players = []; // TV:n öppnar ett nytt rum
   }
   fixHost() {
     if (this.host?.on && this.players.includes(this.host)) return;

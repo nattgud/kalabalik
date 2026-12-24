@@ -1,7 +1,7 @@
 import { INK, box, circle, poly, text, TOMATO } from '../art.js';
 import { row } from '../stage.js';
 export default {
-  bg: (S) => (S.s?.st === 'go' ? '#2fb56a' : '#e9a15b'),
+  ghost: 1, bg: (S) => (S.s?.st === 'go' ? '#2fb56a' : '#e9a15b'),
   ev(e, S) { if (e.k === 'now') { S.sfx('go'); S.v.pop = 1; } if (e.k === 'fake') { S.sfx('warn'); S.v.pop = 0.6; } if (e.k === 'false') S.sfx('bad'); if (e.k === 'hit') S.sfx('pop'); },
   draw(c, S) {
     const s = S.s, go = s.st === 'go'; if (!go) S.cache('bg', (c) => { c.fillStyle = '#f3b873'; c.fillRect(0, 0, 1600, 900); circle(c, 1230, 230, 100, '#ffe2a6'); c.fillStyle = '#e08f4f'; c.beginPath(); c.moveTo(0, 620); for (const [x, y] of [[0, 430], [190, 430], [220, 520], [420, 520], [470, 360], [650, 360], [690, 560], [1040, 560], [1090, 440], [1330, 440], [1370, 540], [1600, 540], [1600, 620]]) c.lineTo(x, y); c.fill(); c.fillStyle = '#cf7a3e'; c.fillRect(0, 610, 1600, 300); for (const x of [120, 1470]) { box(c, x - 20, 400, 40, 240, 20, '#3f9b62', INK, 6); box(c, x - 74, 470, 34, 90, 17, '#3f9b62', INK, 6); box(c, x + 40, 440, 34, 90, 17, '#3f9b62', INK, 6); c.fillStyle = '#3f9b62'; c.fillRect(x - 60, 532, 50, 24); c.fillRect(x + 10, 502, 50, 24); } });

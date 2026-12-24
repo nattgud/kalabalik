@@ -2,7 +2,7 @@ import { INK, OPT, box, text, circle, poly, star, shade } from '../art.js';
 import { row } from '../stage.js';
 const SHAPE = [(c, x, y, r) => poly(c, [[x, y - r], [x + r, y + r * 0.8], [x - r, y + r * 0.8]], '#fff', INK, 8), (c, x, y, r) => circle(c, x, y, r * 0.95, '#fff', INK, 8), (c, x, y, r) => box(c, x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7, 12, '#fff', INK, 8), (c, x, y, r) => star(c, x, y, r * 1.15, '#fff', INK, 8)];
 export default {
-  bg: '#352a5c',
+  ghost: 1, bg: '#352a5c',
   ev(e, S) { if (e.k === 'go') S.sfx('go'); if (e.k === 'ok') S.sfx('good'); if (e.k === 'out') S.sfx('bad'); },
   draw(c, S) {
     const s = S.s; S.cache('bg', (c) => { c.fillStyle = '#352a5c'; c.fillRect(0, 0, 1600, 900); c.fillStyle = '#3e326b'; for (let i = 0; i < 14; i++) circle(c, (i * 337) % 1600, (i * 211) % 900, 60 + (i % 4) * 30, '#3e326b'); });

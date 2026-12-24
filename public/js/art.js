@@ -7,8 +7,9 @@ export const OPT = ['#ff5a43', '#3d8bff', '#f2a900', '#2a9d5c'];
 // Spelarfärgerna är valda för att skilja sig så mycket som möjligt. De åtta första delas ut först.
 export const COLORS = ['#f0322f', '#2f7bff', '#ffd21f', '#1fa64a', '#ff8fc7', '#8a3ffc', '#ff8a1f', '#25d3e6', '#ffffff', '#3a3f52', '#8a5230', '#b6ea2a', '#d4148a', '#98a3b5', '#1b3a9c', '#8ff0c0'];
 const TAU = Math.PI * 2;
-// lite: lättläge för svaga skärmar (äldre Chromecast), px: skärmpixlar per enhet just nu. Scenen sätter båda.
-export const perf = { lite: false, px: 1 };
+// lite: lättläge för svaga skärmar (äldre Chromecast), px: skärmpixlar per enhet just nu. Scenen sätter dem.
+// soft: figurerna rör sig i fjärdedels pixlar i lättläget. För spel med långsamma figurer: hela pixlar syns där som ryck.
+export const perf = { lite: false, px: 1, soft: false };
 
 // Äldre webbläsare (t.ex. på Chromecast) saknar roundRect
 if (!CanvasRenderingContext2D.prototype.roundRect) {
@@ -119,17 +120,24 @@ function sprite(col, h, mood, px) {
 }
 // Lättläget: figuren färdigvriden och i exakt storlek. Att vrida bilder är det dyraste en svag TV kan göra.
 const baked = new Map();
-function bake(col, h, mood, r, face, rot, px) {
-  const z = Math.max(8, Math.round(r * px)), a = Math.round(rot * 5), key = `${col}|${h}|${mood}|${z}|${face}|${a}`; let im = baked.get(key);
-  if (!im) { if (baked.size > 700) baked.clear(); const s = sprite(col, h, mood, z), R = a ? 2.55 : 0; im = a ? canvas(z * R * 2, z * R * 2) : canvas(z * 3, z * 3.6); im.cx = (a ? R : 1.5) * z; im.cy = (a ? R : 2.34) * z; const q = im.getContext('2d'); q.translate(im.cx, im.cy); q.rotate(a / 5); q.scale(face, 1); q.drawImage(s, -1.5 * z, -2.34 * z, 3 * z, 3.6 * z); baked.set(key, im); }
+function bake(col, h, mood, r, face, rot, px, u = 0, v = 0) { // u, v: förskjutning i fjärdedels pixlar
+  const z = Math.max(8, Math.round(r * px)), a = Math.round(rot * 5), key = `${col}|${h}|${mood}|${z}|${face}|${a}|${u}|${v}`; let im = baked.get(key);
+  if (!im) { if (baked.size > 700) baked.clear(); const s = sprite(col, h, mood, z), R = a ? 2.55 : 0; im = a ? canvas(z * R * 2 + 1, z * R * 2 + 1) : canvas(z * 3 + 1, z * 3.6 + 1); im.cx = (a ? R : 1.5) * z; im.cy = (a ? R : 2.34) * z; const q = im.getContext('2d'); q.translate(im.cx + u / 4, im.cy + v / 4); q.rotate(a / 5); q.scale(face, 1); q.drawImage(s, -1.5 * z, -2.34 * z, 3 * z, 3.6 * z); baked.set(key, im); }
   // Bilden delas mellan zoomnivåer, så måtten måste räknas om för den zoom som gäller nu
   im.w = im.width / px; im.h = im.height / px; im.ox = im.cx / px; im.oy = im.cy / px;
   return im;
 }
+// Motspelarna på den egna mobilen: lite genomskinliga, så att den egna figuren syns tydligast. a = 1 är av (alltid på TV:n).
+export const ghost = { a: 1, me: null };
+export const fade = (who) => (ghost.a < 1 && who !== ghost.me ? ghost.a : 1);
 // face: 1 höger, -1 vänster. sq: 1 normal, <1 hopklämd. px: skärmpixlar per enhet
 export function char(c, who, x, y, r, { face = 1, mood = 'ok', sq = 1, rot = 0, alpha = 1, px = 1, col } = {}) {
   if (drawn.on) { const o = drawn.at.get(who); if (!o || r >= o[2]) drawn.at.set(who, [x, y, r]); }
-  if (perf.lite && Math.abs(rot) < 0.8 && sq > 0.8) { const im = bake(col || COLORS[who.c], who.h, mood, r, face, rot, px), a = c.globalAlpha; if (alpha < 1) c.globalAlpha = a * alpha; put(c, im, x - im.ox, y - im.oy, px); c.globalAlpha = a; return; }
+  alpha *= fade(who);
+  if (perf.lite && Math.abs(rot) < 0.8 && sq > 0.8) {
+    const a = c.globalAlpha, K = col || COLORS[who.c]; let im = bake(K, who.h, mood, r, face, rot, px), X = x - im.ox, Y = y - im.oy; if (alpha < 1) c.globalAlpha = a * alpha;
+    if (perf.soft) { const L = Math.round(X * px * 4), T = Math.round(Y * px * 4), l = Math.floor(L / 4), t = Math.floor(T / 4); im = bake(K, who.h, mood, r, face, rot, px, L - l * 4, T - t * 4); X = l / px; Y = t / px; }
+    put(c, im, X, Y, px); c.globalAlpha = a; return; }
   const im = sprite(col || COLORS[who.c], who.h, mood, r * px);
   c.save(); if (alpha < 1) c.globalAlpha *= alpha; c.translate(x, y); if (rot) c.rotate(rot); c.scale(face * (2 - sq), sq); c.drawImage(im, -1.5 * r, -2.34 * r, 3 * r, 3.6 * r); c.restore();
 }

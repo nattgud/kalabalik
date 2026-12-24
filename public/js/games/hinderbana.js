@@ -2,7 +2,7 @@ import { INK, CREAM, box, poly, circle, star, char, label, text, TOMATO, MUSTARD
 import { tags, me } from '../stage.js';
 const R0 = 28;
 export default {
-  bg: '#7fd6cf', follow: true, lerp: ['p', 'o'],
+  noOut: true, bg: '#7fd6cf', follow: true, lerp: ['p', 'o'],
   // Kameran följer våningen, inte hoppet: annars guppar hela banan varje gång man hoppar
   focus(S) {
     const m = S.s?.p?.[S.me]; if (!m) return null; const { floors } = S.init;

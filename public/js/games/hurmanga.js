@@ -7,7 +7,7 @@ function animal(k) { // små djur ritade en gång och sparade som bild
   return (sp[k] = im);
 }
 export default {
-  bg: '#9ed36a',
+  ghost: 1, bg: '#9ed36a',
   ev(e, S) { if (e.k === 'lock') S.sfx('lock'); if (e.k === 'show') S.sfx('good'); },
   draw(c, S) {
     const s = S.s; S.cache('bg', (c) => { c.fillStyle = '#9ed36a'; c.fillRect(0, 0, 1600, 900); c.fillStyle = '#8fc65b'; for (let i = 0; i < 80; i++) { c.beginPath(); c.ellipse((i * 577) % 1600, (i * 359) % 900, 34, 9, 0, 0, 7); c.fill(); } });

@@ -16,16 +16,27 @@ function tower(c, S, i, x, w, base, bh, show, big, top = 80) {
   label(c, String(n), x, top + (big ? 40 : 26), big ? 80 : w < 120 ? 44 : 60, n === S.v.top && n ? '#ffe27a' : '#fff', S.px);
 }
 export default {
-  bg: '#5b7bd5', far: 900, follow: true, near: [520, 850], focus: () => [280, 482], // liten skärm: visa det egna tornet stort
+  ghost: 1, bg: '#5b7bd5', far: 900, follow: true, near: [520, 850], focus: () => [280, 482], // liten skärm: visa det egna tornet stort
   start(S) { S.v.b = S.init.b.map((b) => b.slice()); },
   press(S) { const p = S.s?.p?.[S.me]; if (p && !p[2] && !S.v.drop && p[1] === S.v.b[S.me].length - 1) S.v.drop = { x: p[0], t: performance.now() }; },
   ev(e, S) { if (e.i === S.me && (e.k === 'blk' || e.k === 'topple')) S.v.drop = null; const f = (S.v.at || [])[e.i]; if (e.k === 'blk') { const b = S.v.b[e.i]; b.length = Math.min(b.length, e.n); while (b.length <= e.n) b.push(e.b); if (e.i === S.me || S.me < 0) S.sfx('lock'); } if (e.k === 'topple') { S.v.b[e.i] = e.b; S.sfx('fall'); if (f) S.fx.burst(f[0], f[1], [COLORS[S.seats[e.i].c], '#fff'], 12, 260, { g: 600 }); } if (e.k === 'perfect') { if (e.i === S.me || S.me < 0) S.sfx('coin'); if (f) S.fx.text(f[0], f[1] - 40, S.n > 12 && e.i !== S.me ? '★' : 'Perfekt!', '#ffe27a', 40); } },
   draw(c, S) {
-    S.cache('bg', (c) => { const g = c.createLinearGradient(0, 0, 0, 900); g.addColorStop(0, '#5b7bd5'); g.addColorStop(1, '#f6b7a0'); c.fillStyle = g; c.fillRect(0, 0, 1600, 900); c.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 8; i++) { c.beginPath(); c.ellipse((i * 263) % 1600, 180 + (i * 131) % 420, 90, 24, 0, 0, 7); c.fill(); } c.fillStyle = '#4a8f5c'; c.fillRect(0, 780, 1600, 120); c.fillStyle = INK; c.fillRect(0, 777, 1600, 7); });
-    S.v.top = Math.max(...S.v.b.map((b) => b.length - 1)); S.v.at = []; const own = S.me >= 0, x0 = own ? 560 : S.n > 14 ? 200 : 20, W = 1580 - x0, o = [...S.seats.keys()].filter((i) => i !== S.me), two = o.length > (own ? 8 : 14), per = two ? Math.ceil(o.length / 2) : o.length;
+    // De andra (på TV:n: alla) står i en till tre rader. Till höger om klockan och en bit från kanterna, för många TV-apparater beskär bilden.
+    const own = S.me >= 0, o = [...S.seats.keys()].filter((i) => i !== S.me), rows = o.length <= (own ? 7 : 9) ? 1 : o.length <= (own ? 14 : 20) ? 2 : 3, per = Math.ceil(o.length / rows), x0 = own ? 560 : 195, W = 1560 - x0, w = Math.min(230, W / per);
+    const rh = 844 / rows, r = Math.min([42, 34, 29][rows - 1], w * 0.36), foot = r * 2 + 46, baseOf = (ln) => Math.round(24 + rh * (ln + 1) - foot), bh = rows === 3 ? 20 : rows === 2 ? 30 : Math.min(44, Math.max(26, w * 0.24));
+    S.cache('bg', (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 900); g.addColorStop(0, '#5b7bd5'); g.addColorStop(1, '#f6b7a0'); c.fillStyle = g; c.fillRect(0, 0, 1600, 900); c.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 8; i++) { c.beginPath(); c.ellipse((i * 263) % 1600, 180 + (i * 131) % 420, 90, 24, 0, 0, 7); c.fill(); }
+      const mark = (x, y, w, h) => { c.fillStyle = '#4a8f5c'; c.fillRect(x, y, w, h); c.fillStyle = INK; c.fillRect(x, y - 3, w, 7); };
+      for (let ln = 0; ln < rows; ln++) { const y = baseOf(ln), last = ln === rows - 1, x = last || !ln && rows === 1 ? 0 : x0 - 15; mark(own ? 548 : x, y, 1600, last ? 900 - y : foot - 4); } if (own) mark(0, 780, 548, 120);
+    });
+    S.v.top = Math.max(...S.v.b.map((b) => b.length - 1)); S.v.at = [];
     if (own) { box(c, 20, 84, 520, 796, 26, 'rgba(255,255,255,.18)', INK, 5); tower(c, S, S.me, 280, 520, 780, 56, 8, true); S.v.at[S.me] = [280, 300]; char(c, S.seats[S.me], 280, 836, 40, { px: S.px }); }
-    const w = Math.min(230, W / per); if (two) { c.fillStyle = '#4a8f5c'; c.fillRect(x0 - 10, 388, W + 40, 82); c.fillStyle = INK; c.fillRect(x0 - 10, 385, W + 40, 6); }
-    o.forEach((i, k) => { const ln = Math.floor(k / per), cnt = Math.min(per, o.length - ln * per), x = x0 + W / 2 + (k % per - (cnt - 1) / 2) * w, top = two ? 14 + ln * 462 : 80, base = two ? 388 + ln * 408 : 780, bh = two ? 34 : Math.min(44, Math.max(26, w * 0.24)), show = Math.floor((base - top - 60) / bh) - 2; tower(c, S, i, x, w, base, bh, show, false, top); S.v.at[i] = [x, base - Math.min(show, S.v.b[i].length) * bh]; const r = Math.min(two ? 30 : 38, w * 0.36); char(c, S.seats[i], x, base + r + 14, r, { px: S.px, mood: S.v.b[i].length - 1 === S.v.top ? 'happy' : 'ok' }); if (w >= 130) label(c, short(S, i, 9), x, base + r * 2.5 + 14, 30, '#fff', S.px); });
+    const size = w >= 130 ? 30 : 27, chars = Math.min(10, Math.floor(w / (size * 0.56)));
+    o.forEach((i, k) => {
+      const ln = Math.floor(k / per), cnt = Math.min(per, o.length - ln * per), x = x0 + W / 2 + (k % per - (cnt - 1) / 2) * w, base = baseOf(ln), top = Math.round(24 + rh * ln), show = Math.max(3, Math.floor((base - top - 56) / bh) - 2);
+      tower(c, S, i, x, w, base, bh, show, false, top); S.v.at[i] = [x, base - Math.min(show, S.v.b[i].length) * bh];
+      char(c, S.seats[i], x, base + r + 12, r, { px: S.px, mood: S.v.b[i].length - 1 === S.v.top ? 'happy' : 'ok' }); if (chars >= 5) label(c, short(S, i, chars), x, base + r * 2 + 25, size, '#fff', S.px);
+    });
     void MUSTARD;
   },
 };

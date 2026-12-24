@@ -1,5 +1,5 @@
 // Scenen: tar emot lägen från servern, jämnar ut rörelserna och ritar minispelet.
-import { perf, stamp, drawn, COLORS, Fx, canvas, char, label, text, box, circle, INK, TEAM, BODY } from './art.js';
+import { perf, stamp, drawn, ghost, COLORS, Fx, canvas, char, label, text, box, circle, INK, TEAM, BODY } from './art.js';
 import { Predict, TURN } from './predict.js';
 import { Clock, between } from './clock.js';
 import { Own } from './own.js';
@@ -113,7 +113,10 @@ export class Stage {
     this.camera();
     const T = this.clock.T || 0;
     while (this.evq.length && this.evq[0][0] <= T) { const e = this.evq.shift()[1]; if (e.k === 'round') { if (e.r > 1) this.onBanner?.(`Omgång ${e.r}`); } else if (e.k === 'say') this.onBanner?.(e.t); else if (e.k === 'win' && S.seats[e.i]) this.onBanner?.(`${S.seats[e.i].name} vann!`, S.seats[e.i]); this.g.ev?.(e, S); }
-    drawn.on = true; drawn.at.clear(); this.g.draw(c, S); drawn.on = false; this.aim(c); this.point(c);
+    drawn.on = true; drawn.at.clear();
+    // ghost i ett spel: hur tydliga motspelarna är på mobilen (1 = helt)
+    ghost.me = S.seats[S.me]; ghost.a = !TVMODE && !this.quiet && ghost.me && (this.g.noOut || S.s.p?.[S.me]?.[3] !== 1) ? this.g.ghost ?? 0.5 : 1; // den som åkt ut ser alla lika tydligt
+    perf.soft = !!this.g.soft; this.g.draw(c, S); perf.soft = false; ghost.a = 1; drawn.on = false; this.aim(c); this.point(c);
     S.fx.draw(c, S.dt, S.px);
     // Svag TV: sänk upplösningen hellre än att hacka
     if (!this.fixed && !this.quiet && S.run) { this.slow = dt > (this.lv ? 0.038 : 0.026) ? this.slow + 1 : Math.max(0, this.slow - 0.5); if (this.slow > 40 && this.lv < 4) { this.slow = 0; this.level(this.lv + 1); this.resize(); } }
@@ -151,7 +154,7 @@ export function tags(c, S, list) {
   for (const [i, x0, y0] of [...list].sort((a, b) => (b[0] === S.me) - (a[0] === S.me) || (S.run ? on.has(b[0]) - on.has(a[0]) || a[0] - b[0] : (a[0] + turn) % S.n - (b[0] + turn) % S.n))) {
     const x = x0 * C - y0 * D, y = x0 * D + y0 * C, t = short(S, i), w = t.length * z * 0.27 + 4, h = z * 0.5, k = on.has(i) ? 0.72 : 1;
     if (i !== S.me && used.some(([X, Y, w2]) => Math.abs(X - x) < (w + w2) * k && Math.abs(Y - y) < h * 2 * k)) { on.delete(i); continue; }
-    on.add(i); used.push([x, y, w]); lab(c, S, t, x0, S.rot ? y0 : Math.min(y0, S.H - z * 0.6), i === S.me ? z + 4 : z, i === S.me ? '#ffe27a' : '#fff');
+    on.add(i); used.push([x, y, w]); if (ghost.a < 1 && i !== S.me) c.globalAlpha = 0.75; lab(c, S, t, x0, S.rot ? y0 : Math.min(y0, S.H - z * 0.6), i === S.me ? z + 4 : z, i === S.me ? '#ffe27a' : '#fff'); c.globalAlpha = 1;
   }
 }
 export function me(c, S, x, y) { const b = Math.sin(S.t * 6) * 5; c.beginPath(); c.moveTo(x - 20, y - 27 + b); c.lineTo(x + 20, y - 27 + b); c.lineTo(x, y + b); c.closePath(); c.fillStyle = '#ffe27a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 4; c.stroke(); }

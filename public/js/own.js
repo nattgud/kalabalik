@@ -18,7 +18,7 @@ const M = {
     press(s, e, o) {
       if (o.maze) { if (e.d) s.lamp ^= 1; return null; } if (!e.d || s.stun > 0) return null;
       if (e.icon === 'dash' && s.cd <= 0) { s.vx += Math.cos(s.a / 57.2958) * o.dashV; s.vy += Math.sin(s.a / 57.2958) * o.dashV; s.cd = o.dashCd; s.dash = 0.28; return 'dash'; }
-      if (e.icon === 'up' && s.z <= 0) { s.vz = 500; s.z = 0.1; return 'jump'; } return null;
+      if (e.icon === 'up' && s.z <= 0) { s.vz = o.jumpV || 500; s.z = 0.1; return 'jump'; } return null;
     },
     step(s, m, dt, o, w) {
       s.cd -= dt; s.stun -= dt; s.dash -= dt; const free = s.stun <= 0, k = ease(o.grip * (s.dash > 0 ? 0.25 : 1), dt), l = Math.max(1, Math.hypot(m.x, m.y)), full = o.full && (Math.hypot(m.x, m.y) < 0.3 ? 0 : 1 / Math.hypot(m.x, m.y)), mx = o.full ? m.x * full : m.x / l, my = o.full ? m.y * full : m.y / l;

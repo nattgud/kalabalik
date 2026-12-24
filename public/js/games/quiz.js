@@ -13,6 +13,6 @@ export function options(c, S, { win, bg }) {
   text(c, `${s.r} av 6`, 800, 52, 58, { fill: '#fff', stroke: INK, sw: 9 });
 }
 export default {
-  bg: '#138a80', ev(e, S) { if (e.k === 'lock') S.sfx('lock'); if (e.k === 'show') S.sfx('good'); },
+  ghost: 1, bg: '#138a80', ev(e, S) { if (e.k === 'lock') S.sfx('lock'); if (e.k === 'show') S.sfx('good'); },
   draw(c, S) { options(c, S, { win: (k) => k === S.s.k, bg: (c) => { c.fillStyle = '#138a80'; c.fillRect(0, 0, 1600, 900); c.fillStyle = '#189589'; for (let i = 0; i < 14; i++) for (let j = 0; j < 8; j++) { c.beginPath(); c.arc(i * 120 + (j % 2) * 60, j * 120 + 20, 26, 0, 7); c.fill(); } } }); },
 };

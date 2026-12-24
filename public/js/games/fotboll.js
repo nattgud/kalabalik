@@ -2,7 +2,7 @@ import { INK, box, circle, text, star, TEAM, MUSTARD } from '../art.js';
 import { crowd } from '../stage.js';
 import { rad } from './sumo.js';
 export default {
-  bg: '#3fa35b', follow: true, near: [1050, 750], aim: (S) => (S.s.q.some((q) => q[2] === S.me) ? [[S.init.team[S.me] ? 60 : S.W - 60, (S.init.box[1] + S.init.box[3]) / 2, TEAM[S.init.team[S.me]]]] : S.s.q.map(([x, y]) => [x, y, '#fff'])), lerp: ['p', 'q'],
+  ghost: 0.65, bg: '#3fa35b', follow: true, near: [1050, 750], aim: (S) => (S.s.q.some((q) => q[2] === S.me) ? [[S.init.team[S.me] ? 60 : S.W - 60, (S.init.box[1] + S.init.box[3]) / 2, TEAM[S.init.team[S.me]]]] : S.s.q.map(([x, y]) => [x, y, '#fff'])), lerp: ['p', 'q'],
   ev(e, S) { if (e.k === 'kick') { S.sfx('kick'); S.fx.ring(e.x, e.y, '#fff', 60, 0.25); } if (e.k === 'pass') { S.sfx('kick'); S.fx.ring(e.x, e.y, TEAM[S.init.team[e.i]], 70, 0.3); if (S.n <= 12 || e.i === S.me || e.j === S.me) S.fx.text(e.x, e.y - 60, 'Passning!', '#fff', 40 * S.nk); } if (e.k === 'tap') S.sfx('bump'); if (e.k === 'steal') { S.sfx('hit'); S.fx.ring(e.x, e.y, MUSTARD, 90, 0.35); S.fx.burst(e.x, e.y, ['#fff', MUSTARD], 14, 300); } if (e.k === 'dash') S.sfx('dash'); if (e.k === 'goal') { S.sfx('goal'); S.v.goal = 1.3; S.v.gt = e.t; S.fx.burst(e.x, e.y, [TEAM[e.t], '#fff', MUSTARD], 50, 620, { k: 'conf', l: 1.3, r: 12 }); } },
   draw(c, S) {
     const { team, box: [x0, y0, x1, y1], gh, cut } = S.init, cy = (y0 + y1) / 2;

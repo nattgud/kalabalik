@@ -1,4 +1,4 @@
-import { perf, stamp, drawn, INK, COLORS, box, poly, circle, char, label, text, shade, MUSTARD, TOMATO, CREAM } from '../art.js';
+import { perf, stamp, drawn, ghost, fade, INK, COLORS, box, poly, circle, char, label, text, shade, MUSTARD, TOMATO, CREAM } from '../art.js';
 import { tags, down, upright } from '../stage.js';
 const path = (c, t) => { c.beginPath(); t.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
 // Åt vilket håll banan går vid punkt k, och en bred pil tvärs över vägen
@@ -28,8 +28,8 @@ export default {
     const list = []; [...P.keys()].sort((a) => (a === S.me ? 1 : -1)).forEach((i) => {
       const [x, y, a, st] = P[i], col = COLORS[S.seats[i].c], car = (c) => {
         c.fillStyle = INK; for (const [wx, wy] of [[-13, -16], [11, -16], [-13, 10], [11, 10]]) c.fillRect(wx - 6, wy, 13, 7); box(c, -21, -12, 43, 24, 8, col, INK, 4); box(c, 5, -8, 9, 16, 3, CREAM, INK, 3); box(c, -24, -13, 7, 26, 2, shade(col, -0.3), INK, 3);
-      }; c.save(); c.translate(x, y); c.rotate(a / 57.3); c.scale(1.45 * big, 1.45 * big); if (!perf.lite) { c.fillStyle = 'rgba(29,34,51,.25)'; c.fillRect(-19, -9, 42, 26); } if (st === 3) poly(c, [[-20, -8], [-44 - Math.random() * 16, 0], [-20, 8]], MUSTARD, TOMATO, 4);
-      if (!perf.lite) car(c); c.restore(); if (perf.lite) { const d = Math.round((((a % 360) + 360) % 360) / 12) % 30; stamp(c, `bil${col}|${d}|${big}`, x, y, 88 * big, 88 * big, (q) => { q.rotate(d * 12 / 57.3); q.scale(1.45 * big, 1.45 * big); q.fillStyle = 'rgba(29,34,51,.25)'; q.fillRect(-19, -9, 42, 26); car(q); }); } upright(c, S, x, y, (c) => char(c, S.seats[i], 0, -10 * big, 18 * big, { px: S.px, face: Math.cos(a / 57.3 + S.rot) < -0.01 ? -1 : 1 })); drawn.at.set(S.seats[i], [x, y, 18 * big]); const [ox, oy] = down(S, 46 * big); if (i !== S.me || !S.zoom) list.push([i, x + ox, y + oy]); // egen skylt skulle täcka bilen: den gula pilen räcker
+      }; c.globalAlpha = fade(S.seats[i]); c.save(); c.translate(x, y); c.rotate(a / 57.3); c.save(); c.scale(1.45 * big, 1.45 * big); if (!perf.lite) { c.fillStyle = 'rgba(29,34,51,.25)'; c.fillRect(-19, -9, 42, 26); } if (st === 3) poly(c, [[-20, -8], [-44 - Math.random() * 16, 0], [-20, 8]], MUSTARD, TOMATO, 4);
+      c.restore(); if (!perf.lite) stamp(c, `bil${col}|${big}`, 0, 0, 88 * big, 88 * big, (q) => { q.scale(1.45 * big, 1.45 * big); car(q); }); c.restore(); if (perf.lite) { const d = Math.round((((a % 360) + 360) % 360) / 12) % 30; stamp(c, `bil${col}|${d}|${big}`, x, y, 88 * big, 88 * big, (q) => { q.rotate(d * 12 / 57.3); q.scale(1.45 * big, 1.45 * big); q.fillStyle = 'rgba(29,34,51,.25)'; q.fillRect(-19, -9, 42, 26); car(q); }); } c.globalAlpha = 1; upright(c, S, x, y, (c) => char(c, S.seats[i], 0, -10 * big, 18 * big, { px: S.px, face: Math.cos(a / 57.3 + S.rot) < -0.01 ? -1 : 1 })); drawn.at.set(S.seats[i], [x, y, 18 * big]); const [ox, oy] = down(S, 46 * big); if (i !== S.me || !S.zoom) list.push([i, x + ox, y + oy]); // egen skylt skulle täcka bilen: den gula pilen räcker
     });
     if (mine) { // stor pil dit den egna bilen kör just nu, och varning när man kör åt fel håll
       const [x, y, a] = mine, w = a / 57.3, off = Math.abs(Math.atan2(Math.sin(a / 57.3 - dirAt(t, at)), Math.cos(a / 57.3 - dirAt(t, at)))); S.v.wrong = S.run && off > 1.9 ? (S.v.wrong || 0) + S.dt : 0; const bad = S.v.wrong > 0.5, b = Math.sin(S.t * 9) * 6;
@@ -38,6 +38,7 @@ export default {
     }
     // I trängsel skymmer namnen bilarna: visa dem bara vid starten när många kör
     tags(c, S, S.n <= 12 || S.t < 9 ? list : list.filter(([i]) => i === S.me));
+    ghost.a = 1; // topplistan visas som vanligt
     if (!S.zoom) S.top(1600, (c) => { S.s.top.forEach((i, k) => { const x = 480 + k * 160; box(c, x - 74, 8, 148, 72, 36, 'rgba(255,241,214,.94)', INK, 4); text(c, String(k + 1), x - 42, 46, 46, { fill: TOMATO }); char(c, S.seats[i], x + 22, 52, 24, { px: S.px }); }); if (S.me >= 0) label(c, `Varv ${P[S.me][4]}/${laps}`, 150, 855, 56, '#fff', S.px); else label(c, `Varv ${Math.max(...P.map((p) => p[4]))}/${laps}`, 1450, 855, 56, '#fff', S.px); });
   },
 };

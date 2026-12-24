@@ -3,7 +3,7 @@ import { row } from '../stage.js';
 import { bild, ring } from '../bild.js';
 const Z = 0.84, AT = [[195, 92], [817, 92]];
 export default {
-  bg: '#1f6f78',
+  ghost: 1, bg: '#1f6f78',
   start(S) { S.pic = S.init; },
   ev(e, S) { if (e.k === 'pic') S.pic = e; if (e.k === 'go') S.sfx('go'); if (e.k === 'hit') S.sfx('good'); if (e.k === 'wrong') S.sfx('bad'); },
   draw(c, S) {
