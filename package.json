@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
-    "test": "node tools/test-games.mjs && node tools/test-net.mjs",
+    "test": "node tools/test-games.mjs && node tools/test-net.mjs && node tools/test-tv.mjs",
     "build": "node tools/build.mjs"
   },
   "engines": {
