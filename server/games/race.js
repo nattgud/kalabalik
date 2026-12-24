@@ -1,5 +1,5 @@
 // Racet: tre varv, gasen är alltid i botten
-import { Game, rnd, pick, R, R1, sec, clamp } from './base.js';
+import { Game, rnd, pick, R, R1, sec, ord, clamp } from './base.js';
 const TRACKS = [
   [[250, 200], [650, 170], [900, 300], [1180, 180], [1430, 270], [1440, 560], [1230, 740], [930, 620], [660, 770], [300, 750], [170, 480]],
   [[230, 230], [560, 190], [700, 420], [900, 460], [1000, 210], [1370, 190], [1450, 470], [1300, 750], [900, 760], [560, 700], [240, 770], [160, 500]],
@@ -56,7 +56,7 @@ export default class Race extends Game {
       if (bd > HALF + 70) c.lost += dt; else c.lost = 0;
       if (bd > HALF + 130 || c.lost > 1.6) { const p = this.tr[c.k]; c.x = p[0]; c.y = p[1]; c.a = this.dir(c.k); c.v = 60; c.lost = 0; this.ev('pop', { x: R(c.x), y: R(c.y) }); }
       if (c.bst <= 0) for (const b of this.boosts) if (Math.hypot(b[0] - c.x, b[1] - c.y) < 44) { c.bst = 0.9; this.ev('boost', { x: R(c.x), y: R(c.y) }); }
-      if (!c.done && c.prog >= LAPS * N) { c.done = ++this.fin; this.scores[i] = 1e6 - this.t; this.notes[i] = sec(this.t); this.ev('goal', { x: R(c.x), y: R(c.y), i }); this.pad(i, { type: 'msg', tone: 'good', big: `${c.done}:a i mål!`, text: 'Hejdundrande kört.' }); if (this.fin === 1) this.limit = Math.min(this.limit, this.t + 18); if (this.fin === this.n) this.end(); }
+      if (!c.done && c.prog >= LAPS * N) { c.done = ++this.fin; this.scores[i] = 1e6 - this.t; this.notes[i] = sec(this.t); this.ev('goal', { x: R(c.x), y: R(c.y), i }); this.pad(i, { type: 'msg', tone: 'good', big: `${ord(c.done)} i mål!`, text: 'Hejdundrande kört.' }); if (this.fin === 1) this.limit = Math.min(this.limit, this.t + 18); if (this.fin === this.n) this.end(); }
     });
     for (let i = 0; i < this.n; i++) for (let j = i + 1; j < this.n; j++) { const p = this.c[i], q = this.c[j], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy); if (d > 0.1 && d < 40) { const o = (40 - d) / 2 * 0.6; p.x -= dx / d * o; p.y -= dy / d * o; q.x += dx / d * o; q.y += dy / d * o; } }
   }

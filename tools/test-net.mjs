@@ -16,7 +16,7 @@ const SPEED = 12, srv = http.createServer(), io = new Server(srv, { maxHttpBuffe
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (c, m) => { if (!c) throw new Error(m); };
 const call = (s, e, d = {}) => s.timeout(4000).emitWithAck(e, d);
 await new Promise((r) => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}`, socks = [];
-const join = async (cid, ev, d) => { const s = connect(url, { transports: ['websocket'], forceNew: true }); socks.push(s); s.st = {}; s.on('scene', (x) => { s.scene = x; }); s.on('room', (x) => { s.room = x; }); s.on('pad', (p) => { s.pad = p; }); s.on('s', () => { const n = Date.now(); if (s.snaps) s.gap = Math.max(s.gap || 0, n - s.last); s.last = n; s.snaps = (s.snaps || 0) + 1; }); s.on('hb', (cb) => cb()); const r = await call(s, ev, { cid, name: 'Test' + cid, ...d }); return [s, r]; };
+const join = async (cid, ev, d) => { const s = connect(url, { transports: ['websocket'], forceNew: true }); socks.push(s); s.st = {}; s.on('scene', (x) => { s.scene = x; }); s.on('room', (x) => { s.room = x; }); s.on('pad', (p) => { s.pad = p; }); s.on('s', (x) => { if (x.me) s.own = (s.own || 0) + 1; if (x.ev) s.evs = (s.evs || 0) + 1; const n = Date.now(); if (s.snaps) s.gap = Math.max(s.gap || 0, n - s.last); s.last = n; s.snaps = (s.snaps || 0) + 1; }); s.on('hb', (cb) => cb()); const r = await call(s, ev, { cid, name: 'Test' + cid, ...d }); return [s, r]; };
 const junk = [null, undefined, NaN, 'x', -1, 1e9, {}, [], { s: 'x' }, { s: [[1, 2], null, [9, 9, 'a', {}]] }, '<b>hej</b>'.repeat(50), 0, 1, 2, 3];
 const play = (s) => { const p = s.pad; if (!p) return; const r = Math.random; s.emit('m', { x: r() * 2 - 1, y: r() * 2 - 1 }); s.emit('b', { d: r() < 0.5 }); if (r() < 0.05) { s.emit('a', { v: junk[Math.floor(r() * junk.length)] }); s.emit('m', junk[Math.floor(r() * junk.length)]); } if (p.type === 'choice') s.emit('a', { v: Math.floor(r() * p.opts.length) }); if (p.type === 'number') s.emit('a', { v: 20 }); };
 try {
@@ -30,7 +30,7 @@ try {
   // Utan TV: alla mobiler visar spelet även om en TV är ansluten
   host.emit('set', { tv: false }); await wait(80); ok(host.room.tv === 0 && P[5].scene.watch === true, 'utan TV ska alla se spelet'); host.emit('set', { tv: true }); await wait(80); ok(host.room.tv === 1 && P[5].scene.watch === false, 'med TV är mobilen handkontroll i lobbyn');
   for (const g of CATALOG.filter((_, i) => i % PARTS === PART - 1)) {
-    ok((await call(host, 'start', { id: g.id })).ok, 'start ' + g.id); await wait(60); ok(tv.scene.ph === 'intro' && tv.scene.id === g.id, 'intro ' + g.id); tv.snaps = P[1].snaps = 0; tv.gap = 0; P.forEach((s) => s.emit('ready', {}));
+    ok((await call(host, 'start', { id: g.id })).ok, 'start ' + g.id); await wait(60); ok(tv.scene.ph === 'intro' && tv.scene.id === g.id, 'intro ' + g.id); tv.snaps = P[1].snaps = P[1].own = 0; tv.gap = 0; P.forEach((s) => s.emit('ready', {}));
     const t0 = Date.now(); let re = false;
     while (host.scene.ph !== 'final') {
       if (host.scene.ph === 'play') P.forEach(play); await wait(25);
@@ -38,7 +38,7 @@ try {
       if (host.scene.ph === 'result' && host.scene.rows) ok(host.scene.rows.length === 32 && host.scene.rows.every((x) => x.pts >= 10 && x.note), 'resultat ' + g.id); if (host.scene.ph === 'result' && host.scene.rows) { const w = host.scene.rows.filter((x) => x.place === 1); ok(g.team ? w.length < 32 && new Set(w.map((x) => x.note.split(' ·')[0])).size === 1 : w.length === 1, `en tydlig vinnare i ${g.id}, inte ${w.length}`); }
       ok(Date.now() - t0 < 40000, g.id + ' hänger sig');
     }
-    ok(tv.snaps > 5, 'TV:n fick bilder i ' + g.id); ok(tv.gap < 900, `TV-bilden stod still ${tv.gap} ms i ${g.id}`); ok(!!P[1].snaps === !!GAMES[g.id].meta.near, `mobilen ska ${GAMES[g.id].meta.near ? '' : 'inte '}få närbilden i ${g.id}`); console.log('  ' + g.id.padEnd(11), ((Date.now() - t0) / 1000).toFixed(1) + ' s', tv.snaps + ' bilder, längsta glapp ' + tv.gap + ' ms');
+    ok(tv.snaps > 5, 'TV:n fick bilder i ' + g.id); ok(tv.gap < 900, `TV-bilden stod still ${tv.gap} ms i ${g.id}`); ok(!!P[1].snaps === !!GAMES[g.id].meta.near, `mobilen ska ${GAMES[g.id].meta.near ? '' : 'inte '}få närbilden i ${g.id}`); ok(!!P[1].own === (!!GAMES[g.id].meta.near && !!GAMES[g.id].prototype.selfRules.call({})), `mobilen ska ${P[1].own ? 'inte ' : ''}få sin egen figur i ${g.id}`); console.log('  ' + g.id.padEnd(11), ((Date.now() - t0) / 1000).toFixed(1) + ' s', tv.snaps + ' bilder, längsta glapp ' + tv.gap + ' ms');
   }
   if (PART < PARTS) process.exit(0);
   // En hel match med omröstning

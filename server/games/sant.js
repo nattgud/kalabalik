@@ -6,6 +6,7 @@ let deck = [];
 export default class Sant extends Survival(Arena) {
   static meta = { id: 'sant', name: 'Sant eller bluff', rule: 'Är det sant? Spring till rätt sida, för på den andra öppnas golvet!', cat: 'quiz', pad: 'stick', min: 2, rot: 'bredd', level: 1 };
   constructor(s) { super(s); this.limit = 600; this.arena(); this.box[1] = R(250 * this.k); this.speed = R(430 * this.k ** 0.7); this.bounce = 0.4; this.lives = s.map(() => (this.n <= 4 ? 3 : 2)); this.r = 0; if (deck.length < MAX) deck = shuffle(SANT); this.qs = deck.splice(0, MAX); this.spread(this.W * 0.27, this.box[1] + 30, this.W * 0.73, this.box[3] - 20); this.next(); }
+  renew() { if (!deck.length) deck = shuffle(SANT).filter((x) => !this.qs.some((y) => y[0] === x[0])); this.qs[this.r] = deck.pop(); }
   next() {
     if (this.r >= MAX) return this.end();
     [this.q, this.k] = this.qs[this.r++]; this.st = 'run'; this.until = this.t + (this.r === 1 ? 9 : 8);

@@ -33,7 +33,8 @@ export function sfx(n, gap = 45) { const t = performance.now(); if (!S[n] || t -
 
 // Musik: låtarna finns i music.js. Tonarten slumpas så att samma låt inte låter likadant varje gång.
 let key = 0, rush = false;
-export function music(k) { if (k === wantMusic) return; wantMusic = k; stepN = 0; rush = false; key = Math.floor(Math.random() * 5) - 2; clearInterval(timer); timer = 0; if (!k) return; nextT = 0; timer = setInterval(beat, 60); }
+export function music(k) { hush(false); if (k === wantMusic) return; wantMusic = k; stepN = 0; rush = false; key = Math.floor(Math.random() * 5) - 2; clearInterval(timer); timer = 0; if (!k) return; nextT = 0; timer = setInterval(beat, 60); }
+let quiet = false; export function hush(v) { if (v === quiet || !mus) return; quiet = v; mus.gain.setTargetAtTime(v ? 0 : 0.4, ac.currentTime, 0.015); } // Hela havet stormar: musiken tystnar tvärt
 export const hurry = (on) => { rush = on; }; // sista sekunderna: snabbare, men i samma tonart
 function beat() {
   if (!ac || ac.state !== 'running' || muted || document.hidden) { nextT = 0; return; }

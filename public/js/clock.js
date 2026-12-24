@@ -23,8 +23,7 @@ export function between(b, T, keys, mix) {
   if (a.T >= T) return a;
   if (z) { k = (T - a.T) / (z.T - a.T); out = { ...a }; } else { if (!i || a.T - b[i - 1].T > 150) return a; z = a; a = b[i - 1]; k = 1 + Math.min(110, T - z.T) / (z.T - a.T); out = { ...z }; }
   for (const key of keys) {
-    const A = a[key], Z = z[key]; if (!A || !Z || (Array.isArray(A) && typeof A[0] === 'number')) continue; // bara tal: inga figurer att flytta
-    const f = (p, q) => (!p || !q ? (k > 1 ? q : p) : mix(p, q, k, key));
+    const A = a[key], Z = z[key]; if (!A || !Z) continue; const f = (p, q) => (!Array.isArray(p) || !Array.isArray(q) ? (k > 1 ? q : p) : mix(p, q, k, key));
     if (Array.isArray(A)) out[key] = (k > 1 ? Z : A).map((_, j) => f(A[j], Z[j])); else { out[key] = {}; for (const id in k > 1 ? Z : A) out[key][id] = f(A[id], Z[id]); }
   }
   return out;

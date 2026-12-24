@@ -7,9 +7,19 @@ const COLORS = 16, HATS = 16; // samma antal som i public/js/art.js
 const LETTERS = 'ABCDEFGHJKLMNPRSTUVXYZ';
 const FORGET_MS = 120000;
 const CLOSE_MS = 20000; // så länge väntar en pågående match på att någon ska hinna tillbaka (tappat nät, omladdad sida)
+const TV_LAG = 1.5; // så många sekunder får TV:ns bild stå still innan spelet pausas
+const TV_WAIT = 4000; // så länge väntar vi på TV:n innan mobilerna visar spelet
 const BOT_NAMES = ['Bosse', 'Gunnel', 'Plåt-Nisse', 'Robban', 'Skruvis', 'Maja-Bot', 'Kugge', 'Mutter', 'Blecka', 'Surr', 'Pling', 'Dator-Doris', 'Volt', 'Fjäder', 'Klirr', 'Gnista', 'Sladden', 'Knappen', 'Bult', 'Tuta', 'Pixel', 'Glitch', 'Bettan', 'Roffe', 'Moj', 'Snurran', 'Krafs', 'Bip', 'Bop', 'Tickan', 'Rost', 'Lampan'];
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const fin = (v) => (Number.isFinite(+v) ? +v : 0);
+
+// En färdig WebSocket-ram i ett stycke. Då blir det en enkel skrivning per skärm (utan den skickar ws huvud och innehåll var för sig).
+// Socket.IO gör likadant i sina egna utskick. Går klienten på polling används texten i stället.
+const frame = (text) => {
+  const n = Buffer.byteLength(text) + 1, h = n < 126 ? 2 : n < 65536 ? 4 : 10, b = Buffer.allocUnsafe(h + n);
+  b[0] = 0x81; if (h === 2) b[1] = n; else if (h === 4) { b[1] = 126; b.writeUInt16BE(n, 2); } else { b[1] = 127; b.writeBigUInt64BE(BigInt(n), 2); }
+  b[h] = 52; b.write(text, h + 1); return [b]; // 52 = '4', meddelande i Engine.IO:s protokoll
+};
 
 let nextId = 1;
 
@@ -25,7 +35,7 @@ class Room {
     this.timer = null; this.loop = null; this.game = null;
     this.emptyAt = Date.now();
   }
-  get tv() { return this.settings.tv ? this.tvs.size : 0; } // värden har valt att spela utan TV: då visar alla mobiler spelet
+  get tv() { return this.settings.tv ? [...this.tvs].filter((t) => !t.data.stuck).length : 0; } // värden har valt att spela utan TV: då visar alla mobiler spelet
   get humans() { return this.players.filter((p) => !p.bot && p.on); }
   get active() { return this.players.filter((p) => p.bot || p.on); }
 
@@ -40,7 +50,7 @@ class Room {
       if (w === p.watching) continue;
       p.watching = w;
       if (w) p.sock.join(room); else p.sock.leave(room);
-      if (send) this.sendScene(p.sock, p);
+      if (send) { this.sendScene(p.sock, p); this.sendPad(p); } // mobilen börjar om med en tom handkontroll när vyn byts
     }
   }
 
@@ -76,8 +86,6 @@ class Room {
     if (!this.host || !this.players.includes(this.host) || !this.host.on) this.host = this.host?.on ? this.host : p;
     this.sendRoom();
     this.syncViewers();
-    const seat = this.game?.seats.findIndex((s) => s.p === p) ?? -1;
-    if (seat >= 0 && this.game.pads[seat]) sock.emit('pad', this.game.pads[seat]);
     return { ok: true, code: this.code, id: p.id };
   }
   leave(p, gone) {
@@ -105,8 +113,43 @@ class Room {
     this.host = this.humans[0] || null;
     this.sendRoom();
   }
-  addTv(sock) { this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
-  removeTv(sock) { if (!this.tvs.delete(sock)) return; sock.data.tv = null; sock.leave(this.code); sock.leave(this.code + ':v'); this.syncViewers(); this.sendRoom(); }
+  sendPad(p) { const i = this.game?.seats.findIndex((s) => s.p === p) ?? -1; if (i >= 0 && this.game.pads[i]) p.sock.emit('pad', this.game.pads[i]); }
+  // En TV som kommer mitt i ett spel tar över först i nästa skärm, så att mobilerna inte blir svarta mitt i
+  addTv(sock) { sock.data.stuck = this.scene.ph === 'play'; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
+  removeTv(sock) {
+    if (!this.tvs.has(sock)) return; const had = this.tv, blind = this.tvLag(sock);
+    this.tvs.delete(sock); sock.data.tv = null; sock.leave(this.code); sock.leave(this.code + ':v'); this.sendRoom(); this.syncViewers();
+    if (had && !this.tv && this.pause(blind)) this.resume();
+  }
+  // TV:n skickar 'seen' tre gånger i sekunden med tiden på bilden den senast ritade. Så här många sekunder efter är den.
+  tvLag({ data: d }) { return this.game && d.seen ? (this.clock() - (d.seen.g === this.game ? d.seen.T / 1000 : 0)) / this.lobby.speed : 0; }
+  // Står TV-bilden still pausas spelet direkt. Kommer den igång räknar vi ner och fortsätter, annars visar mobilerna resten av minispelet.
+  checkTvs() {
+    if (this.scene.ph === 'lobby' || this.scene.ph === 'final') { if (this.freeTvs()) { this.sendRoom(); this.syncViewers(); } return; }
+    if (this.scene.ph !== 'play' || !this.game) return;
+    const live = (this.settings.tv ? [...this.tvs] : []).filter((t) => !t.data.stuck), late = live.filter((t) => this.tvLag(t) > (this.halt ? 0.8 : TV_LAG));
+    if (late.length && !this.halt) { console.warn(`TV:n i rum ${this.code} hänger inte med i ${this.scene.id}`); if (!this.pause(Math.max(...late.map((t) => this.tvLag(t))))) return; }
+    if (!this.halt) return;
+    this.game.hold = 3;
+    if (!late.length) return this.resume();
+    if (this.halts <= 2 && Date.now() - this.halt < TV_WAIT) return; // hänger den sig gång på gång väntar vi inte mer
+    for (const t of late) t.data.stuck = true; this.sendRoom(); this.syncViewers(); this.resume();
+  }
+  pause(blind) {
+    const g = this.game; if (!g || g.t === 0) return false; if (this.halt) return true;
+    try { this.again = g.redo(blind); } catch (e) { this.crash(this.scene.id, e); return false; } if (g.over) return false;
+    if (this.again) { // ny bana, nya bilder
+      for (const p of this.players) {
+        if (!p.sock) continue; const val = g.pads[g.seats.findIndex((x) => x.p === p)]?.type === 'choice';
+        if (val) p.sock.emit('pad', null); // annars behåller mobilen knapparna från frågan före pausen
+        if (p.watching) this.sendScene(p.sock, p); if (p.watching || val) this.sendPad(p);
+      }
+      for (const t of this.tvs) this.sendScene(t);
+    }
+    this.halt = Date.now(); this.halts++; g.hold = 3; this.io.to(this.code).emit('paus', { on: 1 }); return true;
+  }
+  resume() { this.halt = 0; this.game.hold = 3; this.game.ev('say', { t: this.again ? 'Omgången börjar om!' : 'Vi fortsätter!' }); this.io.to(this.code).emit('paus', { on: 0, again: this.again }); }
+  freeTvs() { let n = 0; for (const { data: d } of this.tvs) if (d.stuck && (!d.seen || Date.now() - d.seen.at < 3000)) { d.stuck = false; n++; } return n; }
   addBot() {
     if (this.players.length >= MAX) return;
     const name = pick(BOT_NAMES.filter((n) => !this.players.some((p) => p.name === n))) || 'Bot';
@@ -121,24 +164,25 @@ class Room {
     };
   }
   sendRoom() { this.io.to(this.code).emit('room', this.info()); }
-  sceneFor(sock, p) {
+  sceneFor(watch) {
     const s = { ...this.scene };
     if (s.until) s.left = Math.max(0, s.until - Date.now());
     delete s.until;
-    if (this.game && s.ph === 'play') { s.init = this.game.init(); s.wh = [this.game.W, this.game.H]; s.snap = this.fullSnap(); s.own = this.game.selfRules(); }
-    if (p) s.watch = this.watches(p);
-    return s;
+    if (watch && this.game && s.ph === 'play') { s.init = this.game.init(); s.wh = [this.game.W, this.game.H]; s.snap = this.fullSnap(); s.own = this.game.selfRules(); }
+    return { ...s, watch };
   }
-  sendScene(sock, p) { sock.emit('scene', this.sceneFor(sock, p)); }
+  sendScene(sock, p) { sock.emit('scene', this.sceneFor(p ? this.watches(p) : true)); }
   setScene(sc, ms) {
     this.scene = { ...sc, until: ms ? Date.now() + ms : 0 };
     this.sendRoom();
     this.syncViewers(false);
-    for (const p of this.players) if (p.sock) this.sendScene(p.sock, p);
-    for (const t of this.tvs) this.sendScene(t);
+    // Två utskick i stället för ett per spelare. Banan och läget är stora och behövs bara där spelet visas.
+    this.io.to(this.code + ':v').emit('scene', this.sceneFor(true));
+    this.io.to(this.code).except(this.code + ':v').emit('scene', this.sceneFor(false));
   }
-  after(ms, f) { clearTimeout(this.timer); this.timer = setTimeout(f, ms / this.lobby.speed); }
-  stop() { clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; }
+  // Ett fel här får aldrig stoppa servern, för där spelar även andra rum
+  after(ms, f) { clearTimeout(this.timer); this.timer = setTimeout(() => { try { f(); } catch (e) { console.error(`Fel i rum ${this.code}:`, e); if (this.lobby.strict) throw e; this.toLobby(); } }, ms / this.lobby.speed); }
+  stop() { this.duel = null; clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.halt = this.halts = 0; this.freeTvs(); }
 
   // ---------- Matchen ----------
   eligible() { const n = this.active.length; return CATALOG.filter((g) => !this.settings.off.includes(g.id) && n >= g.min); }
@@ -209,7 +253,7 @@ class Room {
 
   // duel = { players, done(vinnaren) }: de som ligger lika i toppen gör upp om vinsten
   play(id, duel) {
-    this.stop();
+    this.stop(); this.duel = duel || null;
     const roster = duel ? duel.players : shuffle(this.active);
     if (roster.length < 2) return this.final();
     const G = GAMES[id];
@@ -217,38 +261,60 @@ class Room {
       rtt: () => p.rtt || 60 }));
     try { this.game = new G(seats); } catch (e) { return this.crash(id, e); }
     const g = this.game;
-    let count = G.meta.count ?? (roster.length > 12 ? 4.6 : 3.4), ending = 0, last = Date.now(), acc = 0, clock = 0;
+    let count = G.meta.count ?? (roster.length > 12 ? 4.6 : 3.4), ending = 0, last = performance.now(), acc = 0, clock = 0;
     this.clock = () => clock;
-    this.setScene({ ph: 'play', id, duel: duel ? 1 : 0, seats: roster.map((p) => ({ id: p.id, name: p.name, c: p.c, h: p.h })), count, round: this.round, rounds: this.rounds });
-    this.flush(g);
-    this.loop = setInterval(() => {
-      const now = Date.now();
+    this.seat = new Map(roster.map((p, i) => [p, i])); this.sig = null;
+    try {
+      this.setScene({ ph: 'play', id, duel: duel ? 1 : 0, seats: roster.map((p) => ({ id: p.id, name: p.name, c: p.c, h: p.h })), count, round: this.round, rounds: this.rounds });
+      this.flush(g);
+    } catch (e) { return this.crash(id, e); }
+    // Väcks en gång per steg, på utsatt tid. Då kommer bilderna jämnt, och servern vaknar inte i onödan.
+    const every = 1000 * TICK / this.lobby.speed; let due = last;
+    const beat = () => {
+      const now = performance.now();
+      due = Math.max(due + every, now); this.loop = setTimeout(beat, Math.ceil(due - now));
       acc += Math.min(0.25, (now - last) / 1000) * this.lobby.speed; last = now;
       let ran = false;
       try {
-        while (acc >= TICK) {
+        while (acc >= TICK - 0.001) {
           acc -= TICK; clock += TICK; ran = true;
           if (count > 0) { count -= TICK; continue; }
           if (!g.over) { g.step(TICK); if (g.over) { ending = 2.4; this.io.to(this.code).emit('over'); } } else ending -= TICK;
         }
         if (!ran) return;
-        // Bilden först: den är volatile och kastas om ledningen redan är upptagen med händelser
-        this.io.to(this.code + ':v').volatile.emit('s', this.fullSnap());
-        // Var och en får sin egen figurs exakta läge, för direkt styrning på mobilen
-        if (g.selfRules()) g.seats.forEach((q, i) => { if (q.p.sock && q.p.watching) q.p.sock.volatile.emit('me', { T: Math.round(clock * 1000), q: q.q || 0, s: g.selfAt(i), h: count > 0 || g.hold > 0 || g.over ? 1 : 0 }); });
+        // Sparläge: varannan bild. Mobilerna fyller i mellan dem, och det som hänt följer med nästa.
+        if (!this.lobby.busy || (this.skip = !this.skip) === false) this.picture(g, count > 0 || g.hold > 0 || g.over);
         this.flush(g);
       } catch (e) { return this.crash(id, e); }
-      if (g.over && ending <= 0) { if (duel) { this.stop(); duel.done(g.seats[g.scores.indexOf(Math.max(...g.scores))].p); } else this.result(id, g); }
-    }, 1000 / 60);
+      if (g.over && ending <= 0) try { if (duel) { this.stop(); duel.done(g.seats[g.scores.indexOf(Math.max(...g.scores))].p); } else this.result(id, g); } catch (e) { this.crash(id, e); }
+    };
+    this.loop = setTimeout(beat, every);
   }
-  fullSnap() { const g = this.game; return { ...g.snap(), T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10, W: g.hold > 0 ? Math.ceil(g.hold) : 0 }; }
+  fullSnap(snap = this.game.snap()) { const g = this.game; return { ...snap, T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10, W: g.hold > 0 ? Math.ceil(g.hold) : 0 }; }
+  // Bilden till alla som ser spelet. Att skriva till nätet är det dyraste servern gör, så allt går i ett enda meddelande per skärm:
+  // läget, det som hänt (ev) och på mobilen den egna figurens exakta läge (me), för direkt styrning.
+  // Är ledningen upptagen kastas bilden, men aldrig det som hänt.
+  picture(g, still) {
+    const own = !!g.selfRules(), snap = g.snap(), now = performance.now();
+    // Frågor och liknande där inget rör sig: samma bild skickas bara tio gånger i sekunden
+    if (!own && !g.events.length) { const { left, ...rest } = snap, sig = JSON.stringify(rest) + Math.ceil(g.hold); if (sig === this.sig && now - this.sigAt < 90) return; this.sig = sig; this.sigAt = now; }
+    const list = g.events.length ? JSON.stringify(g.events.splice(0)) : '';
+    const base = '2["s",' + JSON.stringify(this.fullSnap(snap)).slice(0, -1) + (list && ',"ev":' + list); // 2 = händelse i Socket.IO:s protokoll
+    const put = (sock, me) => { const c = sock.conn; if (c.transport.writable) { const m = base + me + '}]'; c.write(m, { wsPreEncodedFrame: frame(m) }); } else if (list) c.write('2["ev",' + list + ']'); };
+    for (const t of this.tvs) put(t, '');
+    for (const p of this.players) {
+      if (!p.sock || !p.watching) continue; const i = own ? this.seat.get(p) : undefined;
+      put(p.sock, i === undefined ? '' : ',"me":' + JSON.stringify({ q: g.seats[i].q || 0, s: g.selfAt(i), h: still ? 1 : 0 }));
+    }
+  }
   flush(g) {
-    if (g.events.length) { this.io.to(this.code + ':v').emit('ev', g.events.splice(0)); }
     for (const [i, pad] of g.padOut) g.seats[i].p.sock?.emit('pad', pad);
     g.padOut.clear();
   }
   // Ett fel i ett minispel ska aldrig stoppa festen
-  crash(id, e) { console.error(`Fel i minispelet ${id}:`, e); if (this.lobby.strict) throw e; this.stop(); this.after(300, () => this.next()); }
+  crash(id, e) { console.error(`Fel i minispelet ${id}:`, e); if (this.lobby.strict) throw e; const { duel } = this; this.stop(); this.duel = duel; this.after(300, () => this.pass()); }
+  // Vidare till nästa. Ett avgörande som hoppas över lottas, så att poängen räknas och matchen får en vinnare.
+  pass() { const { duel } = this; if (!duel) return this.next(); this.stop(); duel.done(pick(duel.players)); }
 
   // Placering → poäng: ettan får 100, sista plats 10. Det finns alltid exakt en vinnare (eller ett vinnande lag). Sista rundan ger dubbelt.
   result(id, g) {
@@ -279,6 +345,10 @@ export class Lobby {
   constructor(io, { speed = 1, strict = false } = {}) {
     this.io = io; this.rooms = new Map(); this.speed = speed; this.strict = strict;
     io.on('connection', (s) => this.connect(s));
+    // Hur stor del av tiden arbetar servern? Nära taket går den över till sparläge i stället för att hacka för alla.
+    this.load = 0; this.busy = false; let was = performance.eventLoopUtilization();
+    this.gauge = setInterval(() => { const now = performance.eventLoopUtilization(); this.load = performance.eventLoopUtilization(now, was).utilization; was = now; this.busy = this.load > (this.busy ? 0.35 : 0.75); }, 1000);
+    this.gauge.unref();
     this.sweep = setInterval(() => {
       for (const [code, r] of this.rooms) {
         if (r.humans.length || r.tvs.size) { r.emptyAt = 0; continue; }
@@ -288,6 +358,7 @@ export class Lobby {
       for (const s of io.sockets.sockets.values()) if (s.data.p) { const t = Date.now(); s.timeout(4000).emit('hb', (e) => { const p = s.data.p; if (!e && p) p.rtt = p.rtt * 0.6 + (Date.now() - t) * 0.4; }); }
     }, 3000);
     this.sweep.unref();
+    this.watch = setInterval(() => { for (const r of this.rooms.values()) if (r.tvs.size) try { r.checkTvs(); } catch (e) { console.error(`TV:n i rum ${r.code}:`, e); if (strict) throw e; } }, 200); this.watch.unref();
   }
   create() {
     if (this.rooms.size > 500) return null;
@@ -308,8 +379,9 @@ export class Lobby {
     on('create', (d) => { quit(true); const r = this.create(); return r ? r.join(s, d) : { ok: false, error: 'Servern är full just nu.' }; });
     on('join', (d) => { const r = this.find(d.code); if (!r) return { ok: false, error: 'Det finns inget rum med den koden.' }; if (s.data.room !== r) quit(true); return r.join(s, d); });
     on('tv', (d) => { quit(true); const r = this.find(d.code) || this.create(); if (!r) return { ok: false, error: 'Servern är full just nu.' }; r.addTv(s); return { ok: true, code: r.code }; });
+    on('seen', (d) => { const r = s.data.tv; if (r) s.data.seen = { T: clamp(fin(d.T), 0, ((r.game && r.clock?.()) || 0) * 1000), g: r.game, at: Date.now() }; });
     on('leave', () => quit(true));
-    s.on('disconnect', () => quit(false));
+    s.on('disconnect', () => { try { quit(false); } catch (e) { console.error('disconnect', e); } });
 
     on('look', (d) => {
       const { room, p } = s.data; if (!p) return;
@@ -342,7 +414,7 @@ export class Lobby {
       if (p.bot) { r.players = r.players.filter((q) => q !== p); r.sendRoom(); } else r.leave(p, true);
     }));
     on('start', host((r, d) => (['lobby', 'final'].includes(r.scene.ph) ? r.start(GAMES[d.id] ? d.id : null) : { ok: false })));
-    on('skip', host((r) => { if (r.scene.ph === 'intro') r.play(r.scene.id); else if (r.scene.ph === 'vote') r.closeVote(); else if (['play', 'result'].includes(r.scene.ph)) r.next(); }));
+    on('skip', host((r) => { if (r.scene.ph === 'intro') r.play(r.scene.id); else if (r.scene.ph === 'vote') r.closeVote(); else if (['play', 'result'].includes(r.scene.ph)) r.pass(); }));
     on('stop', host((r) => { if (r.scene.ph === 'final' || !r.scene.ph) r.toLobby(); else if (r.scene.ph !== 'lobby') (r.players.some((p) => p.total) ? r.final() : r.toLobby()); }));
     on('lobby', host((r) => r.toLobby()));
     // "Var är jag?" på handkontrollen: figuren blinkar på TV:n
@@ -357,11 +429,11 @@ export class Lobby {
     });
 
     // Inmatning i spelet
-    const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over || g.t === 0) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
+    const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
     // Hur gammal var bilden som spelaren såg vid trycket? T är tiden på mobilens bild.
-    const aged = (f) => seat((g, i, d) => { if (g.hold > 0 && d.d !== 0) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000; g.seats[i].age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; f(g, i, d); });
+    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000; g.seats[i].age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; f(g, i, d); });
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
-    s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) { g.seats[i].q = d.q | 0; mv(g, i, d); } } });
+    s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { g.seats[i].q = d.q | 0; mv(g, i, d); } catch (e) { console.error('Inmatning:', e); } } });
     const btn = aged((g, i, d) => g.btn(i, !!d.d)), mark = seat((g, i, d) => { if (Number.isInteger(d.q)) g.seats[i].q = d.q; }); on('b', (d) => { mark(d); btn(d); });
     on('a', aged((g, i, d) => g.answer(i, d.v, d.k)));
   }
