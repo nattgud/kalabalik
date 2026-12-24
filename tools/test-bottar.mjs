@@ -22,6 +22,11 @@ const M = {
   flaxa: ['s kvar i luften', (g) => g.alive.map((a, i) => (a ? g.t : g.outT[i] / 30))],
   hopprep: ['varv per omgång', (g) => [g.laps / g.round], (g) => { if (g.count > (g.was || 0)) g.laps = (g.laps || 0) + 1; g.was = g.count; }],
   kurva: ['s per omgång', (g) => [g.t / g.rounds]],
+  curling: ['poäng per omgång', (g) => g.pts.map((p) => p / 4)],
+  fiske: ['kg fisk', (g) => g.scores],
+  kopparna: ['rätt av 6', (g) => g.ok],
+  lianen: ['s i mål', (g) => g.p.map((p, i) => (p.end ? 1e6 - g.scores[i] : 75))],
+  mane: ['landningar av 5', (g) => g.land],
 };
 console.log('spel'.padEnd(11), 'mått'.padEnd(17), SK.map((s) => ('skicklighet ' + s).padStart(16)).join(''));
 for (const id in M) {

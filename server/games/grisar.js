@@ -28,7 +28,7 @@ export default class Grisar extends Arena {
     if (!g) return this.go(i, this.mx, this.my, 0.5);
     // Ställ dig bakom grisen, sett från pölen, och gå runt den om du står på fel sida
     const dx = g.x - pen.x, dy = g.y - pen.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, rx = b.x - g.x, ry = b.y - g.y, along = rx * ux + ry * uy, side = ry * ux - rx * uy;
-    if (along < 40) { const s = side >= 0 ? 1 : -1; this.go(i, g.x + ux * 130 - uy * s * 235, g.y + uy * 130 + ux * s * 235, 0.7 + sk * 0.3); } else { this.go(i, g.x + ux * 85, g.y + uy * 85, 0.6 + sk * 0.4); if (Math.abs(side) < along * 0.5 && along < 260 && Math.random() < sk * 0.35) this.btn(i, true); }
+    if (along < 40) { const s = side >= 0 ? 1 : -1; this.go(i, g.x + ux * 130 - uy * s * 235, g.y + uy * 130 + ux * s * 235, 0.5 + sk * 0.5); } else { this.go(i, g.x + ux * 85, g.y + uy * 85, 0.5 + sk * 0.5); if (Math.abs(side) < along * 0.5 && along < 260 && Math.random() < sk * 0.35) this.btn(i, true); }
   }
   update(dt) {
     this.physics(dt); this.walls(); const [x0, y0, x1, y1] = this.box;

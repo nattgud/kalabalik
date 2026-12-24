@@ -71,7 +71,7 @@ export class Stage {
       if (f && chase) { // kameran sitter på bilen: banan vrids när man svänger, och bilen pekar alltid uppåt med vägen framför sig
         S.zoom = true; const a = f[2] / 57.3, o = this.turn ?? a; this.turn = o + Math.atan2(Math.sin(a - o), Math.cos(a - o)) * Math.min(1, S.dt * 9); const ahead = this.vh / 2 / z * (this.vw > this.vh * 1.25 ? 0.3 : 0.45);
         x = f[0] + Math.cos(this.turn) * ahead; y = f[1] + Math.sin(this.turn) * ahead; S.rot = -this.turn - Math.PI / 2;
-      } else if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, wide = this.vw > this.vh * 1.25, cl = (v, a, s, m) => { const lo = a - m, hi = s - a + m; return lo >= hi ? s / 2 : Math.max(lo, Math.min(hi, v)); }; if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * 7); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W, hw * (wide ? 0.5 : 0.3)); y = cl(this.cam[1], hh, H, wide ? hh * 0.5 : 0); } else z = fit;
+      } else if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, wide = this.vw > this.vh * 1.25, cl = (v, a, s, m) => { const lo = a - m, hi = s - a + m; return lo >= hi ? s / 2 : Math.max(lo, Math.min(hi, v)); }; if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * (this.g.quick || 7)); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W, hw * (wide ? 0.5 : 0.3)); y = cl(this.cam[1], hh, H, wide ? hh * 0.5 : 0); } else z = fit;
     }
     S.nk = S.zoom ? Math.max(1, Math.min(1.5, 13 / (nameSize(S.n) * z))) : S.u; S.big = S.zoom ? 1 : Math.min(1.5, 1 + (S.u - 1) * 0.45);
     S.px = perf.px = z * this.k; S.view = [x, y, z]; S.vh2 = this.vh / 2 / z;
@@ -116,6 +116,7 @@ export class Stage {
     drawn.on = true; drawn.at.clear();
     // ghost i ett spel: hur tydliga motspelarna är på mobilen (1 = helt)
     ghost.me = S.seats[S.me]; ghost.a = !TVMODE && !this.quiet && ghost.me && (this.g.noOut || S.s.p?.[S.me]?.[3] !== 1) ? this.g.ghost ?? 0.5 : 1; // den som åkt ut ser alla lika tydligt
+    ghost.mates = this.g.mates && ghost.a < 1 ? S.seats.filter((_, i) => S.init.team[i] === S.init.team[S.me]) : null;
     perf.soft = !!this.g.soft; this.g.draw(c, S); perf.soft = false; ghost.a = 1; drawn.on = false; this.aim(c); this.point(c);
     S.fx.draw(c, S.dt, S.px);
     // Svag TV: sänk upplösningen hellre än att hacka
@@ -154,7 +155,7 @@ export function tags(c, S, list) {
   for (const [i, x0, y0] of [...list].sort((a, b) => (b[0] === S.me) - (a[0] === S.me) || (S.run ? on.has(b[0]) - on.has(a[0]) || a[0] - b[0] : (a[0] + turn) % S.n - (b[0] + turn) % S.n))) {
     const x = x0 * C - y0 * D, y = x0 * D + y0 * C, t = short(S, i), w = t.length * z * 0.27 + 4, h = z * 0.5, k = on.has(i) ? 0.72 : 1;
     if (i !== S.me && used.some(([X, Y, w2]) => Math.abs(X - x) < (w + w2) * k && Math.abs(Y - y) < h * 2 * k)) { on.delete(i); continue; }
-    on.add(i); used.push([x, y, w]); if (ghost.a < 1 && i !== S.me) c.globalAlpha = 0.75; lab(c, S, t, x0, S.rot ? y0 : Math.min(y0, S.H - z * 0.6), i === S.me ? z + 4 : z, i === S.me ? '#ffe27a' : '#fff'); c.globalAlpha = 1;
+    on.add(i); used.push([x, y, w]); if (ghost.a < 1 && i !== S.me && !ghost.mates?.includes(S.seats[i])) c.globalAlpha = 0.75; lab(c, S, t, x0, S.rot ? y0 : Math.min(y0, S.H - z * 0.6), i === S.me ? z + 4 : z, i === S.me ? '#ffe27a' : '#fff'); c.globalAlpha = 1;
   }
 }
 export function me(c, S, x, y) { const b = Math.sin(S.t * 6) * 5; c.beginPath(); c.moveTo(x - 20, y - 27 + b); c.lineTo(x + 20, y - 27 + b); c.lineTo(x, y + b); c.closePath(); c.fillStyle = '#ffe27a'; c.fill(); c.strokeStyle = INK; c.lineWidth = 4; c.stroke(); }

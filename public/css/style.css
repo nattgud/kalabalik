@@ -176,3 +176,12 @@ body:not(.nostage)[data-pad=full] #pad { position: absolute; inset: 0; z-index: 
 .klar.counting .joy, .klar.counting .actbtn { opacity: .12 !important; }
 .klar.counting #h-count { opacity: .4 !important; }
 .bilder .opt img { display: block; width: 86%; height: 86%; margin: auto; object-fit: contain; pointer-events: none; }
+/* Kopparna: tryck på själva koppen */
+#pad[data-type=kopp] { flex-direction: column; justify-content: center; gap: 1em; padding: 1em; } [data-type=kopp] .whoami { display: none; } .koppar { display: flex; justify-content: center; gap: min(1em, 1.5vw); }
+.kopp { flex: 0 1 11em; min-width: 0; padding: .3em; border: 5px solid transparent; border-radius: 1.2em; background: none; opacity: .6; touch-action: none; -webkit-tap-highlight-color: transparent; } .pa .kopp, .kopp:is(.vald, .ratt) { opacity: 1; } .kopp canvas { display: block; width: 100%; height: auto; }
+.kopp b { display: inline-block; margin-top: .2em; min-width: 1.7em; background: var(--c); color: #fff; border: 4px solid var(--ink); border-radius: .5em; font: 400 1.5em/1.4 var(--disp); }
+.kopp.vald { border-color: #fff; background: rgba(255, 255, 255, .22); } .kopp.fel { border-color: #ff8a7a; background: rgba(255, 90, 67, .4); } .kopp.ratt { border-color: #7dff9a; background: rgba(125, 255, 154, .3); }
+.ctrl #pad[data-type=kopp] { padding-top: 5em; }
+body:not(.nostage) #pad[data-type=kopp] { background: none; padding: 0; pointer-events: none; } body:not(.nostage) #pad[data-type=kopp] .q, body:not(.nostage) .kopp > * { display: none; } body:not(.nostage) .kopp { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); pointer-events: auto; opacity: 1; padding: 0; }
+/* Lågt och liggande: ett långt namn radbryts i stället för att nå in i frågan */
+@media (orientation: landscape) and (max-height: 500px) { .ctrl .whoami { max-width: 11em; } .ctrl .whoami > :not(img) { min-width: 0; overflow-wrap: anywhere; } }

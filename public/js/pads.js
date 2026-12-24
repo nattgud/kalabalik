@@ -4,6 +4,7 @@ import { bild, ring } from './bild.js';
 import { sakURL } from './saker.js';
 import { sfx } from './audio.js';
 import { buzz } from './buzz.js';
+import { kopp } from './games/kopparna.js';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const svg = (d) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -18,13 +19,14 @@ export class Pads {
     addEventListener('keydown', (e) => this.key(e, true)); addEventListener('keyup', (e) => this.key(e, false));
     addEventListener('blur', () => { this.keys.clear(); this.steer(); this.press(false); });
     root.addEventListener('contextmenu', (e) => e.preventDefault());
+    if (window.ResizeObserver) new ResizeObserver(() => this.place()).observe(root); addEventListener('resize', () => this.place());
     setInterval(() => this.flush(), 40);
     setInterval(() => { const a = this.axis[0]; if (this.p?.soft && a && Math.abs(a) < 1) this.axis = [Math.sign(a) * Math.min(1, Math.abs(a) + 0.07), 0]; }, 16);
   }
   get live() { return this.p && !this.root.closest('[hidden]'); }
   key(e, d) {
     if (!this.live || e.target.matches?.('input,textarea')) return; const k = e.key.toLowerCase(), t = this.p.type;
-    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(k) && (t === 'stick' || t === 'steer')) { e.preventDefault(); if (d) this.keys.add(k); else this.keys.delete(k); this.steer(); } else if ((k === ' ' || k === 'enter' || (t === 'button' && k === 'arrowup')) && (t === 'button' || t === 'stick')) { e.preventDefault(); if (!e.repeat) this.press(d); } else if (d && !e.repeat && t === 'choice' && /^[1-9]$/.test(k)) this.root.querySelectorAll('.opt')[k - 1]?.click();
+    if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(k) && (t === 'stick' || t === 'steer')) { e.preventDefault(); if (d) this.keys.add(k); else this.keys.delete(k); this.steer(); } else if ((k === ' ' || k === 'enter' || (t === 'button' && k === 'arrowup')) && (t === 'button' || t === 'stick')) { e.preventDefault(); if (!e.repeat) this.press(d); } else if (d && !e.repeat && (t === 'choice' || t === 'kopp') && /^[1-9]$/.test(k)) this.root.querySelectorAll('.opt, .kopp')[k - 1]?.click();
   }
   steer() { const h = (...a) => a.some((k) => this.keys.has(k)); this.axis = [(h('arrowright', 'd') ? 1 : 0) - (h('arrowleft', 'a') ? 1 : 0), (h('arrowdown', 's') ? 1 : 0) - (h('arrowup', 'w') ? 1 : 0)]; this.ease(); this.knob(); this.flush(true); }
   // Racet: en kort tryckning svänger lite, håller man inne svänger bilen fullt efter en knapp fjärdedels sekund
@@ -37,9 +39,10 @@ export class Pads {
 
   show(p) {
     const old = this.p; this.p = p; this.root.dataset.type = p?.type || '';
-    document.body.dataset.pad = !p ? '' : ['stick', 'steer', 'button'].includes(p.type) ? 'over' : p.type === 'msg' ? 'msg' : p.type === 'spot' ? 'full' : 'panel';
+    document.body.dataset.pad = !p ? '' : ['stick', 'steer', 'button'].includes(p.type) ? 'over' : p.type === 'msg' ? 'msg' : p.type === 'spot' || p.type === 'kopp' ? 'full' : 'panel';
     if (p && old && p.type === old.type && p.key !== undefined && p.key === old.key && p.type === 'choice') return this.updChoice(p);
     if (p?.type === 'stick' && old?.type === 'stick' && p.key && p.key === old.key) return this.updStick(p); // byt bara knappen, så att tummen inte tappar spaken
+    if (p?.type === 'kopp' && old?.type === 'kopp' && p.key === old.key) return this.updKopp(p);
     if (p?.type === 'spot' && old?.type === 'spot' && p.key === old.key) return this.updSpot(p);
     clearInterval(this.auto); this.axis = [0, 0]; this.keys.clear(); if (this.down) { this.down = false; this.send('b', { d: 0 }); } this.flush(true); this.kn = null; this.root.innerHTML = ''; this.root.className = p?.tone ? 'tone-' + p.tone : ''; this.root.style.removeProperty('--team');
     if (!p) return; if (p.team !== undefined) this.root.style.setProperty('--team', TEAM[p.team]);
@@ -67,6 +70,24 @@ export class Pads {
     if (p.q) this.root.append((this.qe = el('p', 'q', p.q))); const g = el('div', 'opts ' + p.style); g.style.setProperty('--cols', p.cols); g.style.setProperty('--rows', Math.ceil(p.opts.length / p.cols));
     p.opts.forEach((o, i) => { const b = el('button', 'opt', p.style === 'bilder' ? undefined : o); if (p.style === 'bilder') { const m = el('img'); m.src = sakURL(o); m.alt = `Bild ${i + 1}`; m.draggable = false; b.append(m); } if (p.style.startsWith('color')) b.style.setProperty('--c', OPT[i]); b.onclick = () => { if (this.cool > performance.now()) return; buzz(); sfx('pop'); this.send('a', { v: i }); }; g.append(b); }); this.root.append(g); this.cool = 0; if (p.done) this.gone(p);
   }
+  // Kopparna: man trycker på själva koppen. Syns spelet på mobilen ligger osynliga knappar exakt ovanpå kopparna, annars ritas kopparna här.
+  kopp(p) {
+    const g = el('div', 'koppar'); this.qe = el('p', 'q', p.q); this.ks = [];
+    for (let i = 0; i < p.n; i++) {
+      const b = el('button', 'kopp'), c = el('canvas'); b.setAttribute('aria-label', `Kopp ${i + 1}`); c.width = 260; c.height = 300; const q = c.getContext('2d'); q.translate(130, 150); kopp(q); const n = el('b', '', i + 1); n.style.setProperty('--c', OPT[i]); b.append(c, n);
+      b.onpointerdown = (e) => { e.preventDefault(); this.valj(i); }; b.onclick = () => this.valj(i); g.append(b); this.ks.push(b);
+    }
+    this.root.append(this.qe, g); this.updKopp(p, true); this.place(); requestAnimationFrame(() => this.place());
+  }
+  valj(i) { const p = this.p; if (p?.type !== 'kopp' || !p.on) return; p.on = 0; buzz(); sfx('pop'); this.ks[i].classList.add('vald'); this.root.classList.remove('pa'); this.send('a', { v: i }); }
+  updKopp(p, first) {
+    this.qe.textContent = p.q; this.root.classList.toggle('pa', !!p.on); this.ks.forEach((b, i) => { b.classList.toggle('vald', i === p.val); b.classList.toggle('ratt', i === p.ratt); b.classList.toggle('fel', p.ratt !== undefined && i === p.val && i !== p.ratt); });
+    if (first) return; if (p.on) buzz(30); else if (p.ratt !== undefined) buzz(p.val === p.ratt ? 35 : [60, 40, 60]);
+  }
+  place() { // lägg knapparna där kopparna står i bilden (samma mått som på servern: at() i kopparna.js)
+    if (this.p?.type !== 'kopp' || !this.ks) return; const r = document.getElementById('cv').getBoundingClientRect(), o = this.root.getBoundingClientRect(), z = Math.min(r.width / 1600, r.height / 900), m = this.ks.length, gap = m > 4 ? 280 : 330;
+    this.ks.forEach((b, i) => { const w = gap * z, h = 340 * z; b.style.setProperty('--x', r.left - o.left + r.width / 2 + (i - (m - 1) / 2) * gap * z - w / 2 + 'px'); b.style.setProperty('--y', r.top - o.top + r.height / 2 + (390 - 450) * z - h / 2 + 'px'); b.style.setProperty('--w', w + 'px'); b.style.setProperty('--h', h + 'px'); });
+  }
   gone(p) { this.root.querySelectorAll('.opt').forEach((b) => b.classList.toggle('done', +b.textContent <= p.done)); }
   updChoice(p) { if (p.done !== undefined) this.gone(p); if (this.qe && p.q) this.qe.textContent = p.q; if (p.bad !== undefined) { const b = this.root.querySelectorAll('.opt')[p.bad]; b?.classList.add('bad'); buzz([60, 40, 60]); this.cool = performance.now() + p.cool; this.root.classList.add('frozen'); setTimeout(() => { this.root.classList.remove('frozen'); if (this.p === p && this.qe) this.qe.textContent = p.q0 || p.q; }, p.cool); } }
   // Finn fem fel: två bilder att trycka på, bredvid varandra på bredden och under varandra på höjden
@@ -93,6 +114,7 @@ Pads.prototype.steerPad = function () { const st = [0, 0]; ['left', 'right'].for
 export function padPicture(type) {
   const P = {
     stick: ['<circle cx="52" cy="50" r="30" class="a"/><circle cx="62" cy="42" r="15" class="b mv"/><circle cx="150" cy="50" r="24" class="c"/>', 'Dra för att springa. Knappen gör något extra.'], button: ['<circle cx="100" cy="50" r="36" class="c pr"/>', 'En enda stor knapp.'], steer: ['<rect x="18" y="16" width="76" height="68" rx="16" class="c"/><rect x="106" y="16" width="76" height="68" rx="16" class="c"/><path d="M66 32 46 50l20 18M134 32l20 18-20 18" class="l"/>', 'Vänster och höger.'],
+    kopp: ['<path d="M22 22h36l8 56H14ZM82 22h36l8 56H74ZM142 22h36l8 56h-52Z" class="a"/><circle cx="100" cy="52" r="15" class="c pr"/>', 'Tryck direkt på koppen.'],
     choice: ['<rect x="24" y="12" width="152" height="20" rx="8" class="c"/><rect x="24" y="40" width="152" height="20" rx="8" class="b"/><rect x="24" y="68" width="152" height="20" rx="8" class="a"/>', 'Välj ett av svaren.'], spot: ['<rect x="16" y="14" width="78" height="72" rx="10" class="a"/><rect x="106" y="14" width="78" height="72" rx="10" class="a"/><circle cx="42" cy="40" r="11" class="b"/><circle cx="132" cy="40" r="11" class="b"/><circle cx="162" cy="62" r="13" class="c pr"/>', 'Tryck på skillnaderna i bilden.'], number: ['<path d="M24 60h152" class="l"/><circle cx="96" cy="60" r="17" class="c"/>', 'Dra till din gissning.'],
   };
   const [d, t] = type === 'stick0' ? ['<circle cx="100" cy="50" r="36" class="a"/><circle cx="112" cy="40" r="17" class="b mv"/>', 'Dra för att springa.'] : P[type]; const vb = { button: '58 8 84 84', stick0: '64 14 72 72' }[type] || (type === 'stick' ? '18 14 160 72' : '14 4 172 92'); return `<svg viewBox="${vb}" aria-hidden="true">${d}</svg><span>${t}</span>`;

@@ -12,10 +12,10 @@ export default class Ankor extends Arena {
   btn(i, d) { if (d) this.doDash(i); }
   get daze() { return true; }
   bot(i, sk) {
-    const b = this.b[i], n = this.tail[i].length; if (this.home[i] && !n) this.home[i] = 0; if (n >= 3 + Math.round(sk * 5) || (n && this.left < 7) || (n > 1 && Math.random() < 0.004)) this.home[i] = 1;
+    const b = this.b[i], n = this.tail[i].length; if (this.home[i] && !n) this.home[i] = 0; if (n >= 3 + Math.round(sk * 3) || (n && this.left < 7) || (n > 1 && Math.random() < 0.004)) this.home[i] = 1;
     let to = this.home[i] ? { x: this.mx, y: this.my } : null;
-    if (!to || Math.random() < 0.3) { const e = this.nearest(i, this.d, (u) => u.own >= 0 && u.own !== i && this.safe[u.own] < this.t); if (e && e.d < 130 + sk * 160) { to = e.o; if (e.d < 120 && Math.random() < sk * 0.1) this.doDash(i); } }
-    if (!to) to = this.nearest(i, this.d, (u) => u.own < 0 && Math.random() < 0.85)?.o || { x: this.mx, y: this.my }; this.go(i, to.x, to.y, 0.65 + sk * 0.35);
+    if (!to || Math.random() < 0.05 + sk * 0.25) { const e = this.nearest(i, this.d, (u) => u.own >= 0 && u.own !== i && this.safe[u.own] < this.t); if (e && e.d < 60 + sk * 230) { to = e.o; if (e.d < 120 && Math.random() < sk * 0.1) this.doDash(i); } }
+    if (!to) to = this.nearest(i, this.d, (u) => u.own < 0 && Math.random() < 0.85)?.o || { x: this.mx, y: this.my }; this.go(i, to.x, to.y, 0.5 + sk * 0.5);
   }
   update(dt) {
     this.b.forEach((b, i) => { b.boost = 1 - Math.min(0.24, this.tail[i].length * 0.02); }); this.physics(dt); this.walls(); // lång svans gör en lite långsammare

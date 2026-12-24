@@ -8,9 +8,9 @@ export default class Kronan extends Arena {
   bot(i, sk) {
     const b = this.b[i];
     if (this.has[i]) { // fly från alla i närheten, och håll dig borta från hörnen
-      let x = (this.mx - b.x) / this.W * 1.3, y = (this.my - b.y) / this.H * 1.3; for (const o of this.b) { if (o === b) continue; const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < 420) { x += dx / d * (1 - d / 420) * 1.6; y += dy / d * (1 - d / 420) * 1.6; } } const l = Math.hypot(x, y) || 1; this.move(i, x / l * (0.7 + sk * 0.3), y / l * (0.7 + sk * 0.3)); const e = this.nearest(i, this.b); if (e && e.d < 135 && Math.random() < sk * 0.3) this.doDash(i); return;
+      let x = (this.mx - b.x) / this.W * 1.3, y = (this.my - b.y) / this.H * 1.3; for (const o of this.b) { if (o === b) continue; const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy) || 1; if (d < 420) { x += dx / d * (1 - d / 420) * 1.6; y += dy / d * (1 - d / 420) * 1.6; } } const l = Math.hypot(x, y) || 1; this.move(i, x / l * (0.55 + sk * 0.45), y / l * (0.55 + sk * 0.45)); const e = this.nearest(i, this.b); if (e && e.d < 135 && Math.random() < sk * 0.3) this.doDash(i); return;
     }
-    const e = this.nearest(i, this.krona.concat(this.b.filter((_, j) => this.has[j]))); if (!e) return; const o = e.o, f = Math.min(0.5, e.d / 700) * sk; this.go(i, o.x + (o.vx || 0) * f + rnd(-15, 15), o.y + (o.vy || 0) * f + rnd(-15, 15), 0.65 + sk * 0.35); if (e.d < 210 && Math.random() < sk * 0.14) this.doDash(i);
+    const e = this.nearest(i, this.krona.concat(this.b.filter((_, j) => this.has[j]))); if (!e) return; const o = e.o, f = Math.min(0.5, e.d / 700) * sk; this.go(i, o.x + (o.vx || 0) * f + rnd(-15, 15), o.y + (o.vy || 0) * f + rnd(-15, 15), 0.5 + sk * 0.5); if (e.d < 210 && Math.random() < sk * 0.14) this.doDash(i);
   }
   ta(i, x, y, j) { this.has[i] = 1; this.safe[i] = this.t + 1.1; this.ev('ta', { x: R(x), y: R(y), i, ...(j >= 0 && { j }) }); }
   touch(i, j) { for (const [a, b] of [[i, j], [j, i]]) if (this.has[b] && !this.has[a] && this.safe[b] <= this.t && this.ban[a] <= this.t && this.b[a].stun <= 0) { this.has[b] = 0; this.ban[b] = this.t + 0.9; this.ta(a, this.b[b].x, this.b[b].y, b); return; } } // den som blev av med kronan får vänta lite innan den kan ta tillbaka den

@@ -129,8 +129,8 @@ function bake(col, h, mood, r, face, rot, px, u = 0, v = 0) { // u, v: förskjut
   return im;
 }
 // Motspelarna på den egna mobilen: lite genomskinliga, så att den egna figuren syns tydligast. a = 1 är av (alltid på TV:n).
-export const ghost = { a: 1, me: null };
-export const fade = (who) => (ghost.a < 1 && who !== ghost.me ? ghost.a : 1);
+export const ghost = { a: 1, me: null, mates: null }; // mates: lagkamrater som ska synas helt
+export const fade = (who) => (ghost.a < 1 && who !== ghost.me && !ghost.mates?.includes(who) ? ghost.a : 1);
 // face: 1 höger, -1 vänster. sq: 1 normal, <1 hopklämd. px: skärmpixlar per enhet
 export function char(c, who, x, y, r, { face = 1, mood = 'ok', sq = 1, rot = 0, alpha = 1, px = 1, col } = {}) {
   if (drawn.on) { const o = drawn.at.get(who); if (!o || r >= o[2]) drawn.at.set(who, [x, y, r]); }

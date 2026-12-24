@@ -13,7 +13,7 @@ export default class Lianen extends Game {
   btn(i, d) { const p = this.p[i], q = this.seats[i].p; if (!d || p.md || p.end || p.t < 0.08) return; this.slapp(p, q && !q.watching ? Math.min(p.t, this.lag(i)) : 0); this.ev('hopp', { x: R(this.wx(p)), y: R(FL[p.f] + p.y), i }); } // den som bara ser TV:n får tillbaka fördröjningen
   wx(p) { return this.px(p.f, p.k) + (p.f % 2 ? -1 : 1) * (p.x + p.ox); }
   wy(p) { return FL[p.f] + p.y + p.oy; } // ox, oy: glidningen från där man greppade lianen till själva svingen
-  bot(i, sk) { const p = this.p[i]; if (p.md || p.end) return; if (p.aim === null) p.aim = rnd(0.47, 0.68) + rnd(-1, 1) * 0.17 * (1.25 - sk) + (Math.random() < 0.6 * (1.1 - sk) ? PER : 0); if (p.t % PER >= p.aim % PER && p.t >= p.aim) { p.aim = null; this.btn(i, true); } }
+  bot(i, sk) { const p = this.p[i]; if (p.md || p.end) return; if (p.aim === null) p.aim = rnd(0.47, 0.68) + rnd(-1, 1) * 0.2 * (1.25 - sk) + (Math.random() < 0.6 * (1.1 - sk) ? PER : 0); if (p.t % PER >= p.aim % PER && p.t >= p.aim) { p.aim = null; this.btn(i, true); } }
   update(dt) {
     this.p.forEach((p, i) => {
       if (p.end) return; const q = Math.exp(-dt * 8); p.ox *= q; p.oy *= q; if (p.md === 0) { p.t += dt; this.sving(p); return; } if (p.md === 2) { p.t -= dt; if (p.t <= 0) { p.md = 0; p.t = 0; this.sving(p); } return; }

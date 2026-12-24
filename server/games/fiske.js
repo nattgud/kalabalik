@@ -6,8 +6,8 @@ export const FISK = [{ kg: 1, w: 30, v: [80, 150], d: [0.12, 0.5], up: 520 }, { 
 export default class Fiske extends Game {
   static meta = { id: 'fiske', name: 'Fiskelyckan', rule: 'Håll inne för att sänka kroken, släpp för att dra upp. Störst fiskar finns djupast, men akta stövlarna!', cat: 'tajming', pad: 'button', min: 2, near: true, rot: 'bredd', level: 2 };
   constructor(s) {
-    super(s); this.limit = 55; this.botRate = [0.05, 0.1]; const k = grow(this.n); this.W = R(1600 * k); this.H = R(900 * k); this.y0 = R(262 * k); this.y1 = this.H - 40; this.lane = (this.W - 100) / this.n; this.r = Math.min(bodyR(this.n), R(this.lane * 0.44)); this.top = this.y0 + 26;
-    this.b = s.map((_, i) => ({ x: R(50 + (i + 0.5) * this.lane), y: this.top, d: 0, c: -1, kg: 0, goal: 0, wait: 0 })); this.last = s.map(() => 0); this.big = s.map(() => 0); this.f = new Map(); this.id = 0; this.want = R(9 + this.n * 0.75); this.next = 0; for (let i = 0; i < this.want; i++) this.fish(rnd(100, this.W - 100));
+    super(s); this.limit = 55; this.botRate = [0.14, 0.32]; const k = grow(this.n); this.W = R(1600 * k); this.H = R(900 * k); this.y0 = R(262 * k); this.y1 = this.H - 40; this.lane = (this.W - 100) / this.n; this.r = Math.min(bodyR(this.n), R(this.lane * 0.44)); this.top = this.y0 + 26;
+    this.b = s.map((_, i) => ({ x: R(50 + (i + 0.5) * this.lane), y: this.top, d: 0, c: -1, kg: 0, goal: 0, wait: 0, paus: 0 })); this.last = s.map(() => 0); this.big = s.map(() => 0); this.f = new Map(); this.id = 0; this.want = R(9 + this.n * 0.75); this.next = 0; for (let i = 0; i < this.want; i++) this.fish(rnd(100, this.W - 100));
     this.padAll({ type: 'button', label: 'Sänk', sub: 'Släpp för att dra upp', icon: 'drop' });
   }
   fish(x) { const q = Math.random(), k = q < 0.36 ? 0 : q < 0.62 ? 1 : q < 0.77 ? 2 : q < 0.96 ? 3 : 4, F = FISK[k], dir = Math.random() < 0.5 ? 1 : -1; this.f.set(++this.id, { x: x ?? (dir > 0 ? -90 : this.W + 90), y: this.y0 + 60 + rnd(...F.d) * (this.y1 - this.y0 - 90), v: rnd(...F.v) * dir, k }); }
@@ -15,9 +15,9 @@ export default class Fiske extends Game {
   get holds() { return true; }
   btn(i, d) { this.b[i].d = d ? 1 : 0; }
   bot(i, sk) {
-    const b = this.b[i]; if (b.c >= 0) { b.d = 0; return; }
+    const b = this.b[i]; if (b.c >= 0) { b.d = 0; b.paus = this.t + FISK[b.c].w / 60 + rnd(0.2, 3) * (1.1 - sk); return; } if (this.t < b.paus) { b.d = 0; return; } // pustar ut mellan fiskarna
     if (b.wait < this.t) { b.wait = this.t + rnd(3, 6); b.goal = this.y0 + (this.y1 - this.y0) * pick(sk > 0.35 ? [0.45, 0.6, 0.85, 0.88] : [0.3, 0.45, 0.65, 0.85]); }
-    let y = b.goal; for (const f of this.f.values()) { const t = (b.x - f.x) / f.v; if (f.k === 3 && t > -0.5 && t < 1.3 && Math.abs(f.y - b.y) < 95 && Math.random() < 0.3 + sk) y = b.y + (f.y > b.y ? -140 : 140); else if (f.k !== 3 && t > 0.1 && t < 1.4 && Math.abs(f.y - b.y) < NER * t && Math.random() < sk) y = f.y; }
+    let y = b.goal; for (const f of this.f.values()) { const t = (b.x - f.x) / f.v; if (f.k === 3 && t > -0.5 && t < 1.3 && Math.abs(f.y - b.y) < 95 && Math.random() < 0.1 + sk * 0.8) y = b.y + (f.y > b.y ? -140 : 140); else if (f.k !== 3 && t > 0.1 && t < 1.4 && Math.abs(f.y - b.y) < NER * t && Math.random() < sk * 0.7) y = f.y; }
     b.d = b.y < y ? 1 : 0;
   }
   update(dt) {

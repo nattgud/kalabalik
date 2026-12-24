@@ -6,13 +6,13 @@ const PAUS = 2.8;
 export default class Fotboll extends Arena {
   static meta = { id: 'fotboll', name: 'Fotboll', rule: 'Två lag. Skjut dit du springer, eller passa genom att springa mot en lagkamrat. Utan boll tacklar knappen.', cat: 'lag', pad: 'stick', min: 2, near: true, rot: 'bredd', level: 1, team: true };
   constructor(s) {
-    super(s); this.limit = 90; this.speed = 335; const k = Math.max(1, (this.n / 8) ** 0.27), len = R(2130 * k), wid = R(950 * k); this.k = k; // planen växer med antalet spelare
+    super(s); this.limit = 90; this.speed = 335; const k = Math.max(1, (this.n / 8) ** 0.27), len = R(2660 * k), wid = R(1190 * k); this.k = k; // planen växer med antalet spelare
     this.W = len + 180; this.x0 = 90; this.x1 = 90 + len; this.y0 = R(105 * this.W / 1600); this.y1 = this.y0 + wid; this.H = this.y1 + 35; this.cx = this.W / 2; this.cy = (this.y0 + this.y1) / 2; this.box = [this.x0, this.y0, this.x1, this.y1];
-    this.cut = R(160 * k); // hörnen är avskurna, så att ingen fastnar där
+    this.cut = R(200 * k); // hörnen är avskurna, så att ingen fastnar där
     this.bounce = 0.3; this.team = makeTeams(s, 2); this.goals = [0, 0]; this.mine = s.map(() => 0);
     const size = [0, 1].map((t) => this.team.filter((x) => x === t).length);
     this.b.forEach((b, i) => { if (size[this.team[i]] < size[1 - this.team[i]]) b.boost = 1.1; });
-    this.balls = Array.from({ length: this.n <= 10 ? 1 : this.n <= 20 ? 2 : 3 }, () => ({})); this.grab = s.map(() => 0); this.safe = s.map(() => 0); this.slow = this.b.map((b) => b.boost); this.gh = R(185 * k); this.sub = s.map(() => ''); this.subT = s.map(() => 0);
+    this.balls = Array.from({ length: this.n <= 10 ? 1 : this.n <= 20 ? 2 : 3 }, () => ({})); this.grab = s.map(() => 0); this.safe = s.map(() => 0); this.slow = this.b.map((b) => b.boost); this.gh = R(230 * k); this.sub = s.map(() => ''); this.subT = s.map(() => 0);
     this.lineup(); this.balls.forEach((_, k) => this.place(k));
     this.seats.forEach((_, i) => this.tell(i));
   }
@@ -31,10 +31,10 @@ export default class Fotboll extends Arena {
   // Vem går en passning till just nu? Den lagkamrat som är närmast riktningen man springer åt. Pekar man mot målet på nära håll blir det skott.
   mate(i) {
     const b = this.b[i], t = this.team[i], a = b.a / 57.3, dx = Math.cos(a), dy = Math.sin(a), gx = (t ? this.x0 : this.x1) - b.x;
-    if (gx * dx > 0 && Math.abs(gx) < 800 && Math.abs(b.y + dy * gx / dx - this.cy) < this.gh) return null;
+    if (gx * dx > 0 && Math.abs(gx) < 900 && Math.abs(b.y + dy * gx / dx - this.cy) < this.gh) return null;
     let best = null, top = 0.45;
     this.b.forEach((o, j) => {
-      if (j === i || this.team[j] !== t || this.ball(j)) return; let d = Math.hypot(o.x - b.x, o.y - b.y); if (d < 130 || d > 1150) return;
+      if (j === i || this.team[j] !== t || this.ball(j)) return; let d = Math.hypot(o.x - b.x, o.y - b.y); if (d < 130 || d > 1400) return;
       const e = Math.abs(Math.atan2(Math.sin(Math.atan2(o.y - b.y, o.x - b.x) - a), Math.cos(Math.atan2(o.y - b.y, o.x - b.x) - a))), cost = e + d / 6000; if (e > 0.42 || cost >= top) return;
       // Bollen bromsar in på vägen. Räkna ut farten så att den kommer fram lagom hårt, och sikta dit mottagaren är på väg.
       let v = 0, x = o.x, y = o.y; for (let k = 0; k < 3; k++) { v = 420 + 0.85 * d; const s = Math.log(v / 420) / 0.85; x = clamp(o.x + o.vx * s * 0.8, this.x0 + 40, this.x1 - 40); y = clamp(o.y + o.vy * s * 0.8, this.y0 + 40, this.y1 - 40); d = Math.hypot(x - b.x, y - b.y); }
@@ -55,10 +55,10 @@ export default class Fotboll extends Arena {
       const d = Math.hypot(gx - b.x, CY - b.y), near = foe && foe.d < 130, y = near ? b.y + Math.sign(b.y - foe.o.y || 1) * 160 : CY; this.go(i, gx, clamp(y, Y0 + 90, Y1 - 90), 0.75 + sk * 0.25);
       // Trängd, eller någon står bättre till: passa framåt
       if (Math.random() < (near ? 0.1 + sk * 0.25 : 0.015 + sk * 0.03)) {
-        const free = this.b.map((o, j) => [o, j]).filter(([o, j]) => j !== i && this.team[j] === t && !this.ball(j) && (o.x - b.x) * dir > (near ? -150 : 120) && Math.hypot(o.x - b.x, o.y - b.y) < 900 && !this.b.some((f, m) => this.team[m] !== t && Math.hypot(f.x - o.x, f.y - o.y) < 140)).sort((p, r) => (r[0].x - p[0].x) * dir)[0];
+        const free = this.b.map((o, j) => [o, j]).filter(([o, j]) => j !== i && this.team[j] === t && !this.ball(j) && (o.x - b.x) * dir > (near ? -150 : 120) && Math.hypot(o.x - b.x, o.y - b.y) < 1100 && !this.b.some((f, m) => this.team[m] !== t && Math.hypot(f.x - o.x, f.y - o.y) < 140)).sort((p, r) => (r[0].x - p[0].x) * dir)[0];
         if (free) { b.a = R(Math.atan2(free[0].y - b.y, free[0].x - b.x) * 57.3 + rnd(-14, 14) * (1.1 - sk)); this.btn(i, true); return; }
       }
-      if ((d < 620 && Math.random() < 0.12 + sk * 0.25) || (near && Math.random() < sk * 0.2)) { b.a = R(Math.atan2(CY - b.y, gx - b.x) * 57.3 + rnd(-30, 30) * (1.1 - sk)); this.btn(i, true); } return;
+      if ((d < 750 && Math.random() < 0.12 + sk * 0.25) || (near && Math.random() < sk * 0.2)) { b.a = R(Math.atan2(CY - b.y, gx - b.x) * 57.3 + rnd(-30, 30) * (1.1 - sk)); this.btn(i, true); } return;
     }
     const q = this.nearest(i, this.balls, (o) => o.own < 0 || this.team[o.own] !== t)?.o || this.nearest(i, this.balls).o, mine = q.own >= 0 && this.team[q.own] === t;
     const rank = this.b.map((o, j) => [Math.hypot(o.x - q.x, o.y - q.y), j]).filter(([, j]) => this.team[j] === t).sort((a, c) => a[0] - c[0]).findIndex(([, j]) => j === i);

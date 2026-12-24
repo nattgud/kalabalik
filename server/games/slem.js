@@ -21,9 +21,9 @@ export default class Slem extends Arena {
   bot(i, sk) {
     const b = this.b[i]; if (!b.on) return; const at = (o) => this.b.indexOf(o), gap = (o) => Math.hypot(o.x - b.x, o.y - b.y) - o.r - b.r;
     let danger = null, prey = null; for (const o of this.b) { if (o === b || !o.on) continue; const j = at(o), g = gap(o); if (this.eats(j, i) && g < 90 + sk * 200 && (!danger || g < danger.g)) danger = { o, g }; if (this.eats(i, j) && g < 260 && (!prey || g < prey.g)) prey = { o, g }; }
-    if (danger && Math.random() < 0.55 + sk * 0.6) { const x = b.x * 2 - danger.o.x, y = b.y * 2 - danger.o.y; this.go(i, x + (this.mx - b.x) * 0.25, y + (this.my - b.y) * 0.25); if (danger.g < 60 && Math.random() < sk * 0.4) this.doDash(i); return; }
-    if (prey && Math.random() < 0.35 + sk) { this.go(i, prey.o.x + prey.o.vx * 0.2, prey.o.y + prey.o.vy * 0.2); if (prey.g < 70 && Math.random() < sk * 0.35) this.doDash(i); return; }
-    let f = null, bd = 1e9; for (const q of this.food) { const d = Math.hypot(q[0] - b.x, q[1] - b.y) * rnd(0.85, 1.4 - sk * 0.4); if (d < bd) { bd = d; f = q; } } if (f) this.go(i, f[0], f[1], 0.6 + sk * 0.4);
+    if (danger && Math.random() < 0.3 + sk * 0.7) { const x = b.x * 2 - danger.o.x, y = b.y * 2 - danger.o.y; this.go(i, x + (this.mx - b.x) * 0.25, y + (this.my - b.y) * 0.25); if (danger.g < 60 && Math.random() < sk * 0.4) this.doDash(i); return; }
+    if (prey && Math.random() < 0.15 + sk) { this.go(i, prey.o.x + prey.o.vx * 0.2, prey.o.y + prey.o.vy * 0.2); if (prey.g < 70 && Math.random() < sk * 0.35) this.doDash(i); return; }
+    let f = null, bd = 1e9; for (const q of this.food) { const d = Math.hypot(q[0] - b.x, q[1] - b.y) * rnd(0.85, 1.4 - sk * 0.4); if (d < bd) { bd = d; f = q; } } if (f) this.go(i, f[0], f[1], 0.5 + sk * 0.5);
   }
   update(dt) {
     this.b.forEach((b, i) => { if (!b.on && this.t >= this.back[i]) { let best = null, far = -Infinity; for (let k = 0; k < 12; k++) { const p = this.spot(), d = Math.min(...this.b.map((o) => (o.on ? Math.hypot(o.x - p[0], o.y - p[1]) - o.r : 9e3))); if (d > far) { far = d; best = p; } } Object.assign(b, { on: true, x: best[0], y: best[1], vx: 0, vy: 0, cd: 0, dash: 0 }); this.safe[i] = this.t + 2; this.ev('ny', { x: best[0], y: best[1], i }); } });

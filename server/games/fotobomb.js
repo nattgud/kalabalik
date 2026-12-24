@@ -15,7 +15,7 @@ export default class Fotobomb extends Arena {
   bot(i, sk) {
     const b = this.b[i]; if (Math.random() < 0.06) this.off[i] = [rnd(-0.42, 0.42), rnd(-0.42, 0.42)]; const e = this.nearest(i, this.b, (o) => this.inne(o));
     if (this.inne(b) && e && e.d < 150 && Math.random() < sk * 0.3) { this.go(i, e.o.x, e.o.y); b.a = R(Math.atan2(e.o.y - b.y, e.o.x - b.x) * 57.3); this.doDash(i); return; }
-    this.go(i, this.x + this.off[i][0] * this.w, this.y + this.off[i][1] * this.h, 0.65 + sk * 0.35);
+    this.go(i, this.x + this.off[i][0] * this.w, this.y + this.off[i][1] * this.h, 0.5 + sk * 0.5);
   }
   update(dt) {
     this.physics(dt); this.walls(); if (this.foto >= ANTAL) { if (this.t > this.slut) this.end(); return; }

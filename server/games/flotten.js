@@ -10,9 +10,9 @@ export default class Flotten extends Survival(Arena) {
   get daze() { return true; }
   bot(i, sk) {
     const b = this.b[i]; if (!b.on) return; const l = Math.hypot(this.tx, this.ty), x = this.cx - this.tx * this.rad * 0.55, y = this.cy - this.ty * this.rad * 0.55, t = this.nearest(i, this.tun); // stå på den höga sidan, men inte för nära kanten
-    if (t && t.d < 170 && Math.random() < 0.3 + sk) { const s = (b.x - t.o.x) * -t.o.vy + (b.y - t.o.y) * t.o.vx > 0 ? 1 : -1; this.move(i, -t.o.vy * s, t.o.vx * s); return; }
+    if (t && t.d < 170 && Math.random() < 0.1 + sk) { const s = (b.x - t.o.x) * -t.o.vy + (b.y - t.o.y) * t.o.vx > 0 ? 1 : -1; this.move(i, -t.o.vy * s, t.o.vx * s); return; }
     const e = this.nearest(i, this.b, (o) => o.on); if (e && e.d < 120 && l < 0.5 && Math.random() < sk * 0.06) { this.go(i, e.o.x, e.o.y); this.doDash(i); return; }
-    this.go(i, x + Math.sin(i * 2.4 + this.t * 0.7) * this.rad * 0.3 * (1.3 - sk), y + Math.cos(i * 2.4 + this.t * 0.7) * this.rad * 0.3 * (1.3 - sk), 0.55 + sk * 0.45);
+    this.go(i, x + Math.sin(i * 2.4 + this.t * 0.7) * this.rad * 0.42 * (1.25 - sk), y + Math.cos(i * 2.4 + this.t * 0.7) * this.rad * 0.42 * (1.25 - sk), 0.5 + sk * 0.5);
   }
   update(dt) {
     const c = this.t - this.t0, live = this.b.filter((b) => b.on), { cx, cy, rad } = this; let mx = 0, my = 0; for (const b of live) { mx += (b.x - cx) / rad / live.length; my += (b.y - cy) / rad / live.length; }

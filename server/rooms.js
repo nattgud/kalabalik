@@ -140,7 +140,7 @@ class Room {
     try { this.again = g.redo(blind); } catch (e) { this.crash(this.scene.id, e); return false; } if (g.over) return false;
     if (this.again) { // ny bana, nya bilder
       for (const p of this.players) {
-        if (!p.sock) continue; const val = g.pads[g.seats.findIndex((x) => x.p === p)]?.type === 'choice';
+        if (!p.sock) continue; const val = ['choice', 'kopp'].includes(g.pads[g.seats.findIndex((x) => x.p === p)]?.type);
         if (val) p.sock.emit('pad', null); // annars behåller mobilen knapparna från frågan före pausen
         if (p.watching) this.sendScene(p.sock, p); if (p.watching || val) this.sendPad(p);
       }

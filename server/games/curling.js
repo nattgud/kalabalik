@@ -23,7 +23,7 @@ export default class Curling extends Game {
   fire(i, p) { const b = this.b[i], v = Math.max(0.12, p) * this.vmax; b.shot = true; b.vx = Math.cos(b.aim) * v; b.vy = Math.sin(b.aim) * v; this.ev('iväg', { x: R(b.x), y: R(b.y), i }); }
   bot(i, sk) {
     const b = this.b[i]; if (b.shot || this.st !== 'sikta') return; const e = 1.1 - sk;
-    if (!b.plan) { b.plan = { at: this.t + rnd(0.8, 5), p: 0.803 + rnd(-1, 1) * 0.2 * e, a: rnd(-1, 1) * 0.22 * e }; b.aim = b.home + b.plan.a; }
+    if (!b.plan) { b.plan = { at: this.t + rnd(0.8, 5), p: 0.803 + rnd(-1, 1) * 0.42 * e, a: rnd(-1, 1) * 0.42 * e }; b.aim = b.home + b.plan.a; }
     if (this.t < b.plan.at) return; if (b.t0 < 0) return this.btn(i, true); if (Math.abs(this.power(this.t - b.t0) - b.plan.p) < 0.055) this.btn(i, false);
   }
   update(dt) {
