@@ -1,0 +1,17 @@
+import { stamp, INK, COLORS, TOMATO, MUSTARD, circle, char, poly, text, box, label } from '../art.js';
+import { tags } from '../stage.js';
+export default {
+  bg: '#27567f', far: 260,
+  ev(e, S) { if (e.k === 'iväg') S.sfx('swish'); if (e.k === 'krock') { S.sfx('kick'); S.fx.burst(e.x, e.y, ['#fff', '#bfe9ff'], Math.min(12, 3 + e.v / 50), 220); } if (e.k === 'plums') { S.sfx('splash'); S.fx.burst(e.x, e.y, ['#fff', '#bfe9ff'], 20, 300); } if (e.k === 'bäst' && e.i >= 0) { S.sfx('good'); S.v.best = e.i; } if (e.k === 'round') S.v.best = -1; },
+  draw(c, S) {
+    const { cx, cy, rad, zone, r } = S.init, z = r * 0.78, P = S.s.p;
+    S.cache('bg', (c) => { c.fillStyle = '#27567f'; c.fillRect(0, 0, S.W, S.H); circle(c, cx, cy + 14, rad + r * 0.8, INK); circle(c, cx, cy, rad + r * 0.6, '#eaf8ff', INK, 9); c.strokeStyle = 'rgba(125,183,245,.35)'; c.lineWidth = 4; c.lineCap = 'round'; for (let i = 0; i < 60; i++) { const a = i * 2.4, q = rad * Math.sqrt((i + 1) / 61); c.beginPath(); c.moveTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); c.lineTo(cx + Math.cos(a) * q + 34, cy + Math.sin(a) * q - 12); c.stroke(); } [['#4c9be8', 2], ['#ffffff', 1], [TOMATO, 0]].forEach(([f, k]) => circle(c, cx, cy, zone[k], f, INK, 5)); circle(c, cx, cy, 9, INK); [[10, 0, 0.55], [5, 1, 0.76], [2, 2, 0.82]].forEach(([v, k, q]) => { for (const s of k ? [-1, 1] : [1]) text(c, String(v), cx + s * zone[k] * q, cy, Math.max(28, r * 0.8), { fill: k === 1 ? INK : '#fff' }); }); });
+    // Siktet: pilen växer med kraften
+    P.forEach((p, i) => { const [x, y, a, st, k] = p; if (st === 1 || k < 0) return; const L = r * 1.5 + (k ? k / 100 * r * 3.2 : r * 0.5), f = !k ? 'rgba(29,34,51,.35)' : k > 90 ? TOMATO : k > 68 ? '#2fb56a' : MUSTARD; c.save(); c.translate(x, y); c.rotate(a / 57.3); poly(c, [[r * 0.9, -r * 0.2], [L, -r * 0.2], [L, -r * 0.5], [L + r * 0.7, 0], [L, r * 0.5], [L, r * 0.2], [r * 0.9, r * 0.2]], f, i === S.me ? '#fff' : INK, 4); c.restore(); });
+    const o = [...P.keys()].filter((i) => P[i][3] !== 1).sort((a, b) => P[a][1] - P[b][1]);
+    for (const i of o) { const [x, y] = P[i], col = COLORS[S.seats[i].c]; stamp(c, `sten${col}|${r}`, x, y, r * 2.3, r * 2.5, (q) => { circle(q, 0, r * 0.1, r * 0.98, '#7d8798', INK, 5); circle(q, 0, 0, r * 0.88, '#b9c2d0', INK, 4); circle(q, 0, 0, r * 0.62, col); }); if (i === S.me) circle(c, x, y, r * 1.1, null, '#ffe27a', 6); char(c, S.seats[i], x, y - r * 0.25, z, { face: x > cx ? -1 : 1, mood: S.s.st && P[i][5] ? 'happy' : 'ok', px: S.px }); if (S.s.st && P[i][5] > (S.n > 12 && i !== S.me ? 5 : 0)) label(c, '+' + P[i][5], x, y - r * 1.9, i === S.v.best ? 62 * S.u : 46 * S.u, i === S.v.best ? '#ffe27a' : '#fff', S.px); }
+    if (!S.s.st || S.n <= 12) tags(c, S, o.map((i) => [i, P[i][0], P[i][1] + r * 1.35]));
+    S.top(420, (c) => { box(c, 40, 100, 250, 84, 30, '#fff1d6', INK, 6); text(c, `Omgång ${S.s.r}/4`, 165, 144, 42, { max: 220 }); if (S.s.left && S.run) text(c, String(S.s.left), 165, 270, 130, { fill: S.s.left < 4 ? TOMATO : '#fff', stroke: INK, sw: 20 });
+      box(c, 1310, 100, 260, 300, 26, '#fff1d6', INK, 6); [...P.keys()].sort((a, b) => P[b][6] - P[a][6]).slice(0, 5).forEach((i, k) => { char(c, S.seats[i], 1350, 142 + k * 55, 18, { px: S.px }); text(c, S.seats[i].name, 1378, 140 + k * 55, 30, { align: 'left', max: 120 }); text(c, String(P[i][6]), 1552, 140 + k * 55, 36, { align: 'right', fill: '#d6402b' }); }); });
+  },
+};
