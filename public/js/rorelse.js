@@ -1,4 +1,4 @@
-// Telefonens rörelsesensorer: lutning (Kulan, Servitören), hur mycket mobilen rör sig (Frys!) och när den dras (Vilda västern).
+// Telefonens rörelsesensorer: lutning (Kulan, Servitören, Lindansaren), hur mycket mobilen rör sig (Frys!), när den dras (Vilda västern) och i vilken takt den slår (Dirigenten).
 // Allt mäts i riktiga enheter (grader, m/s²) mot mobilens eget nolläge, så att ingen telefon är bättre än en annan.
 const O = window.DeviceOrientationEvent, M = window.DeviceMotionEvent, IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const KEY = 'kalabalik.tumme', FULL = 20, DEAD = 1.8; // grader: fullt utslag, och hur mycket man får darra utan att något händer
@@ -39,6 +39,8 @@ class Sensor {
       if (t - (this.oAt || -9e9) > 600) this.put(unit(this.g2.map((x) => x * s))); // saknas lutningen räknas den fram ur tyngdkraften. iPhone har omvända tecken
     }
     if (l && l.x !== null && l.x !== undefined) v = Math.hypot(l.x, l.y, l.z); if (v === null) return;
+    // Rörelsen som sex tal: framåt, åt sidan, uppåt och vridningen åt tre håll (Dirigenten). Saknas acceleration utan tyngdkraft räknas den fram
+    this.vec = [...(l && l.x !== null && l.x !== undefined ? [l.x, l.y, l.z] : a ? [a.x, a.y, a.z].map((x, i) => x - this.g[i]) : [0, 0, 0]).map((x) => x / 3), ...(r && r.alpha !== null && r.alpha !== undefined ? [r.alpha, r.beta, r.gamma].map((x) => x / 60) : [0, 0, 0])];
     const w = r && r.alpha !== null && r.alpha !== undefined ? Math.hypot(r.alpha, r.beta, r.gamma) : 0, raw = Math.max(v / ACC, w / VRID);
     this.moveAt = t; if (t < this.quiet) return; // mobilen vibrerar själv: räkna inte det
     this.idx += (raw - this.idx) * (1 - Math.exp(-dt / 0.05));
@@ -80,4 +82,19 @@ export class Draw {
     if (t - this.low > 1100) return this.drop(); this.done = true; this.say('drag', t - this.low);
   }
   drop() { this.ref = this.near = null; this.say('ut'); }
+}
+// Dirigenten: tiden mellan slagen i ms, ur rörelsen under några sekunder. s = [[tid, sens.vec], …]
+// Vi letar efter den tid efter vilken rörelsen upprepar sig bäst. Då spelar det ingen roll åt vilket håll man slår, hur stort eller hur man håller mobilen.
+export function takt(s) {
+  const n = s.length, H = 20; if (n < 24) return 0; const t0 = s[0][0], N = Math.floor((s[n - 1][0] - t0) / H); if (N < 110) return 0;
+  const X = []; for (let i = 0, j = 0; i < N; i++) { const t = t0 + i * H; while (j < n - 2 && s[j + 1][0] < t) j++; const [a, u] = s[j], [b, v] = s[j + 1], k = b > a ? Math.min(1, (t - a) / (b - a)) : 0; X.push(u.map((x, q) => x + (v[q] - x) * k)); }
+  const m = X[0].map((_, q) => X.reduce((a, x) => a + x[q], 0) / N); let e = 0; for (const x of X) for (let q = 0; q < 6; q++) { x[q] -= m[q]; e += x[q] * x[q]; } if (Math.sqrt(e / N) < 0.2) return 0; // mobilen är nästan stilla
+  const L = Math.min(Math.floor(N * 0.62), 220), E = [0]; X.forEach((x, i) => E.push(E[i] + x.reduce((a, v) => a + v * v, 0)));
+  const r = [1]; for (let l = 1; l <= L; l++) { let a = 0; for (let i = 0; i + l < N; i++) { const x = X[i], y = X[i + l]; for (let q = 0; q < 6; q++) a += x[q] * y[q]; } r.push(a / Math.sqrt((E[N - l] * (E[N] - E[l])) || 1)); }
+  let best = -9, P = 0; for (let p = 340; p <= 1000; p++) { let a = 0, k = 1; for (; k * p / H < L; k++) { const l = k * p / H, i = Math.floor(l); a += r[i] + (r[i + 1] - r[i]) * (l - i); } a /= k - 1; if (a > best) { best = a; P = p; } } return P;
+}
+// Samma sak ur tryck på en knapp: en rak linje genom slagen, så att ett enda slarvigt tryck inte avgör
+export function tryckTakt(t) {
+  if (t.length < 4) return 0; const d = t.slice(1).map((x, i) => x - t[i]), M = [...d].sort((a, b) => a - b)[d.length >> 1]; const P = [[0, t[0]]]; let last = t[0], n = 0; for (const x of t.slice(1)) { if (x - last < M * 0.5) continue; n += Math.max(1, Math.round((x - last) / M)); last = x; P.push([n, x]); } // ett missat slag är två takter, ett dubbeltryck räknas inte
+  if (P.length < 4) return 0; const a = P.reduce((s, p) => s + p[0], 0) / P.length, b = P.reduce((s, p) => s + p[1], 0) / P.length; return P.reduce((s, p) => s + (p[0] - a) * (p[1] - b), 0) / P.reduce((s, p) => s + (p[0] - a) ** 2, 0);
 }

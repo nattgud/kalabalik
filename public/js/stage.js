@@ -4,7 +4,7 @@ import { Predict, TURN } from './predict.js';
 import { Clock, between } from './clock.js';
 import { Own } from './own.js';
 import { DRAW } from './games/index.js';
-import { sfx, hush } from './audio.js';
+import { sfx, hush, groove } from './audio.js';
 import { VERSION } from './config.js';
 export const W = 1600, H = 900;
 const TVMODE = new URLSearchParams(location.search).has('tv');
@@ -21,7 +21,7 @@ export class Stage {
     this.g = g; this.id = id; this.buf = []; this.clock = new Clock(); this.evq = []; this.evn = 0; this.turn = null; this.layers = new Map(); this.total = count;
     this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
       W: wh[0], H: wh[1], u: wh[0] / W, nk: 1, big: 1, rot: 0, // banans storlek, hur mycket större än grundmåttet den är, och hur mycket text och figurer förstoras för att synas
-           cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, hush: (v) => { if (!this.quiet && !this.mute) hush(v); }, top: (w, f) => this.top(w, f) };
+           cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, hush: (v) => { if (!this.quiet && !this.mute) hush(v); }, groove: (...a) => { if (!this.quiet && !this.mute) groove(...a); }, top: (w, f) => this.top(w, f) };
     this.pre = TURN[id] && me >= 0 && this.steer ? new Predict(TURN[id]) : null;
     this.own = own && me >= 0 && !this.quiet ? new Own(own, init, me) : null;
     if (snap) this.push(snap);
@@ -198,7 +198,7 @@ export class Demo {
 const thumbs = new Map();
 export function thumb(id) {
   if (!thumbs.has(id)) thumbs.set(id, (async () => {
-    const cv = canvas(480, 270), d = new Demo(cv, { fixed: [480, 270] }); await d.start(id); const e = [], secs = { kurva: 9, tornet: 14, farg: 9, race: 5, sumo: 6, rodljus: 7, hinderbana: 5, quiz: 3, sant: 6, minne: 3, siffror: 6, fallgolv: 6, udda: 1, hurmanga: 4, snabbdrag: 30, frys: 3 }[id] || 7;
+    const cv = canvas(480, 270), d = new Demo(cv, { fixed: [480, 270] }); await d.start(id); const e = [], secs = { kurva: 9, tornet: 14, farg: 9, race: 5, sumo: 6, rodljus: 7, hinderbana: 5, quiz: 3, sant: 6, minne: 3, siffror: 6, fallgolv: 6, udda: 1, hurmanga: 4, snabbdrag: 30, frys: 3, dirigenten: 4 }[id] || 7;
     const st = d.st; let left = secs * 30;
     while (left-- > 0 && !d.g.over) { const ev = d.tick(false); st.push(d.snap()); st.S.s = st.buf[st.buf.length - 1]; if (st.S) { st.S.dt = 1 / 30; for (const x of ev) if (x.k !== 'round' || x.r === 1) try { st.g.ev?.(x, st.S); } catch {} if (id === 'kurva') { st.clock.set(st.S.s.T, performance.now()); st.resize(); st.frame(1 / 30); } } }
     void e; st.S.fx.a.length = 0; st.clock.set(st.S.s.T, performance.now()); st.resize(); st.frame(0.001); d.stop(); return cv.toDataURL('image/jpeg', 0.82);

@@ -1,6 +1,6 @@
 # Kalabalik
 
-Ett partyspel i webbläsaren för 2–32 spelare. 44 korta minispel, från hinderbana och sumo till knasiga frågor. Alla går att förstå på några sekunder.
+Ett partyspel i webbläsaren för 2–32 spelare. 46 korta minispel, från hinderbana och sumo till knasiga frågor. Alla går att förstå på några sekunder.
 
 ## Spela
 

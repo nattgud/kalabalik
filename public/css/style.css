@@ -188,5 +188,6 @@ body:not(.nostage) #pad[data-type=kopp] { background: none; padding: 0; pointer-
 
 /* Rörelsespelen */
 .luta .knob { transition: transform .06s linear; } .luta .joy::after { content: ''; position: absolute; inset: 42%; border-radius: 50%; border: 3px dashed var(--ink); opacity: .5; }
-#pad[data-type=frys], #pad[data-type=dra] { background: #7a3cc9; } #pad[data-type=frys].is { background: #2f8fce; } .ctrl :is([data-type=frys], [data-type=dra]) .msg b { font-size: 3.4em; } #pad[data-type=button].is .bigbtn { background: #2f8fce; color: #fff; }
+#pad:is([data-type=frys], [data-type=dra], [data-type=takt]) { background: #7a3cc9; } #pad:is([data-type=frys], [data-type=takt]).is { background: #2f8fce; } .ctrl :is([data-type=frys], [data-type=dra], [data-type=takt]) .msg b { font-size: 3.4em; } #pad[data-type=button].is .bigbtn { background: #2f8fce; color: #fff; }
+.taktboll { display: block; width: 3.4em; height: 3.4em; margin: 0 auto 1.6em; border-radius: 50%; background: var(--mustard, #ffc233); border: 5px solid var(--ink); } @media (max-height: 420px) { .taktboll { width: 2em; height: 2em; margin-bottom: .8em; } }
 #l-aktiv > b { font-size: 1.15em; } #i-sens { font-weight: 700; }

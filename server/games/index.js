@@ -43,8 +43,10 @@ import kulan from './kulan.js';
 import servitoren from './servitoren.js';
 import frys from './frys.js';
 import vastern from './vastern.js';
+import lindansaren from './lindansaren.js';
+import dirigenten from './dirigenten.js';
 import duell from './duell.js';
 
-const all = [hinderbana, stolar, kopparna, sumo, grisar, lianen, inkognito, slem, quiz, skutten, fiske, fotobomb, curling, ankor, mane, flotten, kronan, stromavbrott, fallgolv, race, fotboll, snabbdrag, sant, flaxa, bomb, farg, udda, femfel, rodljus, kurva, symbolgolv, tornet, minne, guld, hopprep, hurmanga, dragkamp, tiosek, snoboll, siffror, kulan, servitoren, frys, vastern];
+const all = [hinderbana, stolar, kopparna, sumo, grisar, lianen, inkognito, slem, quiz, skutten, fiske, fotobomb, curling, ankor, mane, flotten, kronan, stromavbrott, fallgolv, race, fotboll, snabbdrag, sant, flaxa, bomb, farg, udda, femfel, rodljus, kurva, symbolgolv, tornet, minne, guld, hopprep, hurmanga, dragkamp, tiosek, snoboll, siffror, kulan, servitoren, frys, vastern, lindansaren, dirigenten];
 export const GAMES = Object.fromEntries([...all, duell].map((G) => [G.meta.id, G])); // duell avgör vid lika och kan inte väljas
 export const CATALOG = all.map((G) => G.meta);

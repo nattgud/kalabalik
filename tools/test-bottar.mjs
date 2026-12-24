@@ -31,6 +31,8 @@ const M = {
   servitoren: ['s per omgång', (g) => [g.t / g.round]],
   frys: ['rätt frysta %', (g) => [100 * (1 - g.bad / Math.max(1, g.tot))], (g) => { g.bad = (g.bad || 0) + g.events.filter((e) => e.k === 'ute' && e.sist === undefined).length; if (g.st === 'f' && g.was !== 'f') g.tot = (g.tot || 0) + g.aliveCount; g.was = g.st; }],
   vastern: ['bästa ms', (g) => g.best.filter((v) => v < 9999)],
+  lindansaren: ['s i mål', (g) => g.b.map((b) => b.done || 85)],
+  dirigenten: ['% fel i snitt', (g) => g.sum.map((v) => v / 4)],
 };
 console.log('spel'.padEnd(11), 'mått'.padEnd(17), SK.map((s) => ('skicklighet ' + s).padStart(16)).join(''));
 for (const id in M) {

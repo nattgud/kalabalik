@@ -43,4 +43,6 @@ import kulan from './kulan.js';
 import servitoren from './servitoren.js';
 import frys from './frys.js';
 import vastern from './vastern.js';
-export const DRAW = { kulan, servitoren, frys, vastern, kopparna, fotobomb, ankor, flotten, mane, kronan, lianen, stolar, grisar, slem, curling, skutten, fiske, inkognito, stromavbrott, bomb, dragkamp, fallgolv, farg, flaxa, fotboll, guld, hinderbana, hopprep, hurmanga, kurva, quiz, race, rodljus, snabbdrag, snoboll, sumo, symbolgolv, tiosek, tornet, udda, sant, minne, siffror, femfel, duell: snabbdrag };
+import lindansaren from './lindansaren.js';
+import dirigenten from './dirigenten.js';
+export const DRAW = { kulan, servitoren, frys, vastern, lindansaren, dirigenten, kopparna, fotobomb, ankor, flotten, mane, kronan, lianen, stolar, grisar, slem, curling, skutten, fiske, inkognito, stromavbrott, bomb, dragkamp, fallgolv, farg, flaxa, fotboll, guld, hinderbana, hopprep, hurmanga, kurva, quiz, race, rodljus, snabbdrag, snoboll, sumo, symbolgolv, tiosek, tornet, udda, sant, minne, siffror, femfel, duell: snabbdrag };

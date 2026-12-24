@@ -42,6 +42,16 @@ for (const [name, o] of PHONES) {
     }
     late.sort((a, b) => a - b); ok(!fel && !miss, `Frys: ${N} danser, ${miss} missade, ${fel} felaktiga`); ok(late[0] > -60 && late[late.length - 1] < (o.noori || o.nogyro ? 700 : 320), `stoppet räknas ${Math.round(late[0])}–${Math.round(late[late.length - 1])} ms efter att handen stannat (mitten ${Math.round(late[late.length >> 1])})`);
   }
+  { // Dirigenten: samma takt ska mätas upp på alla telefoner, hur man än slår
+    const err = []; let tomt = 0; const fel = (v, bpm) => Math.min(...[0.5, 1, 2].map((k) => Math.abs(60000 / v * k / bpm - 1) * 100));
+    const slag = { mjukt: (w) => [Math.sin(w) * 22, [0, Math.sin(w) * 6, 0]], skarpt: (w) => [Math.sin(w + Math.sin(w) * 0.6) * 30, [Math.max(0, Math.cos(w)) ** 6 * 18, 0, Math.sin(w) * 4]], upprepat: (w) => [Math.sin(w) * 6, [0, 0, Math.sin(w) * 9 + Math.sin(2 * w) * 5]], litet: (w) => [Math.sin(w) * 9, [Math.sin(w) * 2.5, 0, 0]] };
+    for (const bpm of [72, 80, 95, 104, 115, 127, 136]) for (const f in slag) for (const v of [1, 1.06]) {
+      const p = await phone(o), S = [], per = 60000 / bpm / v; let w = 0, om = 1; p.run(Math.max(5600, 9 * 60000 / bpm), () => { om += R() * 0.004 + (1 - om) * 0.05; w += 6.2832 * p.dt / per * om; const [g, q] = slag[f](w); return [flat(g, Math.cos(w) * 5), q]; }, (t) => S.push([t, p.sens.vec]));
+      const T2 = p.takt(S); if (!T2) { tomt++; continue; } err.push(Math.abs(fel(T2, bpm * v))); }
+    err.sort((a, b) => a - b); ok(!tomt && err[err.length >> 1] < 0.6 && err[err.length - 1] < 2.2, `Dirigenten: ${err.length + tomt} mätningar, ${tomt} tomma, mätfel i mitten ${err[err.length >> 1].toFixed(2)} %, som mest ${err[err.length - 1].toFixed(2)} %`);
+    const p = await phone(o), S = []; p.run(6000, (t) => [flat(Math.sin(t * 7) * 0.4, Math.cos(t * 5) * 0.4), [Math.sin(t * 60) * 0.12, 0, 0]], (t) => S.push([t, p.sens.vec])); ok(p.takt(S) === 0, 'en stilla hand räknas inte som slag');
+    const b = (f) => { const t = [1000]; for (let i = 0; i < 11; i++) t.push(t[i] + 600 + R() * 25); return p.tryckTakt(f(t)); }; ok([(t) => t, (t) => t.filter((_, i) => i !== 5), (t) => [...t.slice(0, 4), t[3] + 60, ...t.slice(4)]].every((f) => Math.abs(b(f) - 600) < 20), 'knappen: samma takt även med ett missat slag eller ett dubbeltryck');
+  }
   { // Västern: tiden räknas från rycket, lika för snabb och långsam arm
     const res = { snabb: [], seg: [] }; let fel = 0;
     for (let k = 0; k < 30; k++) for (const [n, ms] of [['snabb', 180], ['seg', 450]]) {

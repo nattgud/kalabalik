@@ -116,7 +116,7 @@ const aktivt = () => ['intro', 'play'].includes(app.scene?.ph) && !!app.cat[app.
 const sensText = () => (sens.thumb ? 'Du har valt att styra med knappar.' : sens.works ? 'Din mobil är redo.' : sens.denied ? 'Rörelse är avstängd här. Du får knappar i stället.' : sens.asks ? 'Din mobil behöver få lov att känna av rörelse.' : 'Den här enheten känner inte av rörelse. Du får knappar i stället.');
 function sensBox() {
   const st = app.room?.settings; if (!st || TV) return; for (const b of $$('#l-akt button')) b.classList.toggle('sel', !!b.dataset.a === st.aktiva);
-  $('#l-aktiv').hidden = !isHost() && !st.aktiva; $('#l-akt-t').textContent = st.aktiva ? `Fyra spel där man lutar, skakar och drar mobilen. ${sensText()}` : 'De fyra spelen där man rör på mobilen är inte med.'; $('#l-sens').hidden = !st.aktiva || !sens.asks || sens.thumb; $('#l-sens').textContent = 'Tillåt rörelse';
+  $('#l-aktiv').hidden = !isHost() && !st.aktiva; $('#l-akt-t').textContent = st.aktiva ? `Sex spel där man lutar, skakar och svingar mobilen. ${sensText()}` : 'De sex spelen där man rör på mobilen är inte med.'; $('#l-sens').hidden = !st.aktiva || !sens.asks || sens.thumb; $('#l-sens').textContent = 'Tillåt rörelse';
 }
 function introSens() { const e = $('#i-sens'); e.hidden = TV || !aktivt(); if (!e.hidden) e.textContent = sens.asks && !sens.thumb ? 'Tryck Redo och svara Tillåt, så känner mobilen av rörelse.' : sensText(); }
 $('#l-akt').onclick = (e) => { if (e.target.dataset.a !== undefined) sock.emit('set', { aktiva: !!e.target.dataset.a }); };
@@ -147,7 +147,7 @@ $('#v-opts').onclick = (e) => { const b = e.target.closest('button'); if (!b || 
 
 function intro(s) {
   // Tidskänslan är tyst: där räknar man sekunder i huvudet, och musiken stör takten
-  screen('intro'); const g = app.cat[s.id], w = watching(); music(loud() && s.id !== 'tiosek' ? s.id === 'stromavbrott' ? 'tank' : ({ quiz: 'tank', klurigt: 'tank', minne: 'tank', tajming: 'tank', fart: 'fart', bana: 'bana' }[g.cat] || 'arena') : null);
+  screen('intro'); const g = app.cat[s.id], w = watching(); music(loud() && !['tiosek', 'dirigenten'].includes(s.id) ? s.id === 'stromavbrott' ? 'tank' : ({ quiz: 'tank', klurigt: 'tank', minne: 'tank', tajming: 'tank', fart: 'fart', bana: 'bana' }[g.cat] || 'arena') : null);
   const m = me(); $('#i-you').innerHTML = m && !TV ? `${face(m, 'happy')}<b>Det här är du</b>` : '';
   $('#i-round').textContent = roundText(s); $('#i-name').textContent = g.name; $('#i-rule').textContent = g.rule; $('#i-pad').innerHTML = padPicture(g.pad === 'stick' && g.id === 'symbolgolv' ? 'stick0' : g.pad); introSens(); $('#i-ready').hidden = TV; $('#i-ready').disabled = false; $('#i-ready').textContent = 'Redo!'; $('#i-count').textContent = TV ? 'Tryck Redo på mobilen' : '';
   const still = s.id === 'quiz'; $('#i-demo').hidden = still; $('#i-img').hidden = !still; stopDemo(); if (still) thumb(s.id).then((u) => { $('#i-img').src = u; }); else if (w) runDemo($('#i-demo'), s.id); if (loud()) sfx('go');

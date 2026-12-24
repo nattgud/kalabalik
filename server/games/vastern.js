@@ -4,7 +4,7 @@ import { Stages, R, rnd, pick, clamp, lineup } from './base.js';
 const ROUNDS = 5, TIDIGT = 0.09, SVAR = 2.6; // snabbare än så är en gissning, och så länge väntar vi på drag
 export default class Vastern extends Stages {
   static meta = { id: 'vastern', name: 'Vilda västern', rule: 'Håll mobilen rakt ner. Ryck upp den när det SMÄLLER! Drar du för tidigt är du ute ur duellen.', cat: 'tajming', pad: 'dra', min: 2, rot: 'hojd', level: 1, aktiv: true, count: 2.4 };
-  constructor(s) { super(s); this.r = 0; this.pts = s.map(() => 0); this.wins = s.map(() => 0); this.best = s.map(() => 9999); this.got = s.map(() => 0); this.botRate = [0.02, 0.04]; const l = lineup(this.n, 430, 770); this.rad = l.r; this.at = l.at; this.key = 0; this.next(); }
+  constructor(s) { super(s); this.r = 0; this.pts = s.map(() => 0); this.wins = s.map(() => 0); this.best = s.map(() => 9999); this.got = s.map(() => 0); this.botRate = [0.02, 0.04]; const l = lineup(this.n, 430, 800); this.rad = l.r; this.at = l.at; this.key = 0; this.next(); }
   init() { return { r: this.rad }; }
   get holds() { return true; }
   next() {

@@ -46,6 +46,15 @@ const M = {
     },
     put(s, p) { p[4] = s.tx * 100; p[5] = s.ty * 100; },
   },
+  // Lindansaren: samma balans som slide() i server/games/lindansaren.js. f är vinden och fågeln, h tiden man hänger i linan
+  lina: {
+    read: ([x, y, a, v, l, f, h]) => ({ x, y, a, v, l, f, h }), press: () => null,
+    step(s, m, dt, o, w) {
+      if (s.h > 0) { s.h -= dt; if (s.h <= 0) s.h = s.a = s.v = s.l = 0; return; } const [, y0, y1] = w.init.c[w.me], k = o.SNABB * dt; s.l += Math.max(-k, Math.min(k, Math.max(-1, Math.min(1, m.x)) - s.l)); s.v += (o.LUT * s.l + o.KUPA * s.a + s.f - o.FRIK * s.v) * dt; s.a += s.v * dt;
+      if (Math.abs(s.a) > 1) { s.a = Math.sign(s.a); s.v = 0; } s.y = Math.max(y1, s.y + (y1 - y0) * o.FART * (1 - o.BROMS * Math.max(0, Math.min(1, (Math.abs(s.a) - 0.12) / 0.75))) * dt); // om man ramlar avgör servern
+    },
+    put(s, p) { p[2] = s.a * 40; p[3] = s.h > 0 ? 2 : 0; p[4] = s.l * 100; },
+  },
   flaxa: {
     read: ([x, y, vy, t]) => ({ x, y, vy, t }), press(s, e) { if (!e.d) return null; s.vy = -470; return 'flap'; },
     step(s, m, dt) { s.t += dt; if (s.t > 1) s.vy += 1450 * dt; s.y += s.vy * dt; if (s.y < 95) { s.y = 95; s.vy = 0; } if (s.y > 845) { s.y = 845; s.vy = -560; } },

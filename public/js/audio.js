@@ -35,6 +35,14 @@ export function sfx(n, gap = 45) { const t = performance.now(); if (!S[n] || t -
 let key = 0, rush = false;
 export function music(k) { hush(false); if (k === wantMusic) return; wantMusic = k; stepN = 0; rush = false; key = Math.floor(Math.random() * 5) - 2; clearInterval(timer); timer = 0; if (!k) return; nextT = 0; timer = setInterval(beat, 60); }
 let quiet = false; export function hush(v) { if (v === quiet || !mus) return; quiet = v; mus.gain.setTargetAtTime(v ? 0 : 0.4, ac.currentTime, 0.015); } // Hela havet stormar: musiken tystnar tvärt
+// Dirigenten: ett bestämt antal slag i en bestämd takt, sedan helt tyst. Allt läggs på ljudkortets egen klocka, så takten är exakt även om bilden hackar.
+export function groove(bpm, beats, nr) {
+  clearInterval(timer); hush(false); wantMusic = 'groove'; key = Math.floor(Math.random() * 5) - 2; const s = SONGS[['lobby', 'seger', 'bana', 'arena'][nr % 4]], len = 30 / bpm; let n = 0, t = 0;
+  const go = () => {
+    if (!ac || ac.state !== 'running' || n >= beats * 2) return clearInterval(timer); if (!t) t = ac.currentTime + 0.06; const late = Math.ceil((ac.currentTime - t) / len); if (late > 0) { n += late; t += late * len; } // hann inte med: hoppa över, men byt aldrig takt
+    while (n < beats * 2 && t < ac.currentTime + 0.35) { if (!muted) { step(ac, mus, s, n, t, { key, len }); if (n % 2 === 0) { const at = t - ac.currentTime; tone(n % 8 ? 880 : 1175, 0.07, { type: 'triangle', v: 0.34, at }); noise(0.04, { f: 2200, v: 0.3, at }); } } n++; t += len; }
+  }; go(); timer = setInterval(go, 60);
+}
 export const hurry = (on) => { rush = on; }; // sista sekunderna: snabbare, men i samma tonart
 function beat() {
   if (!ac || ac.state !== 'running' || muted || document.hidden) { nextT = 0; return; }
