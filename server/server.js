@@ -23,7 +23,7 @@ const lan = () => {
 
 const app = express();
 app.disable('x-powered-by');
-app.get('/health', (req, res) => res.json({ ok: true, rooms: lobby.rooms.size }));
+app.get('/health', (req, res) => res.json({ ok: true, rooms: lobby.rooms.size, players: io.engine.clientsCount, load: Math.round(lobby.load * 100) / 100, busy: lobby.busy }));
 const pub = path.join(ROOT, 'public');
 if (fs.existsSync(pub)) {
   app.get('/lan.json', (req, res) => res.json({ host: lan() ? `${lan()}:${PORT}` : null }));

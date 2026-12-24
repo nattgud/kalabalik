@@ -63,8 +63,8 @@ sock.on('kicked', (d) => menu(d.why));
 sock.on('catalog', (c) => { app.list = c; app.cat = Object.fromEntries(c.map((g) => [g.id, g])); if (app.scr === 'lobby') lobby(); });
 sock.on('room', (r) => { const n = app.room?.players.length || 0; app.room = r; document.body.classList.toggle('ishost', isHost()); if (r.players.length > n && r.ph === 'lobby' && (TV || !r.tv)) sfx('pop'); if (r.ph === 'lobby') { if (TV) tvLobby(); else if (app.scr === 'lobby') lobby(); } if (app.scr === 'final') finalWait(); });
 sock.on('scene', (s) => onScene(s));
-sock.on('s', (s) => { if (app.scr === 'play') stage.push(s); });
-sock.on('me', (d) => { if (app.scr === 'play') stage.mine(d); });
+// s = läget. I samma meddelande kan det ligga saker som hänt (ev) och den egna figurens exakta läge (me).
+sock.on('s', ({ me: own, ev, ...s }) => { if (app.scr === 'play') { stage.push(s); if (own) stage.mine({ ...own, T: s.T }); } if (ev) stage.events(ev); });
 sock.on('ev', (l) => stage.events(l));
 sock.on('pad', (p) => { if (app.scr === 'play') pads.show(p); else app.latePad = p; });
 sock.on('ping', (i) => { if (app.scr === 'play') stage.ping(i); });

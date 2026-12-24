@@ -1,6 +1,6 @@
 // Den egna figuren svarar direkt på tummen. Mobilen räknar själv fram sin figur från serverns senaste läge
 // plus allt man tryckt sedan dess, och jämnar ut skillnaden. Servern avgör fortfarande allt.
-// Servern skickar 'me': { T, q: senast mottagna inmatning, s: läget (spelets selfAt(i)), h: 1 när spelet står still }.
+// Servern skickar 'me' inuti varje bild: { q: senast mottagna inmatning, s: läget (spelets selfAt(i)), h: 1 när spelet står still }.
 const ease = (k, dt) => 1 - Math.pow(1 - Math.min(1, k / 30), dt * 30); // samma mjukhet som serverns steg, oavsett steglängd
 // Labyrintens väggar (Strömavbrott), samma regler som push() i server/games/stromavbrott.js
 function maze({ m: { w, x0, y0, s: z, cols, rows, t } }, b, r) {

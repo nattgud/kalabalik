@@ -3,7 +3,7 @@ import { row } from '../stage.js';
 const MARK = ['A', 'B', 'C', 'D'];
 export function options(c, S, { win, bg }) {
   const s = S.s; S.cache('bg', bg); box(c, 100, 92, 1400, 210, 34, CREAM, INK, 8); wrap(c, s.q, 800, 200, 1300, 180, 80);
-  const show = s.st === 'show', max = s.st === 'ask' ? s.left / (S.v.dur = Math.max(S.v.dur || 1, s.left)) : 0; if (max > 0) { box(c, 140, 316, 1320, 20, 10, 'rgba(29,34,51,.35)'); box(c, 140, 316, Math.max(20, 1320 * max), 20, 10, '#fff'); }
+  const show = s.st === 'show', left = Math.max(0, s.left - Math.max(0, S.t - s.T / 1000)), max = s.st === 'ask' ? left / (S.v.dur = Math.max(S.v.dur || 1, s.left)) : 0; /* servern skickar läget glest när inget händer */ if (max > 0) { box(c, 140, 316, 1320, 20, 10, 'rgba(29,34,51,.35)'); box(c, 140, 316, Math.max(20, 1320 * max), 20, 10, '#fff'); }
   s.o.forEach((o, k) => { const x = k % 2 ? 815 : 100, y = 356 + Math.floor(k / 2) * 150, ok = !show || win(k); c.globalAlpha = ok ? 1 : 0.4; box(c, x, y + 7, 685, 130, 26, INK); box(c, x, y, 685, 130, 26, OPT[k], INK, 7); text(c, MARK[k], x + 52, y + 68, 62, { fill: 'rgba(255,255,255,.75)' }); wrap(c, o, x + 375, y + 66, 530, 112, 64, { fill: '#fff' }); c.globalAlpha = 1; });
   if (show) s.o.forEach((_, k) => { // vilka som valde svaret, eller bara antalet om de är många
     const l = S.seats.map((_, i) => i).filter((i) => s.a[i] === k), x = (k % 2 ? 815 : 100) + 685, y = 356 + Math.floor(k / 2) * 150; if (!l.length) return;
