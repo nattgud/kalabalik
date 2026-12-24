@@ -1,6 +1,6 @@
 # Kalabalik
 
-Ett partyspel i webbläsaren för 2–32 spelare. 40 korta minispel, från hinderbana och sumo till knasiga frågor. Alla går att förstå på några sekunder.
+Ett partyspel i webbläsaren för 2–32 spelare. 44 korta minispel, från hinderbana och sumo till knasiga frågor. Alla går att förstå på några sekunder.
 
 ## Spela
 
@@ -31,6 +31,7 @@ npm start
 | `server/rooms.js` | Rum, matcher, poäng och duellen |
 | `public/js/games` | Hur varje spel ritas (canvas, inga bildfiler) |
 | `public/js/pads.js` | Handkontrollerna |
+| `public/js/rorelse.js` | Telefonens rörelsesensorer. Saknas de får spelaren en spak eller knapp i stället |
 
 Ett nytt minispel är en fil i `server/games`, en i `public/js/games` och en rad i vardera `index.js`.
 
@@ -43,6 +44,7 @@ node tools/test-minne.mjs     # Kom ihåg! visar samma mönster som facit (kräv
 node tools/test-styrning.mjs  # svängen i Kurvkampen och Racet med långsam ledning
 node tools/test-nat.mjs        # hur mjukt spelet flyter på ojämnt wifi och 4G
 node tools/test-hopp.mjs       # hoppen i Hinderbanan är mjuka även på ojämnt nät
+node tools/test-rorelse.mjs   # rörelsesensorerna: låtsad Android, iPhone, långsam, brusig och telefon utan gyro
 node tools/test-tv.mjs         # paus, omstart av omgången och mobiler som tar över när TV:n hänger sig
 node tools/test-rum.mjs        # avgöranden som hoppas över, krascher, tryck under nedräkningen, avvald TV
 node tools/perf.mjs           # mäter ritningen med strypt processor, som på en äldre Chromecast

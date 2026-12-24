@@ -1,8 +1,8 @@
 // Mäter hur bra bottarna är, så att man kan jämföra med riktiga människor.
-//   node tools/test-bottar.mjs [antal matcher]
+//   node tools/test-bottar.mjs [antal matcher] [spel ...]
 import { GAMES } from '../server/games/index.js';
 import { TICK } from '../server/games/base.js';
-const reps = +process.argv[2] || 40, N = 8, SK = [0.1, 0.35, 0.6];
+const reps = +process.argv[2] || 40, only = process.argv.slice(3), N = 8, SK = [0.1, 0.35, 0.6];
 const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
 // Vad som mäts efter varje match: ett tal per bot
 const M = {
@@ -27,9 +27,14 @@ const M = {
   kopparna: ['rätt av 6', (g) => g.ok],
   lianen: ['s i mål', (g) => g.p.map((p, i) => (p.end ? 1e6 - g.scores[i] : 75))],
   mane: ['landningar av 5', (g) => g.land],
+  kulan: ['s i mål', (g) => g.done.map((d, i) => (d ? 1e6 - g.scores[i] : 85))],
+  servitoren: ['s per omgång', (g) => [g.t / g.round]],
+  frys: ['rätt frysta %', (g) => [100 * (1 - g.bad / Math.max(1, g.tot))], (g) => { g.bad = (g.bad || 0) + g.events.filter((e) => e.k === 'ute' && e.sist === undefined).length; if (g.st === 'f' && g.was !== 'f') g.tot = (g.tot || 0) + g.aliveCount; g.was = g.st; }],
+  vastern: ['bästa ms', (g) => g.best.filter((v) => v < 9999)],
 };
 console.log('spel'.padEnd(11), 'mått'.padEnd(17), SK.map((s) => ('skicklighet ' + s).padStart(16)).join(''));
 for (const id in M) {
+  if (only.length && !only.includes(id)) continue;
   const [name, get, each] = M[id];
   console.log(id.padEnd(11), name.padEnd(17), SK.map((skill) => {
     const v = [];

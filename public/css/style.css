@@ -151,7 +151,7 @@ body:not(.nostage) .stickzone .hint { display: none; } .ctrl .stickzone .hint { 
 .bilder { width: min(100%, 60vh, 34em); } .bilder .opt { padding: 0; } @media (max-width: 360px) { .bilder { gap: .12em; } .bilder .opt { border-width: 2px; border-radius: 9px; font-size: calc(min(100vw, 60vh) / var(--cols) * .48); } }
 #s-menu { overflow-y: auto; justify-content: flex-start; } #s-menu .menu { margin: auto; } #s-intro { overflow-y: auto; } #menu-demo { position: fixed; }
 @media (orientation: portrait) { .ctrl #pad[data-type=button] { padding-top: 6em; } .ctrl .joy { top: 58%; } }
-@media (orientation: landscape) { body:not(.nostage):not(.tv)[data-pad=panel] #pad .q { min-height: 2.4em; display: grid; place-content: center; padding: 0 3em 0 0; } .ctrl .bigbtn { max-width: calc(100vw - 26em); } .ctrl .joy { top: 60%; width: min(9.5em, 52vh); } }
+@media (orientation: landscape) { body:not(.nostage):not(.tv)[data-pad=panel] #pad .q { min-height: 2.4em; display: grid; place-content: center; padding: 0 3em 0 0; } .ctrl .bigbtn { max-width: calc(100vw - 13.7em); } .ctrl .joy { top: 60%; width: min(9.5em, 52vh); } }
 @media (orientation: landscape) and (max-height: 400px) { #s-intro { padding: .8em; gap: 1em; } #s-intro .itext { gap: .45em; } #s-intro h1 { font-size: 1.9em; } #s-intro .rule { font-size: 1.1em; } #s-intro .padpic svg { height: 2.6em; } #s-intro .btn { font-size: 1.1em; padding: .3em 1em; } #s-intro .iyou img { height: 3em; } #pad:is([data-type=choice], [data-type=number]) { gap: .4em; padding-top: .6em; } #pad .q { font-size: 1.1em; } .ctrl .stickzone .hint { font-size: 1.15em; padding: 0 11em; } .whoami { font-size: .85em; } #s-menu .menu { padding: .7em 1.1em; } }
 @media (max-width: 340px) { .ctrl .stickzone .hint { font-size: 1.2em; } }
 /* Så hålls mobilen */
@@ -185,3 +185,8 @@ body:not(.nostage)[data-pad=full] #pad { position: absolute; inset: 0; z-index: 
 body:not(.nostage) #pad[data-type=kopp] { background: none; padding: 0; pointer-events: none; } body:not(.nostage) #pad[data-type=kopp] .q, body:not(.nostage) .kopp > * { display: none; } body:not(.nostage) .kopp { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--h); pointer-events: auto; opacity: 1; padding: 0; }
 /* Lågt och liggande: ett långt namn radbryts i stället för att nå in i frågan */
 @media (orientation: landscape) and (max-height: 500px) { .ctrl .whoami { max-width: 11em; } .ctrl .whoami > :not(img) { min-width: 0; overflow-wrap: anywhere; } }
+
+/* Rörelsespelen */
+.luta .knob { transition: transform .06s linear; } .luta .joy::after { content: ''; position: absolute; inset: 42%; border-radius: 50%; border: 3px dashed var(--ink); opacity: .5; }
+#pad[data-type=frys], #pad[data-type=dra] { background: #7a3cc9; } #pad[data-type=frys].is { background: #2f8fce; } .ctrl :is([data-type=frys], [data-type=dra]) .msg b { font-size: 3.4em; } #pad[data-type=button].is .bigbtn { background: #2f8fce; color: #fff; }
+#l-aktiv > b { font-size: 1.15em; } #i-sens { font-weight: 700; }

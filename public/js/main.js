@@ -5,6 +5,7 @@ import { faceURL, Fx, COLORS, ord } from './art.js';
 import { Stage, Demo, thumb } from './stage.js';
 import { Pads, padPicture } from './pads.js';
 import { buzzAll } from './buzz.js';
+import { sens } from './rorelse.js';
 import { sfx, music, hurry, unlock, isMuted, setMuted } from './audio.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -93,12 +94,12 @@ function lobby() {
   const on = r.players.filter((p) => p.on || p.bot).length; $('#l-start').disabled = on < 2;
   $('#l-wait').textContent = isHost() ? (on < 2 ? 'Bjud in någon, eller lägg till en bot.' : `${on} spelare är med.`) : `Väntar på att ${player(r.host)?.name || 'värden'} startar.`;
   for (const b of $$('#l-rounds button')) b.classList.toggle('sel', +b.dataset.r === st.rounds); for (const b of $$('#l-mode button')) b.classList.toggle('sel', b.dataset.m === st.mode);
-  if (!$('#l-games').children.length && app.list.length) { $('#l-games').innerHTML = app.list.map((g) => `<div class="g" data-id="${g.id}"><button class="tog" aria-pressed="true"><img alt=""><b>${esc(g.name)}</b><small>${['', 'Lätt', 'Medel', 'Svårt'][g.level]}${g.team ? ' · lag' : ''}${g.min > 2 ? ` · minst ${g.min}` : ''}</small></button><button class="one host" aria-label="Spela bara ${esc(g.name)}">▶</button></div>`).join(''); thumbs(); }
-  for (const e of $$('#l-games .g')) { const off = st.off.includes(e.dataset.id); e.classList.toggle('off', off); e.firstChild.setAttribute('aria-pressed', !off); }
-  tvBox();
+  if (!$('#l-games').children.length && app.list.length) { $('#l-games').innerHTML = app.list.map((g) => `<div class="g" data-id="${g.id}"><button class="tog" aria-pressed="true"><img alt=""><b>${esc(g.name)}</b><small>${['', 'Lätt', 'Medel', 'Svårt'][g.level]}${g.team ? ' · lag' : ''}${g.min > 2 ? ` · minst ${g.min}` : ''}${g.aktiv ? ' · rörelse' : ''}</small></button><button class="one host" aria-label="Spela bara ${esc(g.name)}">▶</button></div>`).join(''); thumbs(); }
+  for (const e of $$('#l-games .g')) { const off = st.off.includes(e.dataset.id) || (!st.aktiva && !!app.cat[e.dataset.id]?.aktiv); e.classList.toggle('off', off); e.firstChild.setAttribute('aria-pressed', !off); }
+  tvBox(); sensBox();
 }
 async function thumbs() { for (const e of $$('#l-games .g')) { await new Promise((f) => setTimeout(f, 30)); const u = await thumb(e.dataset.id); if (u) e.querySelector('img').src = u; } }
-$('#l-games').onclick = async (e) => { const g = e.target.closest('.g'); if (!g || !isHost()) return; const id = g.dataset.id; if (e.target.closest('.one')) return begin(id); const s = new Set(app.room.settings.off); if (s.has(id)) s.delete(id); else s.add(id); sock.emit('set', { off: [...s] }); };
+$('#l-games').onclick = async (e) => { const g = e.target.closest('.g'); if (!g || !isHost()) return; const id = g.dataset.id; if (e.target.closest('.one')) return begin(id); const s = new Set(app.room.settings.off), wake = app.cat[id].aktiv && !app.room.settings.aktiva; if (wake) { for (const x of app.list) if (x.aktiv) s.add(x.id); s.delete(id); } else if (s.has(id)) s.delete(id); else s.add(id); sock.emit('set', { off: [...s], ...(wake && { aktiva: true }) }); }; // rörelsespelen var avstängda: slå på bara det man tryckte på
 $('#l-players').onclick = (e) => { const k = e.target.closest('[data-kick]'); if (!k) return; const p = player(+k.dataset.kick); if (p?.bot || confirm(`Ta bort ${p?.name} från rummet?`)) sock.emit('kick', { id: +k.dataset.kick }); };
 $('#l-rounds').onclick = (e) => e.target.dataset.r && sock.emit('set', { rounds: +e.target.dataset.r }); $('#l-mode').onclick = (e) => e.target.dataset.m && sock.emit('set', { mode: e.target.dataset.m });
 $('#l-bots').onclick = (e) => e.target.dataset.bot && sock.emit('bots', { n: +e.target.dataset.bot });
@@ -108,6 +109,20 @@ $('#l-start').onclick = () => begin();
 const roomUrl = () => `${app.base}?room=${app.room.code}`;
 $('#l-share').onclick = async () => { const url = roomUrl(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) return await navigator.share({ title: 'Kalabalik', text: `Spela Kalabalik med mig! Kod: ${app.room.code}`, url }); await navigator.clipboard.writeText(url); $('#l-share').textContent = 'Länken är kopierad'; } catch (e) { if (e?.name !== 'AbortError') $('#l-share').textContent = url; } setTimeout(() => { $('#l-share').textContent = 'Bjud in'; }, 2500); };
 for (const b of $$('#l-view button')) b.onclick = () => setView(b.dataset.view); function setView(v) { store.set('view', v); sock.emit('view', { v }); tvBox(); }
+
+// ---------- Rörelsespelen ----------
+// Värden väljer om de är med. Varje spelare ser om den egna mobilen klarar dem och kan ge sitt tillstånd här (krävs på iPhone).
+const aktivt = () => ['intro', 'play'].includes(app.scene?.ph) && !!app.cat[app.scene.id]?.aktiv;
+const sensText = () => (sens.thumb ? 'Du har valt att styra med knappar.' : sens.works ? 'Din mobil är redo.' : sens.denied ? 'Rörelse är avstängd här. Du får knappar i stället.' : sens.asks ? 'Din mobil behöver få lov att känna av rörelse.' : 'Den här enheten känner inte av rörelse. Du får knappar i stället.');
+function sensBox() {
+  const st = app.room?.settings; if (!st || TV) return; for (const b of $$('#l-akt button')) b.classList.toggle('sel', !!b.dataset.a === st.aktiva);
+  $('#l-aktiv').hidden = !isHost() && !st.aktiva; $('#l-akt-t').textContent = st.aktiva ? `Fyra spel där man lutar, skakar och drar mobilen. ${sensText()}` : 'De fyra spelen där man rör på mobilen är inte med.'; $('#l-sens').hidden = !st.aktiva || !sens.asks || sens.thumb; $('#l-sens').textContent = 'Tillåt rörelse';
+}
+function introSens() { const e = $('#i-sens'); e.hidden = TV || !aktivt(); if (!e.hidden) e.textContent = sens.asks && !sens.thumb ? 'Tryck Redo och svara Tillåt, så känner mobilen av rörelse.' : sensText(); }
+$('#l-akt').onclick = (e) => { if (e.target.dataset.a !== undefined) sock.emit('set', { aktiva: !!e.target.dataset.a }); };
+$('#l-sens').onclick = async () => { await sens.ask(); sensBox(); };
+for (const q of ['#i-ready', '#pad']) $(q).addEventListener('click', () => { if (aktivt() && sens.asks && !sens.thumb) sens.ask().then(introSens); });
+if (!TV) setInterval(() => { const on = !!app.me && ((app.scr === 'lobby' && app.room?.settings.aktiva) || aktivt()); if (on) sens.start(); else sens.stop(); if (app.scr === 'lobby') sensBox(); else if (app.scr === 'intro') introSens(); }, 700); // sensorerna är bara på när de behövs
 
 $('#l-notv').onclick = (e) => { if (e.target.dataset.tv !== undefined) sock.emit('set', { tv: !!e.target.dataset.tv }); };
 
@@ -134,7 +149,7 @@ function intro(s) {
   // Tidskänslan är tyst: där räknar man sekunder i huvudet, och musiken stör takten
   screen('intro'); const g = app.cat[s.id], w = watching(); music(loud() && s.id !== 'tiosek' ? s.id === 'stromavbrott' ? 'tank' : ({ quiz: 'tank', klurigt: 'tank', minne: 'tank', tajming: 'tank', fart: 'fart', bana: 'bana' }[g.cat] || 'arena') : null);
   const m = me(); $('#i-you').innerHTML = m && !TV ? `${face(m, 'happy')}<b>Det här är du</b>` : '';
-  $('#i-round').textContent = roundText(s); $('#i-name').textContent = g.name; $('#i-rule').textContent = g.rule; $('#i-pad').innerHTML = padPicture(g.pad === 'stick' && g.id === 'symbolgolv' ? 'stick0' : g.pad); $('#i-ready').hidden = TV; $('#i-ready').disabled = false; $('#i-ready').textContent = 'Redo!'; $('#i-count').textContent = TV ? 'Tryck Redo på mobilen' : '';
+  $('#i-round').textContent = roundText(s); $('#i-name').textContent = g.name; $('#i-rule').textContent = g.rule; $('#i-pad').innerHTML = padPicture(g.pad === 'stick' && g.id === 'symbolgolv' ? 'stick0' : g.pad); introSens(); $('#i-ready').hidden = TV; $('#i-ready').disabled = false; $('#i-ready').textContent = 'Redo!'; $('#i-count').textContent = TV ? 'Tryck Redo på mobilen' : '';
   const still = s.id === 'quiz'; $('#i-demo').hidden = still; $('#i-img').hidden = !still; stopDemo(); if (still) thumb(s.id).then((u) => { $('#i-img').src = u; }); else if (w) runDemo($('#i-demo'), s.id); if (loud()) sfx('go');
 }
 $('#i-ready').onclick = () => { sock.emit('ready', {}); $('#i-ready').disabled = true; $('#i-ready').textContent = 'Väntar på de andra …'; };
@@ -197,8 +212,8 @@ function applyUpdate() {
 { const u = new URLSearchParams(location.search); if (u.has('ny')) { u.delete('ny'); history.replaceState(null, '', location.pathname + (u.toString() ? '?' + u : '')); } }
 setInterval(() => { if (calm() && !document.hidden) checkVersion(); }, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); }); sock.on('connect', () => { if (app.scr) { upd.at = 0; checkVersion(); } }); setTimeout(checkVersion, 1500);
 $('#newver').onclick = $('#sh-update').onclick = reload; $('#sh-full').onclick = () => { noFull = true; document.exitFullscreen?.().catch(() => {}); sh.close(); };
-const sh = $('#sheet'); $('#menubtn').onclick = () => { $('#sh-full').hidden = !document.fullscreenElement; $('#sh-title').textContent = `Rum ${app.room?.code || ''}`; $('#sh-view').hidden = !app.room?.tv; $('#sh-view').textContent = store.get('view', 'near') === 'tv' ? 'Visa min figur på mobilen' : 'Bara handkontroll'; $('#sh-mute').textContent = isMuted() ? 'Slå på ljudet' : 'Stäng av ljudet'; const l = app.scene?.ph === 'lobby'; $('#sh-skip').classList.toggle('gone', l || app.scene?.ph === 'final'); $('#sh-stop').classList.toggle('gone', l); $('#sh-close').textContent = l ? 'Stäng' : 'Fortsätt spela'; sh.showModal(); };
-$('#sh-close').onclick = () => sh.close(); $('#sh-skip').onclick = () => { sock.emit('skip', {}); sh.close(); }; $('#sh-stop').onclick = () => { sock.emit('stop', {}); sh.close(); }; $('#sh-mute').onclick = () => { setMuted(!isMuted()); sh.close(); }; $('#sh-view').onclick = () => { setView(store.get('view', 'near') === 'tv' ? 'near' : 'tv'); sh.close(); }; $('#sh-leave').onclick = async () => { sh.close(); await call('leave'); menu(); };
+const sh = $('#sheet'); $('#menubtn').onclick = () => { $('#sh-full').hidden = !document.fullscreenElement; $('#sh-title').textContent = `Rum ${app.room?.code || ''}`; $('#sh-view').hidden = !app.room?.tv; $('#sh-view').textContent = store.get('view', 'near') === 'tv' ? 'Visa min figur på mobilen' : 'Bara handkontroll'; $('#sh-sens').hidden = !sens.touch || !(aktivt() || app.room?.settings.aktiva); $('#sh-sens').textContent = sens.thumb ? 'Styr med rörelse' : 'Styr med knappar'; $('#sh-mute').textContent = isMuted() ? 'Slå på ljudet' : 'Stäng av ljudet'; const l = app.scene?.ph === 'lobby'; $('#sh-skip').classList.toggle('gone', l || app.scene?.ph === 'final'); $('#sh-stop').classList.toggle('gone', l); $('#sh-close').textContent = l ? 'Stäng' : 'Fortsätt spela'; sh.showModal(); };
+$('#sh-close').onclick = () => sh.close(); $('#sh-skip').onclick = () => { sock.emit('skip', {}); sh.close(); }; $('#sh-stop').onclick = () => { sock.emit('stop', {}); sh.close(); }; $('#sh-sens').onclick = () => { sens.thumb = !sens.thumb; if (!sens.thumb) sens.ask(); sh.close(); }; $('#sh-mute').onclick = () => { setMuted(!isMuted()); sh.close(); }; $('#sh-view').onclick = () => { setView(store.get('view', 'near') === 'tv' ? 'near' : 'tv'); sh.close(); }; $('#sh-leave').onclick = async () => { sh.close(); await call('leave'); menu(); };
 
 // ---------- Bildloop ----------
 let last = performance.now(), raf = 0, cnt = -1, tm = '';

@@ -27,6 +27,8 @@ export const R2 = (v) => Math.round(Math.max(-1, v) * 100) / 100;
 export const bodyR = (n) => (n <= 6 ? 48 : n <= 12 ? 42 : n <= 20 ? 38 : 36); // samma i public/js/stage.js
 // Banan växer med antalet spelare, så att var och en har lika mycket plats: 1 upp till åtta spelare, 1,6 med 32
 export const grow = (n, max = 9) => Math.min(max, Math.round(Math.max(1, (n / 8) ** 0.34) * 20) / 20);
+// Alla på rad framför publiken, i en till tre rader: [[x, y], …] och figurernas radie
+export function lineup(n, y0, y1) { const m = n <= 8 ? 1 : n <= 18 ? 2 : 3, per = Math.ceil(n / m), step = Math.min(230, 1500 / per), r = R(Math.min(n <= 8 ? 62 : n <= 18 ? 50 : 42, step * 0.4)); return { r, at: Array.from({ length: n }, (_, i) => { const k = Math.floor(i / per), c = Math.min(per, n - k * per); return [R(800 + (i % per - (c - 1) / 2) * step), R(m === 1 ? (y0 + y1) / 2 : y0 + (y1 - y0) * k / (m - 1))]; }) }; }
 export const ord = (n) => n + ([1, 2].includes(n % 10) && ![11, 12].includes(n % 100) ? ':a' : ':e'); // 1:a, 2:a, 3:e … 11:e, 21:a
 export const sec = (s, d = 1) => s.toFixed(d).replace('.', ',') + ' s';
 
@@ -85,7 +87,9 @@ export class Game {
   padAll(p) { for (let i = 0; i < this.n; i++) this.pad(i, typeof p === 'function' ? p(i) : p); }
   // Hur gammal bilden var när spelaren tryckte. Gör tajming rättvis även med långsammare nät.
   // Mobilen skickar med vilken tid dess bild visade (age räknas ut i rooms.js). Annars: vägen dit och tillbaka plus fördröjningen.
-  lag(i) { const s = this.seats[i]; return s.bot ? 0 : s.age ?? clamp(s.rtt() / 1000, 0, 0.35) + VIEW_DELAY; }
+  lag(i) { const s = this.seats[i]; return s.bot ? 0 : (s.age ?? clamp(s.rtt() / 1000, 0, 0.35) + VIEW_DELAY) + (s.sen || 0); }
+  // Lutningsspelen: mobilen mäter sitt nolläge medan man räknar ner och låser det när go kommer
+  tilt(go) { this.zeroed = go; for (let i = 0; i < this.n; i++) if (!go || this.pads[i]?.type === 'luta') this.pad(i, { type: 'luta', key: 'luta', go }); }
 
   // Tiden just nu, även mellan två steg. Inmatning kommer när som helst, och tusendelar kan avgöra.
   get now() { return this.t + Math.min(TICK, Math.max(0, (performance.now() - (this.wall || 0)) / 1000)); }

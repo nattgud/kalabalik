@@ -33,8 +33,18 @@ const M = {
         const [a, b, c, d] = s.box; if (s.x < a + o.r) push(1, 0, a + o.r - s.x); if (s.x > c - o.r) push(-1, 0, s.x - c + o.r); if (s.y < b + o.r) push(0, 1, b + o.r - s.y); if (s.y > d - o.r) push(0, -1, s.y - d + o.r);
         if (w.init.cut) for (const [x, y, sx, sy] of [[a, b, 1, 1], [c, b, -1, 1], [a, d, 1, -1], [c, d, -1, -1]]) { const e = ((s.x - x) * sx + (s.y - y) * sy - w.init.cut) * 0.7071 - o.r; if (e < 0) push(0.7071 * sx, 0.7071 * sy, -e); }
       }
+      if (o.rects) for (const [x0, y0, x1, y1] of w.init.vagg) { const dx = s.x - Math.max(x0, Math.min(x1, s.x)), dy = s.y - Math.max(y0, Math.min(y1, s.y)), d = Math.hypot(dx, dy); if (d < o.r && d >= 0.01) push(dx / d, dy / d, o.r - d); } // Kulans väggar
     },
     put(s, p, m, o) { p[2] = s.a; p[3] = s.stun > 0 ? 2 : s.dash > 0 ? 3 : 0; p[4] = Math.max(0, s.z); if (o.maze) p[5] = s.lamp; },
+  },
+  // Servitören: samma glid som slide() i server/games/servitoren.js. f är vinden
+  bricka: {
+    read: ([x, y, vx, vy, tx, ty, fx, fy]) => ({ x, y, vx, vy, tx, ty, fx, fy }), press: () => null,
+    step(s, m, dt, o, w) {
+      const [cx, cy] = w.init.c[w.me], l = Math.max(1, Math.hypot(m.x, m.y)), k = o.SNABB * dt, lim = (v) => Math.max(-k, Math.min(k, v)); s.tx += lim(m.x / l - s.tx); s.ty += lim(m.y / l - s.ty);
+      s.vx += (o.LUT * s.tx + o.KUPA * (s.x - cx) / o.R + s.fx - o.FRIK * s.vx) * dt; s.vy += (o.LUT * s.ty + o.KUPA * (s.y - cy) / o.R + s.fy - o.FRIK * s.vy) * dt; s.x += s.vx * o.R * dt; s.y += s.vy * o.R * dt;
+    },
+    put(s, p) { p[4] = s.tx * 100; p[5] = s.ty * 100; },
   },
   flaxa: {
     read: ([x, y, vy, t]) => ({ x, y, vy, t }), press(s, e) { if (!e.d) return null; s.vy = -470; return 'flap'; },

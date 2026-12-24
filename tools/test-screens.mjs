@@ -45,11 +45,11 @@ if (HAS_TV) { tv = await page(URL0 + '?tv'); await tv.size(1280, 720); for (let 
 host = await page(URL0 + '?slot=' + MODE, true); if (MODE === 'egen') await sweep(host, 'startsidan', PHONE);
 await host.run(`document.querySelector('#m-name').value='Maximiliana Ek'; ${code ? `document.querySelector('#m-code').value='${code}'; ` + click('#m-join button') : click('#m-create')}`); await wait(900);
 for (let i = 0; i < (HAS_TV ? 31 : 11); i++) { await host.run(click('[data-bot="1"]')); await wait(25); } await wait(500); if (await host.run('document.querySelector("#s-lobby").hidden')) { console.log('Kom inte in i lobbyn:', await host.run('document.body.innerText.slice(0, 300)'), host.errs); process.exit(1); } if (tv && !(await tv.run('document.querySelectorAll("#t-players > *").length'))) { console.log('TV:n ser inga spelare'); process.exit(1); } if (MODE !== 'slut') { await sweep(host, 'lobbyn', PHONE); if (tv) await sweep(tv, 'TV lobbyn', TVS); }
-const games = MODE === 'slut' ? [] : (process.env.GAMES || (MODE === 'tv' ? 'sumo,quiz,siffror,udda,hurmanga,kurva,flaxa,sant,femfel,fotboll,race' : 'sumo,quiz,siffror,udda,hurmanga,kurva,flaxa,minne,femfel')).split(',');
+const games = MODE === 'slut' ? [] : (process.env.GAMES || (MODE === 'tv' ? 'sumo,quiz,siffror,udda,hurmanga,kurva,flaxa,sant,femfel,fotboll,race,kulan,servitoren,frys,vastern' : 'sumo,quiz,siffror,udda,hurmanga,kurva,flaxa,minne,femfel,kulan,servitoren,frys,vastern')).split(',');
 for (const g of games) {
   await host.run(click(`[data-id=${g}] .one`)); await wait(700); if (g === 'sumo' || g === 'quiz') { await sweep(host, 'intro ' + g, PHONE); if (tv) await sweep(tv, 'TV intro ' + g, TVS); }
   await host.run(click('#i-ready')); for (let i = 0; i < 40 && (await host.run('document.querySelector("#s-play").hidden || !document.querySelector("#pad").children.length || document.querySelector("#pad").dataset.type === "msg"')); i++) await wait(250);
-  await wait(+process.env.WAIT || 0); await sweep(host, 'spel ' + g, PHONE); if (tv && ['quiz', 'sumo'].includes(g)) { await wait(1500); await sweep(tv, 'TV spel ' + g, TVS); }
+  await wait(+process.env.WAIT || 0); await sweep(host, 'spel ' + g, PHONE); if (tv && ['quiz', 'sumo', 'kulan', 'servitoren', 'frys', 'vastern'].includes(g)) { await wait(1500); await sweep(tv, 'TV spel ' + g, TVS); }
   await host.run(click('#sh-stop')); await wait(500); await host.run(click('#f-lobby')); await wait(400);
 }
 // En hel match på ett kort spel, så att resultat och slutskärm kontrolleras med alla spelare

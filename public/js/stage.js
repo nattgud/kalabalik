@@ -66,7 +66,7 @@ export class Stage {
     // Egen mobil: visa den egna figuren på nära håll. TV:n (eller en stor skärm) har översikten. Den som åkt ut får se allt.
     const mine = S.s?.p?.[S.me];
     if (this.g.follow && !this.g.wide?.(S) && !TVMODE && S.me >= 0 && mine?.[3] !== 1 && (this.near || chase || fit < 0.6)) {
-      const f = this.g.focus ? this.g.focus(S) : mine, [ww, wh] = (typeof this.g.near === 'function' ? this.g.near(S) : this.g.near) || (S.n > 12 ? [760, 640] : [840, 700]); z = Math.max(chase ? 0 : fit, Math.min(0.85, this.vw / ww, this.vh / wh));
+      const f = this.g.focus ? this.g.focus(S) : mine, [ww, wh] = (typeof this.g.near === 'function' ? this.g.near(S) : this.g.near) || (S.n > 12 ? [760, 640] : [840, 700]); z = Math.max(chase ? 0 : fit, Math.min(this.g.tight || 0.85, this.vw / ww, this.vh / wh));
       // cl låser bilden till banan. m är hur långt utanför den får gå, så att knapparna i hörnen inte täcker figuren.
       if (f && chase) { // kameran sitter på bilen: banan vrids när man svänger, och bilen pekar alltid uppåt med vägen framför sig
         S.zoom = true; const a = f[2] / 57.3, o = this.turn ?? a; this.turn = o + Math.atan2(Math.sin(a - o), Math.cos(a - o)) * Math.min(1, S.dt * 9); const ahead = this.vh / 2 / z * (this.vw > this.vh * 1.25 ? 0.3 : 0.45);
@@ -198,7 +198,7 @@ export class Demo {
 const thumbs = new Map();
 export function thumb(id) {
   if (!thumbs.has(id)) thumbs.set(id, (async () => {
-    const cv = canvas(480, 270), d = new Demo(cv, { fixed: [480, 270] }); await d.start(id); const e = [], secs = { kurva: 9, tornet: 14, farg: 9, race: 5, sumo: 6, rodljus: 7, hinderbana: 5, quiz: 3, sant: 6, minne: 3, siffror: 6, fallgolv: 6, udda: 1, hurmanga: 4, snabbdrag: 30 }[id] || 7;
+    const cv = canvas(480, 270), d = new Demo(cv, { fixed: [480, 270] }); await d.start(id); const e = [], secs = { kurva: 9, tornet: 14, farg: 9, race: 5, sumo: 6, rodljus: 7, hinderbana: 5, quiz: 3, sant: 6, minne: 3, siffror: 6, fallgolv: 6, udda: 1, hurmanga: 4, snabbdrag: 30, frys: 3 }[id] || 7;
     const st = d.st; let left = secs * 30;
     while (left-- > 0 && !d.g.over) { const ev = d.tick(false); st.push(d.snap()); st.S.s = st.buf[st.buf.length - 1]; if (st.S) { st.S.dt = 1 / 30; for (const x of ev) if (x.k !== 'round' || x.r === 1) try { st.g.ev?.(x, st.S); } catch {} if (id === 'kurva') { st.clock.set(st.S.s.T, performance.now()); st.resize(); st.frame(1 / 30); } } }
     void e; st.S.fx.a.length = 0; st.clock.set(st.S.s.T, performance.now()); st.resize(); st.frame(0.001); d.stop(); return cv.toDataURL('image/jpeg', 0.82);

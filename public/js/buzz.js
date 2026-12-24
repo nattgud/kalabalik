@@ -1,6 +1,7 @@
 // Vibration i mobilen: varje knapptryck ska kännas. iPhone saknar stöd i webbläsaren, där syns trycket bara på knappen.
+import { sens } from './rorelse.js';
 export const TRYCK = 30; // kortare än så känns knappt på många telefoner
-export const buzz = (p = TRYCK) => { try { navigator.vibrate?.(p); } catch {} };
+export const buzz = (p = TRYCK) => { try { if (navigator.vibrate?.(p)) sens.quiet = performance.now() + (Array.isArray(p) ? p.reduce((a, b) => a + b, 0) : p) + 90; } catch {} }; // rörelsen som vibrationen själv ger ska inte räknas i Frys!
 // Spelknapparna vibrerar själva redan när fingret sätts ner (pads.js). Allt annat som går att trycka på sköts här.
 const own = '.actbtn,.bigbtn,.steer,.opt';
 export function buzzAll() {

@@ -29,7 +29,7 @@ class Room {
     this.players = [];
     this.tvs = new Set();
     this.host = null;
-    this.settings = { tv: true, rounds: 6, mode: 'slump', off: [] };
+    this.settings = { tv: true, rounds: 6, mode: 'slump', off: [], aktiva: true }; // aktiva: spelen som styrs med telefonens rörelser
     this.scene = { ph: 'lobby' };
     this.history = [];
     this.timer = null; this.loop = null; this.game = null;
@@ -185,11 +185,12 @@ class Room {
   stop() { this.duel = null; clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.halt = this.halts = 0; this.freeTvs(); }
 
   // ---------- Matchen ----------
-  eligible() { const n = this.active.length; return CATALOG.filter((g) => !this.settings.off.includes(g.id) && n >= g.min); }
+  usable() { return CATALOG.filter((g) => this.active.length >= g.min && (this.settings.aktiva || !g.aktiv)); }
+  eligible() { return this.usable().filter((g) => !this.settings.off.includes(g.id)); }
   // Variation: helst spel som inte varit med på länge, och aldrig samma sort två gånger i rad om det går
   choose(k) {
     let pool = this.eligible();
-    if (!pool.length) pool = CATALOG.filter((g) => this.active.length >= g.min);
+    if (!pool.length) pool = this.usable();
     const last = CATALOG.find((g) => g.id === this.history[this.history.length - 1]);
     const age = (g) => { const i = this.history.lastIndexOf(g.id); return i < 0 ? 999 : this.history.length - i; };
     const out = [];
@@ -397,6 +398,7 @@ export class Lobby {
       if ([3, 6, 10, 15].includes(d.rounds)) r.settings.rounds = d.rounds;
       if (['slump', 'rosta'].includes(d.mode)) r.settings.mode = d.mode;
       if (typeof d.tv === 'boolean') { r.settings.tv = d.tv; r.syncViewers(); }
+      if (typeof d.aktiva === 'boolean') r.settings.aktiva = d.aktiva;
       if (Array.isArray(d.off)) { const off = d.off.filter((id) => GAMES[id]); if (off.length < CATALOG.length) r.settings.off = [...new Set(off)]; }
       r.sendRoom();
     }));
@@ -431,7 +433,7 @@ export class Lobby {
     // Inmatning i spelet
     const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
     // Hur gammal var bilden som spelaren såg vid trycket? T är tiden på mobilens bild.
-    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000; g.seats[i].age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; f(g, i, d); });
+    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000, S = g.seats[i]; S.age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; S.sen = clamp(fin(d.e), 0, 1200) / 1000; try { f(g, i, d); } finally { S.sen = 0; } }); // e: så många ms före meddelandet hände det egentligen (sensorerna behöver tid för att vara säkra)
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
     s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { g.seats[i].q = d.q | 0; mv(g, i, d); } catch (e) { console.error('Inmatning:', e); } } });
     const btn = aged((g, i, d) => g.btn(i, !!d.d)), mark = seat((g, i, d) => { if (Number.isInteger(d.q)) g.seats[i].q = d.q; }); on('b', (d) => { mark(d); btn(d); });
