@@ -1,11 +1,11 @@
 // Allt ljud skapas i webbläsaren. TV:n (eller varje egen skärm) spelar det, handkontroller är tysta.
-import { SONGS, INST, step } from './music.js';
-let ac = null, out = null, mus = null, muted = false, wantMusic = null, timer = 0, stepN = 0, nextT = 0;
+import { SONGS, INST, step, desk, strip, prepare } from './music.js';
+let ac = null, out = null, mus = null, bord = null, band = null,  muted = false, wantMusic = null, timer = 0, stepN = 0, nextT = 0;
 try { muted = localStorage.getItem('kalabalik.mute') === '1'; } catch {}
 export const isMuted = () => muted;
 export function setMuted(v) { muted = v; try { localStorage.setItem('kalabalik.mute', v ? '1' : '0'); } catch {} if (out) out.gain.value = v ? 0 : 0.7; }
 export function unlock() {
-  if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ac = new A(); } catch { return; } out = ac.createGain(); out.gain.value = muted ? 0 : 0.7; const cp = ac.createDynamicsCompressor(); out.connect(cp); cp.connect(ac.destination); mus = ac.createGain(); mus.gain.value = 0.4; mus.connect(out); }
+  if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ac = new A(); } catch { return; } out = ac.createGain(); out.gain.value = muted ? 0 : 0.7; const cp = ac.createDynamicsCompressor(); out.connect(cp); cp.connect(ac.destination); mus = ac.createGain(); mus.gain.value = 0.4; mus.connect(out); bord = desk(ac, mus); }
   if (ac.state === 'suspended') ac.resume().catch(() => {});
 }
 function tone(f, d, { type = 'square', v = 0.2, to, at = 0, bus } = {}) {
@@ -32,20 +32,21 @@ const S = {
 export function sfx(n, gap = 45) { const t = performance.now(); if (!S[n] || t - (last[n] || 0) < gap) return; last[n] = t; S[n](); }
 
 // Musik: låtarna finns i music.js. Tonarten slumpas så att samma låt inte låter likadant varje gång.
-let key = 0, rush = false;
-export function music(k) { hush(false); if (k === wantMusic) return; wantMusic = k; stepN = 0; rush = false; key = Math.floor(Math.random() * 5) - 2; clearInterval(timer); timer = 0; if (!k) return; nextT = 0; timer = setInterval(beat, 60); }
+let key = 0, rush = false; const nyLat = () => { band?.stop(); band = null; };
+export function music(k) { hush(false); if (k === wantMusic) return; wantMusic = k; stepN = 0; rush = false; key = Math.floor(Math.random() * 5) - 2; clearInterval(timer); timer = 0; nyLat(); if (!k) return; nextT = 0; timer = setInterval(beat, 60); }
 let quiet = false; export function hush(v) { if (v === quiet || !mus) return; quiet = v; mus.gain.setTargetAtTime(v ? 0 : 0.4, ac.currentTime, 0.015); } // Hela havet stormar: musiken tystnar tvärt
 // Dirigenten: ett bestämt antal slag i en bestämd takt, sedan helt tyst. Allt läggs på ljudkortets egen klocka, så takten är exakt även om bilden hackar.
 export function groove(bpm, beats, nr) {
-  clearInterval(timer); hush(false); wantMusic = 'groove'; key = Math.floor(Math.random() * 5) - 2; const s = SONGS[['lobby', 'seger', 'bana', 'arena'][nr % 4]], len = 30 / bpm; let n = 0, t = 0;
+  clearInterval(timer); hush(false); nyLat(); wantMusic = 'groove'; key = Math.floor(Math.random() * 5) - 2; const s = SONGS[['lobby', 'seger', 'bana', 'arena'][nr % 4]], len = 30 / bpm; let n = 0, t = 0; if (ac) prepare(ac, s, len);
   const go = () => {
     if (!ac || ac.state !== 'running' || n >= beats * 2) return clearInterval(timer); if (!t) t = ac.currentTime + 0.06; const late = Math.ceil((ac.currentTime - t) / len); if (late > 0) { n += late; t += late * len; } // hann inte med: hoppa över, men byt aldrig takt
-    while (n < beats * 2 && t < ac.currentTime + 0.35) { if (!muted) { step(ac, mus, s, n, t, { key, len }); if (n % 2 === 0) { const at = t - ac.currentTime; tone(n % 8 ? 880 : 1175, 0.07, { type: 'triangle', v: 0.34, at }); noise(0.04, { f: 2200, v: 0.3, at }); } } n++; t += len; }
+    while (n < beats * 2 && t < ac.currentTime + 0.35) { if (!muted) { step(ac, (band ||= strip(bord)), s, n, t, { key, len }); if (n % 2 === 0) { const at = t - ac.currentTime; tone(n % 8 ? 880 : 1175, 0.07, { type: 'triangle', v: 0.34, at }); noise(0.04, { f: 2200, v: 0.3, at }); } } n++; t += len; }
   }; go(); timer = setInterval(go, 60);
 }
 export const hurry = (on) => { rush = on; }; // sista sekunderna: snabbare, men i samma tonart
 function beat() {
   if (!ac || ac.state !== 'running' || muted || document.hidden) { nextT = 0; return; }
   const s = SONGS[wantMusic]; if (!s) return; if (!nextT || nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
-  while (nextT < ac.currentTime + 0.2) { const len = 30 / s.bpm / (rush ? 1.25 : 1); step(ac, mus, s, stepN++, nextT, { key, len }); nextT += len; }
+  const full = 30 / s.bpm; if (!band) { band = strip(bord); prepare(ac, s, full); }
+  while (nextT < ac.currentTime + 0.35) { const len = full / (rush ? 1.25 : 1); step(ac, band, s, stepN++, nextT, { key, len, full }); nextT += len; } // god marginal, så att musiken inte hackar när bilden gör det
 }
