@@ -29,6 +29,7 @@ class Room {
     this.players = [];
     this.tvs = new Set();
     this.host = null;
+    this.sen = 0; // TV:ns fördröjning i ms, uppmätt i lobbyn (public/js/synktv.js)
     this.settings = { tv: true, rounds: 6, mode: 'slump', off: [], aktiva: true }; // aktiva: spelen som styrs med telefonens rörelser
     this.scene = { ph: 'lobby', m: this.song() };
     this.history = [];
@@ -115,7 +116,7 @@ class Room {
   }
   sendPad(p) { const i = this.game?.seats.findIndex((s) => s.p === p) ?? -1; if (i >= 0 && this.game.pads[i]) p.sock.emit('pad', this.game.pads[i]); }
   // En TV som kommer mitt i ett spel tar över först i nästa skärm, så att mobilerna inte blir svarta mitt i
-  addTv(sock) { sock.data.stuck = this.scene.ph === 'play'; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
+  addTv(sock, sen) { if (!this.sen && fin(sen) > 0) this.sen = clamp(Math.round(sen), 0, 500); /* TV:n minns sin inställning */ sock.data.stuck = this.scene.ph === 'play'; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
   removeTv(sock) {
     if (!this.tvs.has(sock)) return; const had = this.tv, blind = this.tvLag(sock);
     this.tvs.delete(sock); sock.data.tv = null; sock.leave(this.code); sock.leave(this.code + ':v'); this.sendRoom(); this.syncViewers();
@@ -159,7 +160,7 @@ class Room {
   // ---------- Vad klienterna får veta ----------
   info() {
     return {
-      code: this.code, host: this.host?.id ?? 0, tv: this.tv, settings: this.settings, ph: this.scene.ph,
+      code: this.code, host: this.host?.id ?? 0, tv: this.tv, sen: this.sen, settings: this.settings, ph: this.scene.ph,
       players: this.players.map((p) => ({ id: p.id, name: p.name, c: p.c, h: p.h, on: p.on, bot: p.bot, total: p.total, wins: p.wins })),
     };
   }
@@ -383,7 +384,7 @@ export class Lobby {
 
     on('create', (d) => { quit(true); const r = this.create(); return r ? r.join(s, d) : { ok: false, error: 'Servern är full just nu.' }; });
     on('join', (d) => { const r = this.find(d.code); if (!r) return { ok: false, error: 'Det finns inget rum med den koden.' }; if (s.data.room !== r) quit(true); return r.join(s, d); });
-    on('tv', (d) => { quit(true); const r = this.find(d.code) || this.create(); if (!r) return { ok: false, error: 'Servern är full just nu.' }; r.addTv(s); return { ok: true, code: r.code }; });
+    on('tv', (d) => { quit(true); const r = this.find(d.code) || this.create(); if (!r) return { ok: false, error: 'Servern är full just nu.' }; r.addTv(s, d.sen); return { ok: true, code: r.code }; });
     on('seen', (d) => { const r = s.data.tv; if (r) s.data.seen = { T: clamp(fin(d.T), 0, ((r.game && r.clock?.()) || 0) * 1000), g: r.game, at: Date.now() }; });
     on('leave', () => quit(true));
     s.on('disconnect', () => { try { quit(false); } catch (e) { console.error('disconnect', e); } });
@@ -405,6 +406,11 @@ export class Lobby {
       if (typeof d.aktiva === 'boolean') r.settings.aktiva = d.aktiva;
       if (Array.isArray(d.off)) { const off = d.off.filter((id) => GAMES[id]); if (off.length < CATALOG.length) r.settings.off = [...new Set(off)]; }
       r.sendRoom();
+    }));
+    on('tvsen', host((r, d) => { r.sen = clamp(Math.round(fin(d.ms)), 0, 500); r.sendRoom(); }));
+    on('synka', host((r, d) => { // TV:n ska låta: mat = mätning, prova = ticka tillsammans, av = sluta
+      const typ = ['mat', 'prova'].includes(d.typ) ? d.typ : 'av'; if (typ !== 'av' && (r.scene.ph !== 'lobby' || !r.tv)) return { ok: false }; const x = { typ, a: performance.now() + 1500, n: typ === 'mat' ? 5 : 75, gap: typ === 'mat' ? 1600 : 800 };
+      for (const t of r.tvs) t.emit('synka', x); return { ok: true, ...x };
     }));
     on('bots', host((r, d) => {
       if (r.scene.ph !== 'lobby') return;
@@ -438,7 +444,7 @@ export class Lobby {
     // Inmatning i spelet
     const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
     // Hur gammal var bilden som spelaren såg vid trycket? T är tiden på mobilens bild.
-    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000, S = g.seats[i]; S.age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; S.sen = clamp(fin(d.e), 0, 1200) / 1000; const nu = performance.now(); S.hit = Number.isFinite(d.s) && d.s > nu - 1500 && d.s < nu + 60 ? Math.min(d.s, nu) : undefined; S.sett = Number.isFinite(d.u) && d.u >= 0 ? d.u : undefined; try { f(g, i, d); } finally { S.sen = 0; S.hit = S.sett = undefined; } }); // e: så många ms före meddelandet hände det egentligen (sensorerna behöver tid för att vara säkra). s: när det hände på den gemensamma klockan. u: hur länge knapparna hade synts
+    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000, S = g.seats[i]; S.age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; S.sen = clamp(fin(d.e), 0, 1200) / 1000 + (Number.isFinite(d.T) || !s.data.room.tv ? 0 : s.data.room.sen / 1000); /* den som bara ser TV:n ser allt så mycket senare */ const nu = performance.now(); S.hit = Number.isFinite(d.s) && d.s > nu - 1500 && d.s < nu + 60 ? Math.min(d.s, nu) : undefined; S.sett = Number.isFinite(d.u) && d.u >= 0 ? d.u : undefined; try { f(g, i, d); } finally { S.sen = 0; S.hit = S.sett = undefined; } }); // e: så många ms före meddelandet hände det egentligen (sensorerna behöver tid för att vara säkra). s: när det hände på den gemensamma klockan. u: hur länge knapparna hade synts
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
     s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { g.seats[i].q = d.q | 0; mv(g, i, d); } catch (e) { console.error('Inmatning:', e); } } });
     const btn = aged((g, i, d) => g.btn(i, !!d.d)), mark = seat((g, i, d) => { if (Number.isInteger(d.q)) g.seats[i].q = d.q; }); on('b', (d) => { mark(d); btn(d); });

@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#ff5a43">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <script src="js/fel.js"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -40,7 +41,7 @@
       <button id="l-start" class="btn big host">Starta festen</button>
       <p id="l-wait" class="wait"></p>
       <p id="l-err" class="err" role="alert"></p>
-      <div class="card tvcard"><div id="l-notv" class="seg host"><button data-tv="1">Med TV</button><button data-tv="">Utan TV</button></div><button id="l-cast" class="btn alt sm" hidden>Visa på TV</button><p id="l-tv"></p><div id="l-view" class="seg" hidden><button data-view="near">Min figur här</button><button data-view="tv">Bara handkontroll</button></div></div>
+      <div class="card tvcard"><div id="l-notv" class="seg host"><button data-tv="1">Med TV</button><button data-tv="">Utan TV</button></div><button id="l-cast" class="btn alt sm" hidden>Visa på TV</button><p id="l-tv"></p><div id="l-view" class="seg" hidden><button data-view="near">Min figur här</button><button data-view="tv">Bara handkontroll</button></div><button id="l-synk" class="btn alt sm" hidden>Synka TV:n</button></div>
       <div class="card tvcard" id="l-aktiv"><b>Rörelsespel</b><div id="l-akt" class="seg host"><button data-a="1">Med</button><button data-a="">Utan</button></div><p id="l-akt-t"></p><button id="l-sens" class="btn alt sm" hidden></button></div>
       <div class="host">
         <h2>Antal rundor</h2><div id="l-rounds" class="seg"><button data-r="3">3</button><button data-r="6">6</button><button data-r="10">10</button><button data-r="15">15</button></div>
@@ -76,6 +77,10 @@
   <button id="newver" class="btn" hidden>Ny version finns. Uppdatera</button>
   <button id="menubtn" aria-label="Meny" hidden>≡</button>
   <dialog id="sheet"><h2 id="sh-title"></h2><button class="btn alt host" id="sh-skip">Hoppa över spelet</button><button class="btn alt host" id="sh-stop">Avsluta matchen</button><button class="btn alt" id="sh-view"></button><button class="btn alt" id="sh-sens"></button><button class="btn alt" id="sh-mute"></button><button class="btn alt" id="sh-update">Uppdatera spelet</button><button class="btn alt" id="sh-full">Lämna helskärm</button><button class="btn alt" id="sh-leave">Lämna rummet</button><button class="btn" id="sh-close">Fortsätt spela</button></dialog>
+  <dialog id="synkbox"><h2>Synka TV:n</h2><p id="sy-t"></p><button class="btn" id="sy-mat">Mät med mikrofonen</button><button class="btn alt" id="sy-prova">Lyssna och ställ in själv</button>
+    <div id="sy-man" hidden><i id="sy-blink"></i><b id="sy-ms"></b><button class="btn alt sm" data-d="-1">TV:n är före</button><button class="btn alt sm" data-d="1">TV:n är efter</button></div>
+    <button class="btn alt" id="sy-noll">Ta bort inställningen</button><button class="btn alt" id="sy-close">Klar</button></dialog>
+  <div id="blixt" hidden></div>
   <div id="paus" role="status" hidden><p></p><b></b></div>
   <div id="net" hidden>Ansluter igen …</div>
   <script src="vendor/qrcode.js"></script>

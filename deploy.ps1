@@ -96,8 +96,10 @@ services:
       HOST: 0.0.0.0
       PORT: "${port}"
       NODE_ENV: production
+      FELLOGG: /logg/fel.jsonl
     volumes:
       - ./app:/app
+      - ./logg:/logg
     command: sh -c "npm install --omit=dev --no-audit --no-fund && node server/server.js"
 YAML
 cd "`$STACK" && docker compose up -d --force-recreate

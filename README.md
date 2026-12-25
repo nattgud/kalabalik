@@ -47,6 +47,10 @@ node tools/test-hopp.mjs       # hoppen i Hinderbanan är mjuka även på ojämn
 node tools/test-rorelse.mjs   # rörelsesensorerna: låtsad Android, iPhone, långsam, brusig och telefon utan gyro
 node tools/test-tv.mjs         # paus, omstart av omgången och mobiler som tar över när TV:n hänger sig
 node tools/test-rum.mjs        # avgöranden som hoppas över, krascher, tryck under nedräkningen, avvald TV
+node tools/test-tajming.mjs   # samma tryck ger samma resultat, hur segt nätet än är
+node tools/test-synktv.mjs    # "Synka TV:n": mätningen i ett stökigt rum
+node tools/test-synktv-webb.mjs  # hela "Synka TV:n" i Chrome (kräver igång server)
+node tools/fel.mjs            # visar felen som spelarnas mobiler och TV har rapporterat
 node tools/perf.mjs           # mäter ritningen med strypt processor, som på en äldre Chromecast
 node tools/last.mjs 20 8 fotboll   # lasttest: processor och nät för 20 rum med 8 spelare
 npm run build   # färdiga filer i dist/

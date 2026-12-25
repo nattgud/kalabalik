@@ -7,6 +7,8 @@ import { Pads, padPicture } from './pads.js';
 import { buzzAll } from './buzz.js';
 import { sens } from './rorelse.js';
 import { synk } from './synk.js';
+import { matTv, tvSynk, takt, harMik } from './synktv.js';
+import { buzz } from './buzz.js';
 import { sfx, music, hurry, unlock, isMuted, setMuted } from './audio.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -14,6 +16,7 @@ const q = new URLSearchParams(location.search), TV = q.has('tv'), SLOT = q.get('
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d = '') { try { return localStorage.getItem('kalabalik.' + k + SLOT) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kalabalik.' + k + SLOT, v); } catch {} } };
 let cid = store.get('cid'); if (!cid) { cid = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); store.set('cid', cid); }
+window.fel.laget = () => ({ spel: app.scene?.id, fas: app.scene?.ph || app.scr }); window.fel.namn = () => [store.get('name'), ...(app.room?.players || []).map((p) => p.name)]; // namnen tas bort ur felrapporterna
 const app = { room: null, me: 0, code: null, scene: null, cat: {}, list: [], demo: null, base: location.origin + location.pathname, joined: false };
 document.body.classList.toggle('tv', TV); if (!TV) buzzAll();
 
@@ -51,7 +54,7 @@ $('#m-name').value = store.get('name'); $('#m-name').oninput = () => { $('#m-err
 $('#m-create').onclick = () => enter('create');
 $('#m-join').onsubmit = (e) => { e.preventDefault(); const c = $('#m-code').value.trim(); if (c.length !== 4) { $('#m-err').textContent = 'Koden har fyra bokstäver.'; return; } enter('join', { code: c }); };
 
-const openTv = async (code) => { const r = await call('tv', { code }); if (r.ok) { app.code = r.code; history.replaceState(null, '', '?tv=' + r.code); } };
+const openTv = async (code) => { const r = await call('tv', { code, sen: +store.get('tvsen', 0) || 0 }); if (r.ok) { app.code = r.code; history.replaceState(null, '', '?tv=' + r.code); } };
 sock.on('connect', async () => {
   $('#net').hidden = true;
   if (TV) return openTv(app.code || q.get('tv') || '');
@@ -65,7 +68,7 @@ sock.on('connect_error', () => { $('#net').hidden = false; if (!app.scr && !TV) 
 sock.on('hb', (cb) => cb?.());
 sock.on('kicked', (d) => menu(d.why));
 sock.on('catalog', (c) => { app.list = c; app.cat = Object.fromEntries(c.map((g) => [g.id, g])); if (app.scr === 'lobby') lobby(); });
-sock.on('room', (r) => { const n = app.room?.players.length || 0; app.room = r; document.body.classList.toggle('ishost', isHost()); stage.near = !TV && r.tv > 0; stage.mute = !loud(); /* TV:n kan försvinna mitt i ett spel */ if (r.players.length > n && r.ph === 'lobby' && (TV || !r.tv)) sfx('pop'); if (r.ph === 'lobby') { if (TV) tvLobby(); else if (app.scr === 'lobby') lobby(); } if (app.scr === 'final') finalWait(); });
+sock.on('room', (r) => { const n = app.room?.players.length || 0; app.room = r; if (TV) { if (synk.tv !== r.sen) store.set('tvsen', r.sen); synk.tv = r.sen; } else synkText(); document.body.classList.toggle('ishost', isHost()); stage.near = !TV && r.tv > 0; stage.mute = !loud(); /* TV:n kan försvinna mitt i ett spel */ if (r.players.length > n && r.ph === 'lobby' && (TV || !r.tv)) sfx('pop'); if (r.ph === 'lobby') { if (TV) tvLobby(); else if (app.scr === 'lobby') lobby(); } if (app.scr === 'final') finalWait(); });
 sock.on('scene', (s) => onScene(s));
 // s = läget. I samma meddelande kan det ligga saker som hänt (ev) och den egna figurens exakta läge (me).
 sock.on('s', ({ me: own, ev, ...s }) => { if (app.scr === 'play') { stage.push(s); if (own) stage.mine({ ...own, T: s.T }); } if (ev) stage.events(ev); });
@@ -80,6 +83,7 @@ sock.on('ready', (d) => { $('#i-count').textContent = `${d.r} av ${d.n} är redo
 sock.on('votes', (d) => $$('#v-opts button').forEach((b, i) => { b.querySelector('.n').textContent = d.c[i] || ''; }));
 
 function onScene(s) {
+  synkSlut();
   if (s.ph !== 'play') paus();
   app.scene = s; document.body.classList.toggle('ctrl', !TV && !s.watch && !!app.room?.tv); if (!TV && !app.me) return;
   const snd = loud(); lat = app.room?.tv ? null : s.m;
@@ -131,9 +135,29 @@ $('#l-notv').onclick = (e) => { if (e.target.dataset.tv !== undefined) sock.emit
 const cast = { ctx: null, ok: false };
 if (!TV && window.chrome && !/iPhone|iPad|iPod/.test(navigator.userAgent)) { window.__onGCastApiAvailable = (ok) => { if (!ok || !window.cast?.framework) return; const f = window.cast.framework; cast.ctx = f.CastContext.getInstance(); cast.ctx.setOptions({ receiverApplicationId: '84912283', autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED }); cast.ctx.addEventListener(f.CastContextEventType.CAST_STATE_CHANGED, tvBox); cast.ok = true; tvBox(); }; const s = document.createElement('script'); s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; document.head.append(s); }
 function tvBox() {
-  if (!app.room) return; const st = cast.ok && cast.ctx.getCastState(), can = cast.ok && st !== window.cast.framework.CastState.NO_DEVICES_AVAILABLE, tv = app.room.tv > 0, v = store.get('view', 'near'), no = !app.room.settings.tv; for (const b of $$('#l-notv button')) b.classList.toggle('sel', !b.dataset.tv === no); $('#l-cast').hidden = !can || tv || no; $('#l-view').hidden = !tv; for (const b of $$('#l-view button')) b.classList.toggle('sel', b.dataset.view === v);
+  if (!app.room) return; const st = cast.ok && cast.ctx.getCastState(), can = cast.ok && st !== window.cast.framework.CastState.NO_DEVICES_AVAILABLE, tv = app.room.tv > 0, v = store.get('view', 'near'), no = !app.room.settings.tv; for (const b of $$('#l-notv button')) b.classList.toggle('sel', !b.dataset.tv === no); $('#l-cast').hidden = !can || tv || no; $('#l-view').hidden = !tv; $('#l-synk').hidden = !tv || !isHost(); $('#l-synk').textContent = app.room.sen ? `TV:n är synkad (${app.room.sen} ms)` : 'Synka TV:n'; for (const b of $$('#l-view button')) b.classList.toggle('sel', b.dataset.view === v);
   $('#l-tv').innerHTML = no ? 'Alla spelar på sin egen skärm. Ingen TV behövs.' : tv ? (v === 'tv' ? 'En TV är ansluten. Mobilen blir handkontroll.' : 'En TV är ansluten, men du ser spelet här.') : `${can ? 'Eller öppna' : 'Vill ni spela på en TV? Öppna'} <b>${esc(app.base.replace(/^https?:\/\//, ''))}?tv=${app.room.code}</b> i TV:ns webbläsare.`;
 }
+
+// ---------- Synka TV:n (synktv.js) ----------
+let sluta = null, matning = 0, steg = 30, hall = 0; const sb = $('#synkbox');
+function synkSlut() { const f = sluta; sluta = null; matning++; f?.(); $('#blixt').hidden = true; if (TV) { if (f) paus(); return; } $('#sy-man').hidden = true; for (const q of ['#sy-mat', '#sy-prova', '#sy-noll', '#sy-close']) $(q).hidden = false; if (sb.open) sb.close(); }
+const blixt = () => { const e = TV ? $('#blixt') : $('#sy-blink'); e.hidden = false; e.classList.add('pa'); setTimeout(() => { e.classList.remove('pa'); if (TV) e.hidden = true; }, 110); if (!TV) buzz(); };
+if (TV) sock.on('synka', (d) => { if (d.typ === 'av' || app.scr !== 'tv') { if (sluta) { synkSlut(); music('lobby', lat); } return; } sluta?.(); music(null); synk.tata(); const s = tvSynk(d, blixt), t = setTimeout(() => { if (sluta) { synkSlut(); music('lobby', lat); } }, d.a - (synk.now() ?? d.a) + d.n * d.gap + 300); sluta = () => { s(); clearTimeout(t); }; if (d.typ === 'mat') paus('Synkar TV:n. Var tysta en liten stund!'); else paus('TV:n och mobilen ska ticka samtidigt'); });
+function synkText(t) { if (!app.room) return; $('#sy-ms').textContent = `${app.room.sen} ms`; $('#sy-noll').disabled = !app.room.sen; if (t) $('#sy-t').textContent = t; }
+$('#l-synk').onclick = () => { unlock(); synkText('Behövs om TV:n låter eller lyser senare än mobilerna. Höj ljudet på TV:n och mobilen, och ställ dig där ni ska spela. Mikrofonen är på i tio sekunder, och inget sparas eller skickas.'); $('#sy-mat').hidden = !harMik(); sb.showModal(); };
+const FEL = { nej: 'Mikrofonen är inte tillåten här. Tillåt den i webbläsaren, eller ställ in själv.', tv: 'Mobilen hörde inte TV:n tydligt. Höj ljudet på TV:n, gå närmare och försök igen.', egen: 'Mobilen hörde inte sig själv. Höj ljudet, stäng av ljudlöst läge och ta ur hörlurar. Försök sedan igen.', ljud: 'Ljudet på mobilen gick inte igång. Försök igen.', start: 'TV:n svarar inte. Försök igen.', mik: 'Mikrofonen går inte att använda här. Ställ in själv i stället.' };
+$('#sy-mat').onclick = async () => {
+  const m = ++matning, dolj = ['#sy-mat', '#sy-prova', '#sy-noll']; for (const q of dolj) $(q).hidden = true; synkText('Lyssnar … Var tysta en liten stund!'); let r; try { r = await matTv(() => call('synka', { typ: 'mat' }), () => m !== matning); } catch (e) { console.error(e); r = { fel: 'ljud' }; }
+  if (m !== matning) return; for (const q of dolj) $(q).hidden = false; if (r.fel) return synkText(FEL[r.fel] || FEL.ljud); if (r.ms > 500 || r.ms < -60) return synkText('Mätningen blev orimlig. Försök igen, eller ställ in själv.');
+  const ms = Math.max(0, r.ms); await call('tvsen', { ms }); synkText(ms < 15 ? 'Klart! TV:n är redan i takt med mobilen.' : `Klart! TV:n var ${ms} ms sen. Nu är den i takt med mobilen.`);
+};
+$('#sy-prova').onclick = async () => {
+  unlock(); const m = ++matning; steg = 30; hall = 0; const d = await call('synka', { typ: 'prova' }); if (m !== matning) return; if (!d.ok) return synkText(FEL.start); for (const q of ['#sy-mat', '#sy-prova', '#sy-noll']) $(q).hidden = true; $('#sy-man').hidden = false; synkText('Tickar och blinkar TV:n samtidigt som mobilen? Tryck tills det stämmer.'); sluta = takt(d, blixt);
+};
+$('#sy-man').onclick = (e) => { const h = +e.target.dataset.d; if (!h) return; if (hall && h !== hall) steg = Math.max(5, Math.round(steg / 2)); hall = h; sock.emit('tvsen', { ms: app.room.sen + h * steg }); };
+$('#sy-noll').onclick = () => { sock.emit('tvsen', { ms: 0 }); synkText('Inställningen är borttagen.'); };
+$('#sy-close').onclick = () => { const pa = sluta || $('#sy-mat').hidden; synkSlut(); if (pa) sock.emit('synka', { typ: 'av' }); }; sb.addEventListener('cancel', (e) => { e.preventDefault(); $('#sy-close').click(); });
 $('#l-cast').onclick = async () => { try { if (!cast.ctx.getCurrentSession()) await cast.ctx.requestSession(); const s = cast.ctx.getCurrentSession(); if (!s) return; await s.sendMessage('urn:x-cast:com.madmod.dashcast', { url: `${app.base}?tv=${app.room.code}`, force: true, reload: false, reload_time: 0 }); $('#l-tv').textContent = 'Startar på TV:n …'; } catch (e) { if (e !== 'cancel' && e !== window.chrome?.cast?.ErrorCode?.CANCEL) $('#l-tv').textContent = `Det gick inte att starta på TV:n (${e?.message || e}).`; } };
 function tvLobby() {
   const r = app.room; if (!r || app.scr !== 'tv') return; const u = `${app.base}?room=${r.code}`; $('#t-code').textContent = r.code; $('#t-url').textContent = app.base.replace(/^https?:\/\//, '').replace(/\/$/, '');
@@ -240,5 +264,5 @@ if (TV) { unlock(); wake(); screen('tv'); }
 if (TV) setInterval(() => { if (sock.connected) sock.emit('seen', { T: app.scr === 'play' ? app.seen : 0 }); }, 300);
 document.fonts?.load('40px "Bagel Fat One"').catch(() => {}); document.fonts?.load('800 20px Figtree').catch(() => {});
 if (/^(localhost|127\.)/.test(location.hostname)) fetch('lan.json').then((r) => r.json()).then((d) => { if (d.host) { app.base = `http://${d.host}/`; if (TV) tvLobby(); else tvBox(); } }).catch(() => {});
-window.kalabalik = { app, stage, sock }; // för felsökning
+window.kalabalik = { app, stage, sock, synk }; // för felsökning
 schedule();

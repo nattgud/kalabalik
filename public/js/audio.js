@@ -1,12 +1,12 @@
 // Allt ljud skapas i webbläsaren. TV:n (eller varje egen skärm) spelar det, handkontroller är tysta.
 import { synk } from './synk.js';
 import { SONGS, INST, step, desk, strip, prepare } from './music.js';
-let ac = null, skjut = 0, out = null, mus = null, bord = null, band = null,  muted = false, wantMusic = null, timer = 0, stepN = 0, nextT = 0;
+let ac = null, skjut = 0, out = null, komp = null, mus = null, bord = null, band = null,  muted = false, wantMusic = null, timer = 0, stepN = 0, nextT = 0;
 try { muted = localStorage.getItem('kalabalik.mute') === '1'; } catch {}
 export const isMuted = () => muted;
 export function setMuted(v) { muted = v; try { localStorage.setItem('kalabalik.mute', v ? '1' : '0'); } catch {} if (out) out.gain.value = v ? 0 : 0.7; }
 export function unlock() {
-  if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ac = new A(); } catch { return; } out = ac.createGain(); out.gain.value = muted ? 0 : 0.7; const cp = ac.createDynamicsCompressor(); out.connect(cp); cp.connect(ac.destination); mus = ac.createGain(); mus.gain.value = 0.4; mus.connect(out); bord = desk(ac, mus); }
+  if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { ac = new A(); } catch { return; } out = ac.createGain(); out.gain.value = muted ? 0 : 0.7; const cp = (komp = ac.createDynamicsCompressor()); out.connect(cp); cp.connect(ac.destination); mus = ac.createGain(); mus.gain.value = 0.4; mus.connect(out); bord = desk(ac, mus); }
   if (ac.state === 'suspended') ac.resume().catch(() => {});
 }
 function tone(f, d, { type = 'square', v = 0.2, to, at = 0, bus } = {}) {
@@ -21,7 +21,7 @@ function noise(d, { v = 0.25, f = 1200, q = 0.8, at = 0, to, bus } = {}) {
 const silly = (k, n, d, at = 0) => { if (ac && ac.state === 'running') INST[k](ac, out, n, ac.currentTime + at + skjut, d); };
 const last = {};
 const S = {
-  tick: () => tone(660, 0.09, { type: 'triangle', v: 0.3 }), go: () => { tone(880, 0.35, { type: 'triangle', v: 0.35 }); tone(1320, 0.35, { type: 'triangle', v: 0.2 }); },
+  prov: () => { tone(1500, 0.05, { type: 'triangle', v: 0.5 }); noise(0.02, { f: 3000, v: 0.3 }); }, tick: () => tone(660, 0.09, { type: 'triangle', v: 0.3 }), go: () => { tone(880, 0.35, { type: 'triangle', v: 0.35 }); tone(1320, 0.35, { type: 'triangle', v: 0.2 }); },
   jump: () => tone(300, 0.13, { to: 620, v: 0.07 }), flap: () => noise(0.09, { f: 700, to: 300, v: 0.12 }), dash: () => noise(0.18, { f: 500, to: 1800, v: 0.16 }), bump: () => silly('boing', -10, 0.2),
   hit: () => { tone(220, 0.22, { to: 80, v: 0.16 }); noise(0.12, { f: 900, v: 0.2 }); }, fall: () => tone(1250, 0.6, { type: 'sine', to: 160, v: 0.3 }), splash: () => noise(0.5, { f: 1500, to: 300, v: 0.4 }),
   boom: () => { noise(0.8, { f: 300, to: 60, q: 0.4, v: 1 }); tone(120, 0.6, { type: 'sine', to: 35, v: 0.7 }); }, coin: () => { tone(988, 0.07, { v: 0.09 }); tone(1319, 0.2, { v: 0.09, at: 0.07 }); }, throw: () => noise(0.12, { f: 900, to: 2200, v: 0.1 }), puff: () => noise(0.1, { f: 2500, v: 0.08 }),
@@ -35,9 +35,10 @@ export function sfx(n, gap = 45) { const t = performance.now(); if (!S[n] || t -
 const sortera = (l, k) => [...l].sort((a, b) => a - b)[Math.floor((l.length - 1) * k)];
 let lagen = []; const lat = () => (ac.outputLatency > 0 ? ac.outputLatency : ac.baseLatency || 0) + 0.006; // 6 ms är kompressorn
 function lyssna() { if (!ac || ac.state !== 'running') return; const t = performance.now(); lagen = lagen.filter((x) => x[0] > t - 4000); lagen.push([t, ac.currentTime - t / 1000, Math.min(0.5, lat())]); }
-const ctxTid = (ms) => { lyssna(); return ms / 1000 + sortera(lagen.map((x) => x[1]), 0.2) - sortera(lagen.map((x) => x[2]), 0.5); }; // ljudklockan går i små hopp, därför flera mätningar
+export const ljudkort = () => { unlock(); return ac && { ac, ut: komp }; }; // förbi ljudknappen: mätningen måste höras
+export const ctxTid = (ms) => { lyssna(); return ms / 1000 + sortera(lagen.map((x) => x[1]), 0.2) - sortera(lagen.map((x) => x[2]), 0.5); }; // ljudklockan går i små hopp, därför flera mätningar
 export function sikta(ms = 600) { const slut = performance.now() + ms, i = setInterval(() => { lyssna(); if (performance.now() > slut) clearInterval(i); }, 17); }
-export function sfxVid(names, ms) { if (!ac || ac.state !== 'running') return; skjut = Math.max(0, ctxTid(ms) - ac.currentTime); try { for (const n of names) S[n]?.(); } finally { skjut = 0; } }
+export function sfxVid(names, ms) { if (!ac || ac.state !== 'running') return; skjut = Math.max(0, ctxTid(ms - synk.tv) - ac.currentTime); try { for (const n of names) S[n]?.(); } finally { skjut = 0; } }
 
 // Musik: låtarna finns i music.js. Tonarten slumpas så att samma låt inte låter likadant varje gång.
 let key = 0, rush = false, lat0 = null, rushAt = 0, tyst = 0, glid = null; const nyLat = () => { band?.stop(); band = null; };
@@ -45,7 +46,7 @@ let key = 0, rush = false, lat0 = null, rushAt = 0, tyst = 0, glid = null; const
 export function music(k, lat = null) { if (tyst) igen(); hush(false); if (k === wantMusic) return; wantMusic = k; stepN = 0; rush = false; rushAt = 0; lat0 = lat; glid = null; key = lat ? lat[1] : Math.floor(Math.random() * 5) - 2; clearInterval(timer); timer = 0; nyLat(); if (!k) return; nextT = 0; timer = setInterval(beat, 60); }
 const igen = () => { tyst = 0; if (!mus) return; mus.gain.cancelScheduledValues(0); mus.gain.setTargetAtTime(quiet ? 0 : 0.4, ac.currentTime, 0.015); };
 // Frys!: musiken tystnar så att det HÖRS vid en bestämd tid (performance.now()). hush(true) tar över när bilden också kommit dit
-export function tystna(ms) { if (!mus || ac.state !== 'running') return; tyst = ms; mus.gain.setTargetAtTime(0, Math.max(ac.currentTime, ctxTid(ms)), 0.015); }
+export function tystna(ms) { if (!mus || ac.state !== 'running') return; tyst = ms; mus.gain.setTargetAtTime(0, Math.max(ac.currentTime, ctxTid(ms - synk.tv)), 0.015); }
 let quiet = false; export function hush(v) { if (v) tyst = 0; else if (tyst && performance.now() > tyst + 400) igen(); if (v === quiet || !mus) return; quiet = v; mus.gain.setTargetAtTime(v ? 0 : 0.4, ac.currentTime, 0.015); } // Hela havet stormar: musiken tystnar tvärt
 // Flera mobiler i samma rum: steg n ligger på samma tid för alla. p0 är hur långt låten kommit när den börjar gå fortare
 function itakt(s, full) {
@@ -57,7 +58,7 @@ function itakt(s, full) {
 export function groove(bpm, beats, nr, vid, ton = Math.floor(Math.random() * 5)) {
   clearInterval(timer); hush(false); nyLat(); wantMusic = 'groove'; key = ton - 2; const s = SONGS[['lobby', 'seger', 'bana', 'arena'][nr % 4]], len = 30 / bpm; let n = 0, t = 0; if (ac) prepare(ac, s, len);
   const go = () => {
-    if (!ac || n >= beats * 2) return clearInterval(timer); if (ac.state !== 'running') { n = t = 0; lagen = []; return; } if (!t) { const x = ctxTid(vid); if (x > ac.currentTime + 0.3) return; t = x; } const late = Math.ceil((ac.currentTime - t) / len); if (late > 0) { n += late; t += late * len; } // hann inte med: hoppa över, men byt aldrig takt
+    if (!ac || n >= beats * 2) return clearInterval(timer); if (ac.state !== 'running') { n = t = 0; lagen = []; return; } if (!t) { const x = ctxTid(vid - synk.tv); if (x > ac.currentTime + 0.3) return; t = x; } const late = Math.ceil((ac.currentTime - t) / len); if (late > 0) { n += late; t += late * len; } // hann inte med: hoppa över, men byt aldrig takt
     while (n < beats * 2 && t < ac.currentTime + 0.35) { if (!muted) { step(ac, (band ||= strip(bord)), s, n, t, { key, len }); if (n % 2 === 0) { const at = t - ac.currentTime; tone(n % 8 ? 880 : 1175, 0.07, { type: 'triangle', v: 0.34, at }); noise(0.04, { f: 2200, v: 0.3, at }); } } n++; t += len; }
   }; go(); timer = setInterval(go, 40);
 }

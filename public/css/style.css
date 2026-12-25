@@ -196,3 +196,9 @@ body:not(.nostage) #pad[data-type=kopp] { background: none; padding: 0; pointer-
 .dravis { display: block; width: 3.6em; margin: 0 auto .8em; } .dravis svg { display: block; width: 100%; } [data-lage=go] .dravis { transform: rotate(180deg) !important; } [data-lage=vanta] .dravis { display: none; }
 @media (orientation: portrait) { body:not(.nostage) #pad[data-type=dra] { min-height: 46vh; } }
 #l-aktiv > b { font-size: 1.15em; } #i-sens { font-weight: 700; }
+/* Synka TV:n */
+#synkbox { max-height: calc(100vh - 1em); overflow-y: auto; } #synkbox p { margin: 0; text-align: center; text-wrap: pretty; } #synkbox .btn[hidden], #sy-man[hidden], #sy-noll:disabled { display: none; }
+#sy-man { display: grid; grid-template-columns: 1fr 1fr; gap: .6em; align-items: center; justify-items: center; } #sy-man .btn { width: 100%; } #sy-ms { font: 400 1.7em/1 var(--disp); }
+#sy-blink { width: 3.4em; height: 3.4em; border-radius: 50%; border: 5px solid var(--ink); background: #fff; } #sy-blink.pa { background: var(--tomato); }
+#blixt { position: fixed; inset: 0; z-index: 9; background: #fff; } #blixt[hidden] { display: none; }
+@media (orientation: landscape) and (max-height: 480px) { #synkbox { width: min(38em, calc(100vw - 2em)); padding: .7em 1em; } #synkbox[open] { gap: .45em; } #synkbox h2 { margin: 0; font-size: 1.3em; } #synkbox .btn { font-size: 1.05em; padding: .4em .6em; } #sy-blink { width: 2.4em; height: 2.4em; } }

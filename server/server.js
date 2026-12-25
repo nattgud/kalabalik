@@ -8,6 +8,8 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import { Server } from 'socket.io';
 import { Lobby } from './rooms.js';
+import { bevaka, spara } from './fel.js';
+bevaka();
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 3100;
@@ -24,6 +26,7 @@ const lan = () => {
 const app = express();
 app.disable('x-powered-by');
 app.get('/health', (req, res) => res.json({ ok: true, rooms: lobby.rooms.size, players: io.engine.clientsCount, load: Math.round(lobby.load * 100) / 100, busy: lobby.busy }));
+app.post('/fel', express.text({ limit: '8kb', type: () => true }), (req, res) => { try { spara(JSON.parse(req.body)); } catch {} res.status(204).end(); }); // felrapporter (public/js/fel.js)
 const pub = path.join(ROOT, 'public');
 if (fs.existsSync(pub)) {
   app.get('/lan.json', (req, res) => res.json({ host: lan() ? `${lan()}:${PORT}` : null }));

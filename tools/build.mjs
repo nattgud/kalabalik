@@ -28,6 +28,8 @@ fs.copyFileSync(path.join(ROOT, 'node_modules/socket.io-client/dist/socket.io.es
 fs.writeFileSync(path.join(client, 'js/config.js'),
   `// Skapad av tools/build.mjs\nexport const SOCKET_URL = '';\nexport const SOCKET_PATH = '${SOCKET_PATH}';\nexport const VERSION = '${TS}';\n`);
 
+{ const f = path.join(client, 'js/fel.js'), s = fs.readFileSync(f, 'utf8'), b = s.replace("TILL = '/fel', VERSION = 'lokal'", `TILL = '${SOCKET_PATH.replace(/\/socket\.io$/, '')}/fel', VERSION = '${TS}'`); if (b === s) throw new Error('fel.js: hittade inte adressen'); fs.writeFileSync(f, b); }
+
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
 let n = 0;
 for (const f of walk(client)) {

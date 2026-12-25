@@ -9,6 +9,7 @@ const fraga = () => {
 };
 const puls = () => { clearTimeout(timer); fraga(); timer = setTimeout(puls, left-- > 0 ? 130 : 2500); };
 export const synk = {
+  tv: 0, // på en TV: så många ms efter syns och hörs det vi skickar ut (synktv.js). Allt som är utsatt i förväg skickas så mycket tidigare
   start(s) { sock = s; const om = () => { prov = []; off = null; left = 10; puls(); }; s.on('connect', om); if (s.connected) om(); document.addEventListener('visibilitychange', () => { if (!document.hidden) om(); }); }, // mobilens klocka kan ha stått still medan skärmen var släckt
   tata() { left = 8; puls(); }, // mät tätare en stund, inför ett spel där det gäller
   get ok() { return off !== null; },
