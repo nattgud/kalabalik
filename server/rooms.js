@@ -116,7 +116,7 @@ class Room {
   }
   sendPad(p) { const i = this.game?.seats.findIndex((s) => s.p === p) ?? -1; if (i >= 0 && this.game.pads[i]) p.sock.emit('pad', this.game.pads[i]); }
   // En TV som kommer mitt i ett spel tar över först i nästa skärm, så att mobilerna inte blir svarta mitt i
-  addTv(sock, sen) { if (!this.sen && fin(sen) > 0) this.sen = clamp(Math.round(sen), 0, 500); /* TV:n minns sin inställning */ sock.data.stuck = this.scene.ph === 'play'; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
+  addTv(sock, sen) { if (!this.tvs.size) this.sen = clamp(Math.round(fin(sen)), 0, 500); /* TV:n minns sin egen inställning. En ny TV ska inte ärva den förras */ sock.data.stuck = this.scene.ph === 'play'; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
   removeTv(sock) {
     if (!this.tvs.has(sock)) return; const had = this.tv, blind = this.tvLag(sock);
     this.tvs.delete(sock); sock.data.tv = null; sock.leave(this.code); sock.leave(this.code + ':v'); this.sendRoom(); this.syncViewers();
