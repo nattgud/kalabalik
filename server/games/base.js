@@ -94,6 +94,9 @@ export class Game {
   // Tiden just nu, även mellan två steg. Inmatning kommer när som helst, och tusendelar kan avgöra.
   get now() { return this.t + Math.min(TICK, Math.max(0, (performance.now() - (this.wall || 0)) / 1000)); }
 
+  // När på serverns klocka (ms) något som ligger s sekunder fram i speltiden händer. Skickas i förväg, så att alla skärmar gör det samtidigt
+  klockan(s) { return Math.round(((this.wall || performance.now()) + s * 1000 / (this.fart || 1)) * 10) / 10; }
+
   step(dt) {
     if (this.over) return;
     this.wall = performance.now();

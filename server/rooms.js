@@ -261,7 +261,7 @@ class Room {
     const seats = roster.map((p) => ({ p, name: p.name, bot: p.bot, skill: p.bot ? Math.min(0.6, Math.max(0.1, p.skill + (Math.random() - 0.5) * 0.3)) : 0.7, // bottar har bra och dåliga dagar
       rtt: () => p.rtt || 60 }));
     try { this.game = new G(seats); } catch (e) { return this.crash(id, e); }
-    const g = this.game;
+    const g = this.game; g.fart = this.lobby.speed;
     let count = G.meta.count ?? (roster.length > 12 ? 4.6 : 3.4), ending = 0, last = performance.now(), acc = 0, clock = 0;
     this.clock = () => clock;
     this.seat = new Map(roster.map((p, i) => [p, i])); this.sig = null;
@@ -430,10 +430,11 @@ export class Lobby {
       if (done >= h && !room.scene.go) { room.scene.go = true; room.after(1200, () => room.closeVote()); }
     });
 
+    on('tid', () => ({ t: performance.now() })); // gemensam klocka (public/js/synk.js)
     // Inmatning i spelet
     const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
     // Hur gammal var bilden som spelaren såg vid trycket? T är tiden på mobilens bild.
-    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000, S = g.seats[i]; S.age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; S.sen = clamp(fin(d.e), 0, 1200) / 1000; try { f(g, i, d); } finally { S.sen = 0; } }); // e: så många ms före meddelandet hände det egentligen (sensorerna behöver tid för att vara säkra)
+    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000, S = g.seats[i]; S.age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; S.sen = clamp(fin(d.e), 0, 1200) / 1000; const nu = performance.now(); S.hit = Number.isFinite(d.s) && d.s > nu - 1500 && d.s < nu + 60 ? Math.min(d.s, nu) : undefined; try { f(g, i, d); } finally { S.sen = 0; S.hit = undefined; } }); // e: så många ms före meddelandet hände det egentligen (sensorerna behöver tid för att vara säkra). s: när det hände på den gemensamma klockan
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
     s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { g.seats[i].q = d.q | 0; mv(g, i, d); } catch (e) { console.error('Inmatning:', e); } } });
     const btn = aged((g, i, d) => g.btn(i, !!d.d)), mark = seat((g, i, d) => { if (Number.isInteger(d.q)) g.seats[i].q = d.q; }); on('b', (d) => { mark(d); btn(d); });

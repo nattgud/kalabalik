@@ -2,7 +2,8 @@
 import { OPT, TEAM } from './art.js';
 import { bild, ring } from './bild.js';
 import { sakURL } from './saker.js';
-import { sfx } from './audio.js';
+import { sfx, sfxVid, sikta } from './audio.js';
+import { synk } from './synk.js';
 import { buzz } from './buzz.js';
 import { kopp } from './games/kopparna.js';
 import { sens, Dance, Draw, takt, tryckTakt } from './rorelse.js';
@@ -37,7 +38,7 @@ export class Pads {
   ease() { if (this.p?.soft && this.axis[0]) this.axis[0] = Math.sign(this.axis[0]) * (Math.sign(this.sent[0]) === Math.sign(this.axis[0]) ? Math.abs(this.sent[0]) : 0.4); }
   // Högst 25 gånger i sekunden, men direkt när man släpper
   flush(now) { const [x, y] = this.axis, [a, b] = this.sent; if (Math.abs(x - a) < 0.04 && Math.abs(y - b) < 0.04 && !(x === 0 && y === 0 && (a || b))) return; if (!now && performance.now() - this.sentAt < 38) return; this.sent = [x, y]; this.sentAt = performance.now(); this.seq = (this.seq || 0) + 1; this.onSteer?.(this.seq); this.send('m', { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, q: this.seq }); }
-  press(d) { if (this.p?.type === 'frys') return d && this.tap(); if (this.p?.type === 'takt') return d && this.slag(performance.now()); if (this.p?.type === 'dra' && (this.gone_ || !d)) return; if (this.p?.type === 'dra') this.gone_ = true; if (d === this.down) return; this.down = d; this.send('b', { d: d ? 1 : 0 }); this.root.querySelector('.bigbtn,.actbtn')?.classList.toggle('on', d); if (d) buzz(); }
+  press(d) { if (this.p?.type === 'frys') return d && this.tap(); if (this.p?.type === 'takt') return d && this.slag(performance.now()); if (this.p?.type === 'dra' && (this.gone_ || !d)) return; if (this.p?.type === 'dra') this.gone_ = true; if (d === this.down) return; this.down = d; this.send('b', { d: d ? 1 : 0, ...(this.p?.type === 'dra' && this.klocka(0)) }); this.root.querySelector('.bigbtn,.actbtn')?.classList.toggle('on', d); if (d) buzz(); }
   knob() { if (this.kn) this.kn.style.transform = `translate(${this.axis[0] * 46}%,${this.axis[1] * 46}%)`; }
   clear() { this.show(null); }
 
@@ -74,7 +75,7 @@ export class Pads {
   // Kör någon fast trots allt? Då kommer en knapp upp som byter till vanliga knappar. Den syns bara när den behövs, så att handen inte råkar trycka på den.
   fast() {
     const p = this.p, t = performance.now(); if (!p || !this.live || !this.mode || !['luta', 'frys', 'dra', 'takt'].includes(p.type)) { this.okAt = t; return; }
-    const bra = { dra: this.inne || this.gone_ || p.st === 'go', frys: p.st === 'f' || this.moving, takt: p.st !== 'spela' || sens.move > 0.6, luta: !p.go || Math.hypot(...this.axis) < 0.97 }[p.type]; if (bra) this.okAt = t; const s = (t - this.okAt) / 1000;
+    const bra = { dra: this.inne || this.gone_ || this.small, frys: p.st === 'f' || this.moving, takt: this.tst !== 'spela' || sens.move > 0.6, luta: !p.go || Math.hypot(...this.axis) < 0.97 }[p.type]; if (bra) this.okAt = t; const s = (t - this.okAt) / 1000;
     this.noll?.classList.toggle('puls', p.type === 'luta' && s > 2.5); const visa = s > { dra: 6.5, frys: 4, takt: 3.5, luta: 5 }[p.type];
     if (visa && !this.hj?.isConnected) { const b = (this.hj = el('button', 'btn alt hjalp', 'Krånglar det? Styr med knappar')); b.onclick = () => { buzz(); sens.thumb = true; }; this.root.append(b); } else if (!visa && this.hj?.isConnected && bra) this.hj.remove();
   }
@@ -83,7 +84,7 @@ export class Pads {
     // Nolläget tas först när handen är still, annars blir det snett.
     if (p.type === 'luta') { if (!p.go) { this.zero = null; this.axis = [0, 0]; } else if (!this.zero) { this.zeroSen ||= t; if (t < (this.zeroAt || 0) || (!sens.still && t - this.zeroSen < 1200)) this.axis = [0, 0]; else { this.zero = sens.mean(); this.zeroSen = 0; } } if (this.zero) this.axis = sens.stick(this.zero); this.knob(); this.flush(); }
     if (p.type === 'frys') this.dance.step(t); if (p.type === 'dra') { this.gun?.step(t); if (!this.inne && sens.up && this.vis) this.vis.style.transform = `rotate(${Math.round(90 * (1 - Math.min(1, Math.abs(sens.up[1]) / 0.97)))}deg)`; }
-    if (p.type === 'takt' && sens.moveAt !== this.tm) { this.tm = sens.moveAt; if (p.st === 'tyst') { this.prov.push([t, sens.vec]); if (t - this.skickat > 700) this.mat(); } this.boll.style.transform = `scale(${1 + Math.min(1, sens.move / 6) * 0.7})`; }
+    if (p.type === 'takt' && sens.moveAt !== this.tm) { this.tm = sens.moveAt; if (this.tst === 'tyst') { this.prov.push([t, sens.vec]); if (t - this.skickat > 700) this.mat(); } this.boll.style.transform = `scale(${1 + Math.min(1, Math.max(sens.move, sens.nu * 0.8) / 6) * 0.7})`; }
   }
   luta(p) {
     this.zero = null; this.zeroAt = this.zeroSen = 0; if (!this.mode) return this.stick({ ...p, hint: p.hint || 'Spaken är lutningen' });
@@ -96,27 +97,42 @@ export class Pads {
   }
   // Dirigenten: mobilen mäter takten själv och skickar tiden mellan slagen. Den vibrerar inte vid varje slag, för det skulle störa mätningen
   takt(p) {
-    this.prov = []; this.tryck = []; this.skickat = 0;
+    this.prov = []; this.tryck = []; this.skickat = 0; this.tst = '';
     if (!this.mode) { const b = el('button', 'bigbtn'); b.innerHTML = svg(ICON.takt); b.append((this.tip = el('span', '', '')), (this.sub = el('small', '', ''))); this.bind(b, (e) => this.slag(e.timeStamp || performance.now())); this.root.append(b); } else { const d = el('div', 'msg'); d.append((this.boll = el('i', 'taktboll')), (this.tip = el('b', '', '')), (this.sub = el('p', '', ''))); this.root.append(d); } this.updMove(p);
   }
-  slag(t) { buzz(20); if (this.p.st === 'tyst') { this.tryck.push(t); this.mat(); } const b = this.root.querySelector('.bigbtn'); b?.classList.add('on'); clearTimeout(this.tapT); this.tapT = setTimeout(() => b?.classList.remove('on'), 110); }
+  slag(t) { buzz(20); if (this.tst === 'tyst') { this.tryck.push(t); this.mat(); } const b = this.root.querySelector('.bigbtn'); b?.classList.add('on'); clearTimeout(this.tapT); this.tapT = setTimeout(() => b?.classList.remove('on'), 110); }
   mat() { this.skickat = performance.now(); const v = this.mode ? takt(this.prov) : tryckTakt(this.tryck); if (v) this.send('a', { v: Math.round(v * 10) / 10 }); }
   tap() { buzz(18); clearTimeout(this.tapT); if (!this.moving) { this.moving = true; this.send('b', { d: 1, e: 0 }); } this.tapT = setTimeout(() => { this.moving = false; this.send('b', { d: 0, e: 130 }); }, 380); } // varje slag är 0,38 s dans. En arm som dansar behöver ungefär 0,25 s för att stanna, så lika långt efter sista slaget räknas knappen som stilla
   dra(p) {
-    this.gone_ = false; this.inne = false; this.vis = null; if (!this.mode) { this.button({ label: ' ', sub: ' ', icon: 'bang' }); this.tip = this.root.querySelector('.bigbtn span'); this.sub = this.root.querySelector('.bigbtn small'); this.send('a', { v: 1 }); return this.updMove(p); }
+    this.gone_ = false; this.inne = false; this.vis = null; this.small = false; this.pang = 0; clearTimeout(this.cue); clearTimeout(this.cue2); if (!this.mode) { this.button({ label: ' ', sub: ' ', icon: 'bang' }); this.tip = this.root.querySelector('.bigbtn span'); this.sub = this.root.querySelector('.bigbtn small'); this.send('a', { v: 1 }); return this.updMove(p); }
     const d = el('div', 'msg'), v = (this.vis = el('i', 'dravis')); v.innerHTML = '<svg viewBox="0 0 60 100" aria-hidden="true"><rect x="8" y="4" width="44" height="92" rx="10" fill="#fff1d6" stroke="#1d2233" stroke-width="6"/><path d="M30 26v44M16 56l14 16 14-16" fill="none" stroke="#1d2233" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>'; d.append(v, (this.tip = el('b', '', '')), (this.sub = el('p', '', ''))); this.root.append(d); this.send('a', { v: 0 }); this.updMove(p);
-    this.gun = new Draw((k, e) => { if (k === 'drag') { this.gone_ = true; buzz(45); sfx('hit'); return this.send('b', { d: 1, e: Math.round(e) }); } this.send('a', { v: k === 'in' ? 1 : 0 }); this.inne = k === 'in'; this.dra_(); if (k === 'in') { buzz(30); sfx('lock'); } });
+    this.gun = new Draw((k, e) => { if (k === 'drag') { this.gone_ = true; buzz(45); sfx('hit'); return this.send('b', { d: 1, e: Math.round(e), ...this.klocka(e) }); } this.send('a', { v: k === 'in' ? 1 : 0 }); this.inne = k === 'in'; this.dra_(); if (k === 'in') { buzz(30); sfx('lock'); } });
   }
   // Vilda västern: en sak i taget, i ord och färg. Blått = gör dig redo, rött = vänta, grönt = dra nu
   dra_() {
-    const p = this.p, st = p?.st; if (p?.type !== 'dra' || !this.tip) return; const go = st === 'go', still = !go && (st === 'wait' || (this.mode && this.inne)), ned = this.mode && !this.inne && !go;
+    const p = this.p, st = p?.st; if (p?.type !== 'dra' || !this.tip) return; const go = this.small, still = !go && (st === 'wait' || (this.mode && this.inne)), ned = this.mode && !this.inne && !go;
     const [a, b] = go ? (this.mode ? ['DRA!', 'Ryck upp mobilen!'] : ['TRYCK NU!', '']) : ned ? ['Sänk armen', 'Mobilen ska peka rakt ner mot golvet.'] : this.mode ? ['Vänta …', 'Håll still. Ryck upp mobilen när det SMÄLLER!'] : still ? ['Vänta …', 'Tryck INTE förrän det smäller'] : ['Gör dig redo', 'Tryck INTE än'];
     this.tip.textContent = a; this.sub.textContent = b; this.root.dataset.lage = go ? 'go' : ned || !still ? 'ned' : 'vanta';
   }
+  klocka(e) { const t = synk.now(); return t === null ? {} : { s: Math.round((t - e) * 10) / 10 }; } // när det hände, på den gemensamma klockan
+  // Smällen kommer ur mobilen själv, i samma ögonblick för alla: ljud, vibration och text. Ljudet läggs ut lite innan eftersom högtalaren är sen
+  small_(a) {
+    if (this.pang) return; this.pang = 1; const nu = performance.now(), t = a > 0 ? synk.lokal(a) ?? nu : nu, mitt = () => this.p?.type === 'dra' && !this.gone_ && this.live; clearTimeout(this.cue); clearTimeout(this.cue2);
+    if (t > nu) sikta(t - nu); this.cue2 = setTimeout(() => { if (this.p?.type === 'dra' && this.live && performance.now() < t + 300) sfxVid(['boom', 'go'], t); }, Math.max(0, t - nu - 450));
+    this.cue = setTimeout(() => { if (!mitt()) return; this.small = true; this.dra_(); buzz(120); }, Math.max(0, t - nu));
+  }
+  // Dirigenten: texterna byts i takt med musiken. Servern säger när första slaget kommer, och resten räknar mobilen ut
+  takt_(st) {
+    if (st === this.tst) return; this.tst = st; const f = st === 'tyst'; if (f) { this.prov = []; this.tryck = []; this.skickat = performance.now(); } if (st === 'slut') this.mat(); this.root.classList.toggle('is', f);
+    const [a, b] = { redo: ['Gör dig redo', 'Orkestern börjar strax.'], spela: ['Slå takten!', this.mode ? 'Sving mobilen i takt med musiken.' : 'Tryck i takt med musiken'], tyst: ['Håll takten!', 'Fortsätt precis lika fort.'], slut: ['Tack!', 'Hur nära kom du?'] }[st]; this.tip.textContent = a; this.sub.textContent = b;
+  }
   updMove(p) {
-    if (p.type === 'dra') { clearTimeout(this.cue); if (p.st !== 'go') return this.dra_(); this.cue = setTimeout(() => { if (this.p !== p || this.gone_) return; this.dra_(); buzz(120); }, 130); return; } // samtidigt som smällen på TV:n
+    if (p.type === 'dra') { if (p.st === 'go' || (p.a > 0 && synk.ok)) this.small_(p.a); return this.dra_(); }
     if (p.type === 'luta' && this.mode && this.tip) this.tip.textContent = p.go ? 'Luta mobilen' : 'Håll mobilen bekvämt och still';
-    if (p.type === 'takt') { const f = p.st === 'tyst'; if (f) { this.prov = []; this.tryck = []; this.skickat = performance.now(); } if (p.st === 'slut') this.mat(); this.root.classList.toggle('is', f); const [a, b] = { redo: ['Gör dig redo', 'Orkestern börjar strax.'], spela: ['Slå takten!', this.mode ? 'Sving mobilen i takt med musiken.' : 'Tryck i takt med musiken'], tyst: ['Håll takten!', 'Fortsätt precis lika fort.'], slut: ['Tack!', 'Hur nära kom du?'] }[p.st]; this.tip.textContent = a; this.sub.textContent = b; }
+    if (p.type === 'takt') {
+      clearTimeout(this.cue); const a = p.a > 0 && p.st !== 'slut' ? synk.lokal(p.a) : null; if (a === null) return this.takt_(p.st); const slut = a + p.n * 60000 / p.b;
+      const kolla = () => { if (this.p?.type !== 'takt' || this.p.key !== p.key || this.p.st === 'slut') return; const t = performance.now(), st = t < a ? 'redo' : t < slut ? 'spela' : 'tyst'; this.takt_(st); if (st !== 'tyst') this.cue = setTimeout(kolla, Math.max(1, (st === 'redo' ? a : slut) - t)); }; kolla(); return;
+    }
     if (p.type === 'frys') { const f = p.st === 'f'; clearTimeout(this.cue); this.cue = setTimeout(() => { if (this.p !== p) return; this.root.classList.toggle('is', f); this.tip.textContent = this.mode ? (f ? 'FRYS!' : 'DANSA!') : f ? 'Frys!' : 'Dansa'; if (this.mode) this.sub.textContent = f ? 'Rör inte en muskel.' : 'Skaka loss med mobilen i handen.'; }, 130); } // samtidigt som ljudet, som ligger lite efter
   }
   updStick(p) { const a = this.act; if (!a) return; a.innerHTML = svg(ICON[p.icon] || ICON.dash); a.append(el('span', '', p.btn)); a.classList.toggle('hot', !!p.hot); if (!p.quiet) buzz(p.hot ? 45 : 30); }

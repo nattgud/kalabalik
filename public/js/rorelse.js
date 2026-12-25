@@ -8,7 +8,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 let thumb = false; try { thumb = localStorage.getItem(KEY) === '1'; } catch {}
 
 class Sensor {
-  constructor() { this.up = null; this.upAt = this.moveAt = -9e9; this.idx = 0; this.floor = 0.3; this.last = []; this.said = ''; this.quiet = 0; this.subs = new Set(); this.on = false; this.g = null; this.win = [0, 0, 0]; }
+  constructor() { this.up = null; this.upAt = this.moveAt = -9e9; this.idx = this.nu = 0; this.floor = 0.3; this.last = []; this.said = ''; this.quiet = 0; this.subs = new Set(); this.on = false; this.g = null; this.win = [0, 0, 0]; }
   get touch() { return navigator.maxTouchPoints > 0; }
   get thumb() { return thumb; } // spelaren har valt knappar i stället för rörelse
   set thumb(v) { thumb = v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch {} }
@@ -42,7 +42,7 @@ class Sensor {
     // Rörelsen som sex tal: framåt, åt sidan, uppåt och vridningen åt tre håll (Dirigenten). Saknas acceleration utan tyngdkraft räknas den fram
     this.vec = [...(l && l.x !== null && l.x !== undefined ? [l.x, l.y, l.z] : a ? [a.x, a.y, a.z].map((x, i) => x - this.g[i]) : [0, 0, 0]).map((x) => x / 3), ...(r && r.alpha !== null && r.alpha !== undefined ? [r.alpha, r.beta, r.gamma].map((x) => x / 60) : [0, 0, 0])];
     const w = r && r.alpha !== null && r.alpha !== undefined ? Math.hypot(r.alpha, r.beta, r.gamma) : 0, raw = Math.max(v / ACC, w / VRID);
-    this.moveAt = t; if (t < this.quiet) return; // mobilen vibrerar själv: räkna inte det
+    this.moveAt = t; this.nu = Math.max(0, raw - this.floor); if (t < this.quiet) return; // mobilen vibrerar själv: räkna inte det
     this.idx += (raw - this.idx) * (1 - Math.exp(-dt / 0.05));
     // Mobilens eget brus: det stillaste den varit under en halv sekund
     const W = this.win; W[0] += dt; W[1] += raw * dt; if (W[0] > 0.5) { this.floor = Math.min(this.floor, W[1] / W[0]); W[0] = W[1] = 0; }
