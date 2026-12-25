@@ -43,7 +43,7 @@ export default class Femfel extends Stages {
     const x = v % 1000, y = Math.floor(v / 1000), d = ([a, b, c, e]) => Math.min(Math.hypot(a - x, b - y), Math.hypot(c - x, e - y)), k = this.m.fel.map((f, j) => [d(f), j]).sort((p, q) => p[0] - q[0])[0];
     if (k[0] > HIT) { this.freeze[i] = this.now + 1.8; this.tell(i, { bad: [x, y], cool: 1800 }); this.ev('wrong', { i }); return; }
     if (this.f[i].includes(k[1])) return;
-    this.f[i].push(k[1]); this.sum[i]++; this.time[i] += this.now - this.stStart; this.tell(i); this.ev('hit', { i }); if (this.f.every((f) => f.length === FEL)) this.hurry(0.8);
+    this.f[i].push(k[1]); this.sum[i]++; this.time[i] += this.tagit(i, this.now - this.stStart); this.tell(i); this.ev('hit', { i }); if (this.f.every((f) => f.length === FEL)) this.hurry(0.8);
   }
   bot(i, sk) { if (this.st !== 'find' || this.stT < this.nt[i] || this.f[i].length === FEL) return; if (Math.random() < 0.22 - sk * 0.2) { this.nt[i] = this.stT + rnd(2.5, 5); this.answer(i, int(40, 660) * 1000 + int(40, 660)); return; } // tyckte sig se något
     this.nt[i] = this.stT + this.wait(sk, this.f[i].length + 1); const [x, y] = this.m.fel[pick(this.m.fel.map((_, j) => j).filter((j) => !this.f[i].includes(j)))]; this.answer(i, y * 1000 + x); }

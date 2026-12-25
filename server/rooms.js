@@ -30,7 +30,7 @@ class Room {
     this.tvs = new Set();
     this.host = null;
     this.settings = { tv: true, rounds: 6, mode: 'slump', off: [], aktiva: true }; // aktiva: spelen som styrs med telefonens rörelser
-    this.scene = { ph: 'lobby' };
+    this.scene = { ph: 'lobby', m: this.song() };
     this.history = [];
     this.timer = null; this.loop = null; this.game = null;
     this.emptyAt = Date.now();
@@ -172,8 +172,10 @@ class Room {
     return { ...s, watch };
   }
   sendScene(sock, p) { sock.emit('scene', this.sceneFor(p ? this.watches(p) : true)); }
+  // Musiken utan TV: alla mobiler börjar samtidigt på den gemensamma klockan och spelar i samma tonart
+  song() { return [Math.round(performance.now() + 600), Math.floor(Math.random() * 5) - 2]; }
   setScene(sc, ms) {
-    this.scene = { ...sc, until: ms ? Date.now() + ms : 0 };
+    this.scene = { ...sc, m: this.song(), until: ms ? Date.now() + ms : 0 };
     this.sendRoom();
     this.syncViewers(false);
     // Två utskick i stället för ett per spelare. Banan och läget är stora och behövs bara där spelet visas.
@@ -280,7 +282,7 @@ class Room {
         while (acc >= TICK - 0.001) {
           acc -= TICK; clock += TICK; ran = true;
           if (count > 0) { count -= TICK; continue; }
-          if (!g.over) { g.step(TICK); if (g.over) { ending = 2.4; this.io.to(this.code).emit('over'); } } else ending -= TICK;
+          if (!g.over) { g.step(TICK); this.rush(g); if (g.over) { ending = 2.4; this.io.to(this.code).emit('over'); } } else ending -= TICK;
         }
         if (!ran) return;
         // Sparläge: varannan bild. Mobilerna fyller i mellan dem, och det som hänt följer med nästa.
@@ -291,7 +293,9 @@ class Room {
     };
     this.loop = setTimeout(beat, every);
   }
-  fullSnap(snap = this.game.snap()) { const g = this.game; return { ...snap, T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10, W: g.hold > 0 ? Math.ceil(g.hold) : 0 }; }
+  // Sista tio sekunderna går musiken fortare. h är när, på den gemensamma klockan, så att alla mobiler byter samtidigt
+  rush(g) { const l = Math.round(g.left * 10) / 10; if (l > (g.l0 || 0) + 0.5) g.span = l; g.l0 = l; if (l > 10 || l <= 0) g.rushAt = 0; else if (!g.rushAt && g.span > 20) g.rushAt = Math.round(performance.now() + 700); }
+  fullSnap(snap = this.game.snap()) { const g = this.game; return { ...snap, T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10, W: g.hold > 0 ? Math.ceil(g.hold) : 0, ...(g.rushAt && { h: g.rushAt }) }; }
   // Bilden till alla som ser spelet. Att skriva till nätet är det dyraste servern gör, så allt går i ett enda meddelande per skärm:
   // läget, det som hänt (ev) och på mobilen den egna figurens exakta läge (me), för direkt styrning.
   // Är ledningen upptagen kastas bilden, men aldrig det som hänt.
@@ -434,7 +438,7 @@ export class Lobby {
     // Inmatning i spelet
     const seat = (f) => (d) => { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { f(g, i, d); } catch (e) { console.error('Inmatning:', e); } };
     // Hur gammal var bilden som spelaren såg vid trycket? T är tiden på mobilens bild.
-    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000, S = g.seats[i]; S.age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; S.sen = clamp(fin(d.e), 0, 1200) / 1000; const nu = performance.now(); S.hit = Number.isFinite(d.s) && d.s > nu - 1500 && d.s < nu + 60 ? Math.min(d.s, nu) : undefined; try { f(g, i, d); } finally { S.sen = 0; S.hit = undefined; } }); // e: så många ms före meddelandet hände det egentligen (sensorerna behöver tid för att vara säkra). s: när det hände på den gemensamma klockan
+    const aged = (f) => seat((g, i, d) => { if ((g.t === 0 || g.hold > 0) && d.d !== 0 && !g.holds) return; const age = s.data.room.clock() + g.now - g.t - d.T / 1000, S = g.seats[i]; S.age = Number.isFinite(d.T) && age >= 0 && age < 0.6 ? age : undefined; S.sen = clamp(fin(d.e), 0, 1200) / 1000; const nu = performance.now(); S.hit = Number.isFinite(d.s) && d.s > nu - 1500 && d.s < nu + 60 ? Math.min(d.s, nu) : undefined; S.sett = Number.isFinite(d.u) && d.u >= 0 ? d.u : undefined; try { f(g, i, d); } finally { S.sen = 0; S.hit = S.sett = undefined; } }); // e: så många ms före meddelandet hände det egentligen (sensorerna behöver tid för att vara säkra). s: när det hände på den gemensamma klockan. u: hur länge knapparna hade synts
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
     s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { g.seats[i].q = d.q | 0; mv(g, i, d); } catch (e) { console.error('Inmatning:', e); } } });
     const btn = aged((g, i, d) => g.btn(i, !!d.d)), mark = seat((g, i, d) => { if (Number.isInteger(d.q)) g.seats[i].q = d.q; }); on('b', (d) => { mark(d); btn(d); });

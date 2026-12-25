@@ -25,11 +25,11 @@ export default class Minne extends Stages {
   answer(i, v) {
     if (this.st !== 'go' || !this.on[i] || this.done[i] || !(v >= 0 && v < 4)) return;
     if (v !== this.seq[this.at[i]]) { this.done[i] = true; this.fail(i, 'Fel knapp.'); } else {
-      this.at[i]++; this.got[i]++; if (this.at[i] === this.seq.length) { this.done[i] = true; this.ok[i] = this.r; this.time[i] += this.now - this.stStart; this.pad(i, { type: 'msg', tone: 'good', big: 'Rätt!', text: 'Väntar på de andra …' }); this.ev('ok', { i }); } else this.tell(i);
+      this.at[i]++; this.got[i]++; if (this.at[i] === this.seq.length) { this.done[i] = true; this.ok[i] = this.r; this.time[i] += this.tagit(i, this.now - this.stStart); this.pad(i, { type: 'msg', tone: 'good', big: 'Rätt!', text: 'Väntar på de andra …' }); this.ev('ok', { i }); } else this.tell(i);
     }
     if (this.done.every(Boolean)) this.hurry(0.8);
   }
-  fail(i, text) { this.on[i] = false; this.time[i] += this.now - this.stStart; this.pad(i, { type: 'msg', tone: 'bad', big: 'Ute!', text }); this.ev('out', { i }); }
+  fail(i, text) { this.on[i] = false; this.time[i] += this.tagit(i, this.now - this.stStart); this.pad(i, { type: 'msg', tone: 'bad', big: 'Ute!', text }); this.ev('out', { i }); }
   bot(i) { if (this.st !== 'go' || this.done[i] || !this.on[i] || this.stT < this.bt[i]) return; const k = this.at[i], m = this.mind[i]; this.bt[i] = this.stT + rnd(0.3, 0.65) + (k % 3 === 2 ? rnd(0, 0.5) : 0) + (k + 2 === m.at ? rnd(0.5, 1.6) : 0); this.answer(i, m.s[k]); }
   show() { this.on.forEach((o, i) => { if (o && !this.done[i]) this.fail(i, 'Tiden tog slut.'); }); this.stage('show', 2.2, () => this.breath(this.on.filter(Boolean).length <= 1 || this.r >= 11)); }
   // Längst vinner. Åker de sista ut samtidigt vinner den som kom flest steg, sedan den som var snabbast.

@@ -19,7 +19,7 @@ const ICON = {
 export class Pads {
   constructor(root, send, who = () => '') {
     this.who = who;
-    this.root = root; this.send = send; this.p = null; this.keys = new Set(); this.axis = [0, 0]; this.sent = [0, 0]; this.sentAt = 0; this.down = false;
+    this.root = root; this.send = send; this.p = null; this.nyss = 0; this.keys = new Set(); this.axis = [0, 0]; this.sent = [0, 0]; this.sentAt = 0; this.down = false;
     addEventListener('keydown', (e) => this.key(e, true)); addEventListener('keyup', (e) => this.key(e, false));
     addEventListener('blur', () => { this.keys.clear(); this.steer(); this.press(false); });
     root.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -50,7 +50,7 @@ export class Pads {
     if (p?.type === 'stick' && old?.type === 'stick' && p.key && p.key === old.key) return this.updStick(p); // byt bara knappen, så att tummen inte tappar spaken
     if (p?.type === 'kopp' && old?.type === 'kopp' && p.key === old.key) return this.updKopp(p);
     if (p?.type === 'spot' && old?.type === 'spot' && p.key === old.key) return this.updSpot(p);
-    clearInterval(this.auto); this.okAt = performance.now(); this.noll = null; this.axis = [0, 0]; this.keys.clear(); if (this.down) { this.down = false; this.send('b', { d: 0 }); } this.flush(true); clearTimeout(this.tapT); this.kn = null; this.act = null; this.root.innerHTML = ''; this.root.className = p?.tone ? 'tone-' + p.tone : ''; this.root.style.removeProperty('--team');
+    clearInterval(this.auto); this.okAt = this.nyss = performance.now(); /* nyss: när knapparna kom fram */ this.noll = null; this.axis = [0, 0]; this.keys.clear(); if (this.down) { this.down = false; this.send('b', { d: 0 }); } this.flush(true); clearTimeout(this.tapT); this.kn = null; this.act = null; this.root.innerHTML = ''; this.root.className = p?.tone ? 'tone-' + p.tone : ''; this.root.style.removeProperty('--team');
     if (!p) return; if (p.team !== undefined) this.root.style.setProperty('--team', TEAM[p.team]);
     if (p.type === 'msg' && old && p.tone) buzz(p.tone === 'bad' ? [60, 40, 60] : 35);
     if (p.type === 'steer') this.steerPad(); else this[p.type]?.(p);
@@ -133,7 +133,7 @@ export class Pads {
       clearTimeout(this.cue); const a = p.a > 0 && p.st !== 'slut' ? synk.lokal(p.a) : null; if (a === null) return this.takt_(p.st); const slut = a + p.n * 60000 / p.b;
       const kolla = () => { if (this.p?.type !== 'takt' || this.p.key !== p.key || this.p.st === 'slut') return; const t = performance.now(), st = t < a ? 'redo' : t < slut ? 'spela' : 'tyst'; this.takt_(st); if (st !== 'tyst') this.cue = setTimeout(kolla, Math.max(1, (st === 'redo' ? a : slut) - t)); }; kolla(); return;
     }
-    if (p.type === 'frys') { const f = p.st === 'f'; clearTimeout(this.cue); this.cue = setTimeout(() => { if (this.p !== p) return; this.root.classList.toggle('is', f); this.tip.textContent = this.mode ? (f ? 'FRYS!' : 'DANSA!') : f ? 'Frys!' : 'Dansa'; if (this.mode) this.sub.textContent = f ? 'Rör inte en muskel.' : 'Skaka loss med mobilen i handen.'; }, 130); } // samtidigt som ljudet, som ligger lite efter
+    if (p.type === 'frys') { const a = p.a > 0 ? synk.lokal(p.a) : null, f = p.st === 'f' || a !== null; clearTimeout(this.cue); this.cue = setTimeout(() => { if (this.p?.type !== 'frys') return; this.root.classList.toggle('is', f); this.tip.textContent = this.mode ? (f ? 'FRYS!' : 'DANSA!') : f ? 'Frys!' : 'Dansa'; if (this.mode) this.sub.textContent = f ? 'Rör inte en muskel.' : 'Skaka loss med mobilen i handen.'; }, a !== null ? Math.max(0, a - performance.now()) : 130); } // a: när musiken tystnar, på den gemensamma klockan. Annars ungefär samtidigt som ljudet, som ligger lite efter
   }
   updStick(p) { const a = this.act; if (!a) return; a.innerHTML = svg(ICON[p.icon] || ICON.dash); a.append(el('span', '', p.btn)); a.classList.toggle('hot', !!p.hot); if (!p.quiet) buzz(p.hot ? 45 : 30); }
   button(p) { const b = el('button', 'bigbtn'); b.innerHTML = svg(ICON[p.icon] || ICON.up); b.append(el('span', '', p.label)); if (p.sub) b.append(el('small', '', p.sub)); this.bind(b, () => this.press(true), null, () => this.press(false)); this.root.append(b); }

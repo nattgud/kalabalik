@@ -32,6 +32,7 @@ export function lineup(n, y0, y1) { const m = n <= 8 ? 1 : n <= 18 ? 2 : 3, per 
 export const ord = (n) => n + ([1, 2].includes(n % 10) && ![11, 12].includes(n % 100) ? ':a' : ':e'); // 1:a, 2:a, 3:e … 11:e, 21:a
 export const sec = (s, d = 1) => s.toFixed(d).replace('.', ',') + ' s';
 
+export const VARSEL = 0.8; // så många sekunder i förväg får skärmarna veta när något händer, så att även de på segt nät hinner få beskedet
 const NOT_SAVED = ['seats', 'events', 'pads', 'padOut', 'wall', 'marks', 'onEnd'];
 export class Game {
   constructor(seats) {
@@ -96,6 +97,12 @@ export class Game {
 
   // När på serverns klocka (ms) något som ligger s sekunder fram i speltiden händer. Skickas i förväg, så att alla skärmar gör det samtidigt
   klockan(s) { return Math.round(((this.wall || performance.now()) + s * 1000 / (this.fart || 1)) * 10) / 10; }
+
+  // Spelet lägger tiden för nästa stora händelse i this.a (serverns klocka, ms). Så här många sekunder efter den tryckte spelaren,
+  // mätt av mobilen själv på den gemensamma klockan. Då spelar nätet ingen roll. undefined = mobilen har ingen klocka, gå efter lag() i stället
+  sedan(i) { const h = this.seats[i].hit; return h === undefined || !(this.a > 0) ? undefined : (h - this.a) / 1000 * (this.fart || 1); }
+  // Så länge har spelaren haft frågan framför sig, enligt mobilen. raw är serverns egen mätning, där nätets väg fram och tillbaka ingår
+  tagit(i, raw) { const u = this.seats[i].sett; return u === undefined ? raw : clamp(u / 1000 * (this.fart || 1), Math.max(0, raw - 0.6), raw); }
 
   step(dt) {
     if (this.over) return;
@@ -257,6 +264,8 @@ export class Stages extends Game {
   hurry(s = 0.6) { this.stEnd = Math.min(this.stEnd, this.t + s); }
   update(dt) { this.tick(dt); if (this.t >= this.stEnd && !this.over) { const f = this.onEnd; this.onEnd = null; f?.(); } }
   tick() {}
+  // Strax innan läget st tar slut: bestäm exakt när och tala om det för alla skärmar, så att de gör det samtidigt
+  varsla(st) { if (this.st !== st || this.a || this.stEnd - this.t > VARSEL) return; this.a = this.klockan(this.stEnd - this.t); this.ev('snart', { a: this.a }); }
   // En kort paus innan nästa omgång. Var det den sista (last) går spelet vidare direkt.
   breath(last) { if (last) return this.next(); this.hold = 2; this.stage('show', 0, () => this.next()); }
 }

@@ -11,7 +11,7 @@ export default class Hurmanga extends Stages {
     this.padAll({ type: 'msg', big: 'Räkna!', text: this.r === 3 ? `Bara ${NAMES[this.groups[0][0]]} räknas.` : 'Titta på skärmen.' }); this.stage('look', this.r === 2 ? 5 : 6, () => this.ask());
   }
   ask() { this.padAll({ type: 'number', q: `Hur många ${NAMES[this.groups[0][0]]}?`, min: 0, max: this.max, key: this.r }); this.stage('guess', 12, () => this.show()); }
-  answer(i, v) { v = R(+v); if (this.st !== 'guess' || this.g[i] !== null || !Number.isFinite(v)) return; this.g[i] = clamp(v, 0, this.max); this.tie[i] -= this.now - this.stStart; this.pad(i, { type: 'msg', big: String(this.g[i]), text: 'Din gissning är låst.' }); this.ev('lock', { i }); if (this.g.every((x) => x !== null)) this.hurry(); }
+  answer(i, v) { v = R(+v); if (this.st !== 'guess' || this.g[i] !== null || !Number.isFinite(v)) return; this.g[i] = clamp(v, 0, this.max); this.tie[i] -= this.tagit(i, this.now - this.stStart); this.pad(i, { type: 'msg', big: String(this.g[i]), text: 'Din gissning är låst.' }); this.ev('lock', { i }); if (this.g.every((x) => x !== null)) this.hurry(); }
   // Folk underskattar stora flockar och gissar gärna på jämna tal
   bot(i, sk) {
     if (this.st !== 'guess' || this.stT < 1.5 || Math.random() > 0.05) return; const big = this.true > 35, v = this.true * Math.exp(gauss() * (0.16 + (1 - sk) * 0.22) - (big ? 0.14 : 0.04)), e = big ? pick([5, 10, 10]) : Math.random() < 0.3 ? 5 : 1;

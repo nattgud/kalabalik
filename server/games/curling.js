@@ -9,16 +9,16 @@ export default class Curling extends Game {
   }
   next() {
     if (this.round >= ROUNDS) return this.end(); this.round++; this.st = 'sikta'; this.until = this.t + AIM; const o = shuffle([...this.seats.keys()]), a0 = rnd(6.28);
-    this.b = this.seats.map((_, i) => { const a = a0 + o[i] / this.n * Math.PI * 2; return { x: this.cx + Math.cos(a) * this.rad * 0.92, y: this.cy + Math.sin(a) * this.rad * 0.92, vx: 0, vy: 0, home: a + Math.PI, aim: a + Math.PI, t0: -1, shot: false, on: true, got: 0, plan: null }; });
+    this.b = this.seats.map((_, i) => { const a = a0 + o[i] / this.n * Math.PI * 2; return { x: this.cx + Math.cos(a) * this.rad * 0.92, y: this.cy + Math.sin(a) * this.rad * 0.92, vx: 0, vy: 0, home: a + Math.PI, aim: a + Math.PI, t0: -1, s0: 0, shot: false, on: true, got: 0, plan: null }; });
     this.padAll({ type: 'stick', btn: 'Kraft', icon: 'up' }); if (this.round > 1) this.ev('round', { r: this.round });
   }
-  init() { return { cx: this.cx, cy: this.cy, rad: this.rad, zone: this.zone, r: this.r }; }
+  init() { return { cx: this.cx, cy: this.cy, rad: this.rad, zone: this.zone, r: this.r, per: PER }; }
   // Spaken pekar dit man vill glida, men bara halva utslaget räknas, så att det går att sikta noga
   move(i, x, y) { const b = this.b[i]; if (b.shot || Math.hypot(x, y) < 0.3) return; const d = Math.atan2(y, x) - b.home; b.aim = b.home + clamp(Math.atan2(Math.sin(d), Math.cos(d)), -1.2, 1.2) * 0.5; }
   power(s) { const k = (Math.max(0, s) / PER) % 1; return k < 0.5 ? k * 2 : 2 - k * 2; }
   btn(i, d) {
-    const b = this.b[i]; if (this.st !== 'sikta' || b.shot) return; if (d) { if (b.t0 < 0) b.t0 = this.now; return; }
-    if (b.t0 >= 0) this.fire(i, this.power(this.now - this.lag(i) - b.t0)); // kraften som syntes på skärmen när man släppte
+    const b = this.b[i], hit = this.seats[i].hit; if (this.st !== 'sikta' || b.shot) return; if (d) { if (b.t0 < 0) { const nu = performance.now(); b.s0 = hit ?? nu; b.t0 = this.now - (nu - b.s0) / 1000 * (this.fart || 1); } return; }
+    if (b.t0 >= 0) this.fire(i, this.power(hit === undefined ? this.now - this.lag(i) - b.t0 : (hit - b.s0) / 1000 * (this.fart || 1))); // kraften som syntes på skärmen när man släppte. Skärmarna räknar ut den från s0 på den gemensamma klockan
   }
   fire(i, p) { const b = this.b[i], v = Math.max(0.12, p) * this.vmax; b.shot = true; b.vx = Math.cos(b.aim) * v; b.vy = Math.sin(b.aim) * v; this.ev('iväg', { x: R(b.x), y: R(b.y), i }); }
   bot(i, sk) {
@@ -47,5 +47,5 @@ export default class Curling extends Game {
   }
   get left() { return 500; } // ingen klocka på skärmen
   finish() { this.pts.forEach((p, i) => { this.scores[i] = p; this.tie[i] = -this.dist[i]; this.notes[i] = `${p} poäng`; }); }
-  snap() { return { p: this.b.map((b, i) => [R(b.x), R(b.y), R(b.aim * 57.3), b.on ? 0 : 1, b.shot ? -1 : b.t0 < 0 ? 0 : R(this.power(this.t - b.t0) * 100), b.got, this.pts[i]]), st: this.st === 'visa' ? 1 : 0, r: this.round, left: this.st === 'sikta' ? Math.ceil(Math.max(0, this.until - this.t)) : 0 }; }
+  snap() { return { p: this.b.map((b, i) => [R(b.x), R(b.y), R(b.aim * 57.3), b.on ? 0 : 1, b.shot ? -1 : b.t0 < 0 ? 0 : R(this.power(this.t - b.t0) * 100), b.got, this.pts[i], R(b.s0)]), st: this.st === 'visa' ? 1 : 0, r: this.round, left: this.st === 'sikta' ? Math.ceil(Math.max(0, this.until - this.t)) : 0 }; }
 }

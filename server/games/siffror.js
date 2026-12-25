@@ -15,8 +15,8 @@ export default class Siffror extends Stages {
     if (this.st !== 'run' || this.tm[i] !== null || this.ice[i] > this.t || !(v >= 0 && v < this.m)) return; const x = this.g[v]; if (x <= this.k[i]) return;
     if (x !== this.k[i] + 1) { this.ice[i] = this.t + 0.9; return this.tell(i, { bad: v, cool: 900 }); }
     if (++this.k[i] < this.m) return this.tell(i);
-    this.tm[i] = Math.max(0.1, this.now - this.stStart); const first = this.tm.filter((y) => y !== null).length === 1; if (first) { this.wins[i]++; this.stEnd = Math.min(this.stEnd, this.t + 10); }
-    this.pad(i, { type: 'msg', tone: 'good', big: first ? 'Först!' : 'Klar!', text: sec(this.tm[i], 2) }); this.ev('done', { i }); if (this.tm.every((y) => y !== null)) this.hurry(0.8);
+    this.tm[i] = Math.max(0.1, this.tagit(i, this.now - this.stStart)); const best = this.tm.every((y) => y === null || y >= this.tm[i]), first = this.tm.filter((y) => y !== null).length === 1; if (first) { this.wins[i]++; this.stEnd = Math.min(this.stEnd, this.t + 10); }
+    this.pad(i, { type: 'msg', tone: 'good', big: best ? 'Först!' : 'Klar!', text: sec(this.tm[i], 2) }); this.ev('done', { i }); if (this.tm.every((y) => y !== null)) this.hurry(0.8);
   }
   bot(i, sk) { if (this.st === 'run' && this.tm[i] === null && this.stT > this.bt[i]) { // Ibland ser man bara inte talet, och någon gång trycker man bredvid
     if (Math.random() < 0.035 * (1.3 - sk)) { this.bt[i] = this.stT + rnd(1.2, 2); this.answer(i, Math.floor(rnd(this.m))); return; }

@@ -4,7 +4,7 @@ import { Predict, TURN } from './predict.js';
 import { Clock, between } from './clock.js';
 import { Own } from './own.js';
 import { DRAW } from './games/index.js';
-import { sfx, sfxVid, sikta, hush, groove } from './audio.js';
+import { sfx, sfxVid, sikta, tystna, hush, groove } from './audio.js';
 import { synk } from './synk.js';
 import { VERSION } from './config.js';
 export const W = 1600, H = 900;
@@ -22,7 +22,8 @@ export class Stage {
     this.g = g; this.id = id; this.buf = []; this.clock = new Clock(); this.evq = []; this.evn = 0; this.turn = null; this.layers = new Map(); this.total = count;
     this.S = { init, seats, me, n: seats.length, s: snap, t: 0, dt: 0, fx: new Fx(), px: 1, v: {}, hot: seats.map(() => 0), run: false, zoom: false,
       W: wh[0], H: wh[1], u: wh[0] / W, nk: 1, big: 1, rot: 0, // banans storlek, hur mycket större än grundmåttet den är, och hur mycket text och figurer förstoras för att synas
-           cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, hush: (v) => { if (!this.quiet && !this.mute) hush(v); }, groove: (b, n, r, a, om) => { if (!this.quiet && !this.mute) groove(b, n, r, synk.lokal(a) ?? performance.now() + om); },
+           cache: (k, f) => this.cache(k, f), layer: (k, f) => this.layer(k, f), who: (i) => seats[i] || seats[0], sfx: (n) => { if (!this.quiet && !this.mute) sfx(n); }, hush: (v) => { if (!this.quiet && !this.mute) hush(v); }, groove: (b, n, r, a, om) => { if (!this.quiet && !this.mute) groove(b, n, r, synk.lokal(a) ?? performance.now() + om, a > 0 ? Math.floor(a) % 5 : undefined); }, // samma tonart i alla mobiler
+           tyst: (a) => { if (this.quiet || this.mute || !synk.ok) return; sikta(); setTimeout(() => { if (this.S && !this.mute) tystna(synk.lokal(a)); }, Math.max(0, synk.lokal(a) - performance.now() - 450)); }, // musiken tystnar vid serverns tid a
            vagg: () => { const t = this.quiet ? null : synk.now(); return t === null ? null : t + 16; }, // serverns tid när bilden vi ritar nu syns. null = okänd, gå efter läget i stället
            vid: (l, a) => { if (this.quiet || this.mute || !synk.ok) return false; sikta(); const f = (k) => setTimeout(() => { if (this.S && !this.mute) sfxVid(l, synk.lokal(a)); }, k); f(Math.max(0, synk.lokal(a) - performance.now() - 450)); return true; }, top: (w, f) => this.top(w, f) };
     this.pre = TURN[id] && me >= 0 && this.steer ? new Predict(TURN[id]) : null;

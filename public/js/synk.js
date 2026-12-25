@@ -1,6 +1,7 @@
 // Gemensam klocka: alla skärmar och mobiler vet vad serverns klocka visar, på några tusendelar när. Då kan servern säga i förväg
 // "det smäller klockan X", och alla låter, lyser och vibrerar i samma ögonblick, hur segt nätet än är.
 // Vi frågar servern om tiden flera gånger och litar på de snabbaste svaren. På dem hinner nätet förstöra minst.
+// Den används i alla spel där tiden avgör, och för musiken när varje mobil låter själv.
 let prov = [], off = null, sock = null, timer = 0, left = 0;
 const fraga = () => {
   if (!sock?.connected || document.hidden) return; const a = performance.now();
