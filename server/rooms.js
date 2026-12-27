@@ -12,7 +12,7 @@ const TV_WAIT = 4000; // så länge väntar vi på TV:n innan mobilerna visar sp
 const BOT_NAMES = ['Bosse', 'Gunnel', 'Plåt-Nisse', 'Robban', 'Skruvis', 'Maja-Bot', 'Kugge', 'Mutter', 'Blecka', 'Surr', 'Pling', 'Dator-Doris', 'Volt', 'Fjäder', 'Klirr', 'Gnista', 'Sladden', 'Knappen', 'Bult', 'Tuta', 'Pixel', 'Glitch', 'Bettan', 'Roffe', 'Moj', 'Snurran', 'Krafs', 'Bip', 'Bop', 'Tickan', 'Rost', 'Lampan'];
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 // Varför en spelares kamera inte går att använda (public/js/kamera.js). ok och '' (vet inte än) stoppar inget
-const KAMFEL = { http: 'sidan är inte öppnad med https', dator: 'spelar på en dator utan mobilkamera', saknas: 'ingen kamera på baksidan', nekad: 'kameran är inte tillåten', svag: 'kameran är för dålig', fel: 'kameran går inte att starta' };
+const KAMFEL = { http: 'sidan är inte öppnad med https', dator: 'spelar på en dator utan mobilkamera', saknas: 'ingen kamera på baksidan', nekad: 'kameran är inte tillåten', fel: 'kameran går inte att starta' };
 const fin = (v) => (Number.isFinite(+v) ? +v : 0);
 
 // En färdig WebSocket-ram i ett stycke. Då blir det en enkel skrivning per skärm (utan den skickar ws huvud och innehåll var för sig).
@@ -45,7 +45,7 @@ class Room {
   // ---------- Vilka som ser spelet ----------
   // Med en TV visar mobilen en närbild på den egna figuren i de spel där det hjälper (meta.near), annars är den handkontroll.
   // view: near = så, tv = alltid bara handkontroll, phone = alltid hela spelet på mobilen.
-  watches(p) { return !p.bot && !(this.scene?.ph === 'play' && GAMES[this.scene.id]?.meta.tv) && (this.tv === 0 || p.view === 'phone' || (p.view === 'near' && this.scene?.ph === 'play' && !!GAMES[this.scene.id]?.meta.near)); }
+  watches(p) { return !p.bot && (this.tv === 0 || p.view === 'phone' || (p.view === 'near' && this.scene?.ph === 'play' && !!GAMES[this.scene.id]?.meta.near)); }
   syncViewers(send = true) {
     for (const p of this.players) {
       if (!p.sock) continue;
@@ -118,18 +118,16 @@ class Room {
   }
   sendPad(p) { const i = this.game?.seats.findIndex((s) => s.p === p) ?? -1; if (i >= 0 && this.game.pads[i]) p.sock.emit('pad', this.game.pads[i]); }
   // En TV som kommer mitt i ett spel tar över först i nästa skärm, så att mobilerna inte blir svarta mitt i
-  addTv(sock, sen) { if (!this.tvs.size) this.sen = clamp(Math.round(fin(sen)), 0, 500); /* TV:n minns sin egen inställning. En ny TV ska inte ärva den förras */ sock.data.stuck = this.scene.ph === 'play' && !GAMES[this.scene.id]?.meta.tv; clearTimeout(this.tvBorta); this.tvBorta = null; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
+  addTv(sock, sen) { if (!this.tvs.size) this.sen = clamp(Math.round(fin(sen)), 0, 500); /* TV:n minns sin egen inställning. En ny TV ska inte ärva den förras */ sock.data.stuck = this.scene.ph === 'play'; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
   removeTv(sock) {
     if (!this.tvs.has(sock)) return; const had = this.tv, blind = this.tvLag(sock);
     this.tvs.delete(sock); sock.data.tv = null; sock.leave(this.code); sock.leave(this.code + ':v'); this.sendRoom(); this.syncViewers();
-    if (had && !this.tv && this.scene.ph === 'play' && GAMES[this.scene.id]?.meta.tv && !this.duel) { this.tvBorta = setTimeout(() => { this.tvBorta = null; this.utanTv(); }, 7000 / this.lobby.speed); this.game.hold = 3; return; } // tappade den bara nätet är den snart tillbaka
-    if (this.utanTv()) return; if (had && !this.tv && this.pause(blind)) this.resume();
+    if (had && !this.tv && this.pause(blind)) this.resume();
   }
   // TV:n skickar 'seen' tre gånger i sekunden med tiden på bilden den senast ritade. Så här många sekunder efter är den.
   tvLag({ data: d }) { return this.game && d.seen ? (this.clock() - (d.seen.g === this.game ? d.seen.T / 1000 : 0)) / this.lobby.speed : 0; }
   // Står TV-bilden still pausas spelet direkt. Kommer den igång räknar vi ner och fortsätter, annars visar mobilerna resten av minispelet.
   checkTvs() {
-    if (this.tvBorta) { if (this.game) this.game.hold = 3; return; } if (this.utanTv()) return;
     if (this.scene.ph === 'lobby' || this.scene.ph === 'final') { if (this.freeTvs()) { this.sendRoom(); this.syncViewers(); } return; }
     if (this.scene.ph !== 'play' || !this.game) return;
     const live = (this.settings.tv ? [...this.tvs] : []).filter((t) => !t.data.stuck), late = live.filter((t) => this.tvLag(t) > (this.halt ? 0.8 : TV_LAG));
@@ -138,25 +136,23 @@ class Room {
     this.game.hold = 3;
     if (!late.length) return this.resume();
     if (this.halts <= 2 && Date.now() - this.halt < TV_WAIT) return; // hänger den sig gång på gång väntar vi inte mer
-    for (const t of late) t.data.stuck = true; this.sendRoom(); this.syncViewers(); if (!this.utanTv()) this.resume();
+    for (const t of late) t.data.stuck = true; this.sendRoom(); this.syncViewers(); this.resume();
   }
-  // Spel som måste ha en TV eller en kamera går inte att fortsätta utan: byt till ett annat, och säg varför
-  utanTv() { const m = GAMES[this.scene.id]?.meta; if (this.tv || !m?.tv || !['intro', 'play'].includes(this.scene.ph) || this.duel) return false; this.byt(`${m.name} avbröts: TV:n försvann.`); return true; }
+  // Spel som måste ha en kamera går inte att fortsätta utan: byt till ett annat, och säg varför
   byt(obs) { this.stop(); this.obs = obs; if (this.single) return this.toLobby(); this.history.pop(); this.round = Math.max(0, this.round - 1); this.next(); }
   kamera(p, kod) {
     kod = kod === 'ok' || KAMFEL[kod] ? kod : ''; if (p.kam === kod) return; p.kam = kod; this.sendRoom(); const m = GAMES[this.scene.id]?.meta, h = this.scene.ph === 'intro' && m?.kamera && this.hinder(m); if (h) this.byt(`${m.name} hoppades över. ${h}`);
   }
   // Varför spelet inte går att spela just nu, eller '' om det går
   hinder(g) {
-    if (g.tv && !this.tv) return this.settings.tv ? 'Behöver en TV. Anslut en TV för att spela det här.' : 'Behöver en TV, och ni har valt att spela utan.';
-    if (!g.kamera) return ''; const l = this.humans.filter((p) => KAMFEL[p.kam] && (p.kam !== 'svag' || g.tv)); return l.length ? `Alla behöver en fungerande kamera. ${l[0].name}: ${KAMFEL[l[0].kam]}${l.length > 1 ? ` (och ${l.length - 1} till)` : ''}.` : '';
+    if (!g.kamera) return ''; const l = this.humans.filter((p) => KAMFEL[p.kam]); return l.length ? `Alla behöver en fungerande kamera. ${l[0].name}: ${KAMFEL[l[0].kam]}${l.length > 1 ? ` (och ${l.length - 1} till)` : ''}.` : '';
   }
   pause(blind) {
     const g = this.game; if (!g || g.t === 0) return false; if (this.halt) return true;
     try { this.again = g.redo(blind); } catch (e) { this.crash(this.scene.id, e); return false; } if (g.over) return false;
     if (this.again) { // ny bana, nya bilder
       for (const p of this.players) {
-        if (!p.sock) continue; const val = ['choice', 'kopp'].includes(g.pads[g.seats.findIndex((x) => x.p === p)]?.type);
+        if (!p.sock) continue; const val = ['choice', 'kopp', 'ror', 'tjuv', 'robot', 'kod'].includes(g.pads[g.seats.findIndex((x) => x.p === p)]?.type);
         if (val) p.sock.emit('pad', null); // annars behåller mobilen knapparna från frågan före pausen
         if (p.watching) this.sendScene(p.sock, p); if (p.watching || val) this.sendPad(p);
       }
@@ -176,7 +172,7 @@ class Room {
   info() {
     return {
       code: this.code, host: this.host?.id ?? 0, tv: this.tv, sen: this.sen, settings: this.settings, ph: this.scene.ph,
-      hinder: Object.fromEntries(CATALOG.filter((g) => g.tv || g.kamera).map((g) => [g.id, this.hinder(g)]).filter((x) => x[1])), // spel som inte går att spela just nu, och varför
+      hinder: Object.fromEntries(CATALOG.filter((g) => g.kamera).map((g) => [g.id, this.hinder(g)]).filter((x) => x[1])), // spel som inte går att spela just nu, och varför
       players: this.players.map((p) => ({ id: p.id, name: p.name, c: p.c, h: p.h, on: p.on, bot: p.bot, total: p.total, wins: p.wins })),
     };
   }
@@ -203,7 +199,7 @@ class Room {
   // Ett fel här får aldrig stoppa servern, för där spelar även andra rum
   after(ms, f) { clearTimeout(this.timer); this.timer = setTimeout(() => { try { f(); } catch (e) { console.error(`Fel i rum ${this.code}:`, e); if (this.lobby.strict) throw e; this.toLobby(); } }, ms / this.lobby.speed); }
   stop() {
-    clearTimeout(this.tvBorta); this.tvBorta = null; this.duel = null; clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.halt = this.halts = 0; this.freeTvs(); }
+    this.duel = null; clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.halt = this.halts = 0; this.freeTvs(); }
 
   // ---------- Matchen ----------
   usable() { return CATALOG.filter((g) => this.active.length >= g.min && (this.settings.aktiva || !g.aktiv) && !this.hinder(g)); }
@@ -258,7 +254,7 @@ class Room {
     this.intro(opts[pick(c.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0))]);
   }
   intro(id) {
-    const h = this.hinder(GAMES[id].meta); if (h) { this.obs = `${GAMES[id].meta.name} hoppades över. ${h}`; if (this.single) return this.toLobby(); id = this.choose(1)[0].id; } // kameran nekades eller TV:n försvann under omröstningen
+    const h = this.hinder(GAMES[id].meta); if (h) { this.obs = `${GAMES[id].meta.name} hoppades över. ${h}`; if (this.single) return this.toLobby(); id = this.choose(1)[0].id; } // kameran nekades under omröstningen
     for (const p of this.players) p.ready = p.bot;
     this.history.push(id);
     const ms = 14000;

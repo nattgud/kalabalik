@@ -47,13 +47,16 @@ import lindansaren from './lindansaren.js';
 import dirigenten from './dirigenten.js';
 import kanoten from './kanoten.js';
 import bowling from './bowling.js';
-import skjutbana from './skjutbana.js';
 import fargjakt from './fargjakt.js';
 import vampyr from './vampyr.js';
 import saft from './saft.js';
 import desarmera from './desarmera.js';
+import rormokaren from './rormokaren.js';
+import tjuven from './tjuven.js';
+import roboten from './roboten.js';
+import kodlaset from './kodlaset.js';
 import duell from './duell.js';
 
-const all = [hinderbana, stolar, kopparna, sumo, grisar, lianen, inkognito, slem, quiz, skutten, fiske, fotobomb, curling, ankor, mane, flotten, kronan, stromavbrott, fallgolv, race, fotboll, snabbdrag, sant, flaxa, bomb, farg, udda, femfel, rodljus, kurva, symbolgolv, tornet, minne, guld, hopprep, hurmanga, dragkamp, tiosek, snoboll, siffror, kulan, servitoren, frys, vastern, lindansaren, dirigenten, kanoten, bowling, skjutbana, fargjakt, vampyr, saft, desarmera];
+const all = [rormokaren, tjuven, roboten, kodlaset, hinderbana, stolar, kopparna, sumo, grisar, lianen, inkognito, slem, quiz, skutten, fiske, fotobomb, curling, ankor, mane, flotten, kronan, stromavbrott, fallgolv, race, fotboll, snabbdrag, sant, flaxa, bomb, farg, udda, femfel, rodljus, kurva, symbolgolv, tornet, minne, guld, hopprep, hurmanga, dragkamp, tiosek, snoboll, siffror, kulan, servitoren, frys, vastern, lindansaren, dirigenten, kanoten, bowling, fargjakt, vampyr, saft, desarmera];
 export const GAMES = Object.fromEntries([...all, duell].map((G) => [G.meta.id, G])); // duell avgör vid lika och kan inte väljas
 export const CATALOG = all.map((G) => G.meta);

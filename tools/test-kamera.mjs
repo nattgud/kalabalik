@@ -29,23 +29,24 @@ let missT = 0, falskT = 0, tid = []; const daligt = []; for (const rum of [35, 6
 }
 tid.sort((a, b) => a - b); ok(!missT && !falskT, `täckt kamera: 144 försök, ${missT} missar, ${falskT} falska ${daligt.slice(0, 6).join('; ')}`); ok(tid.at(-1) < 230, `märks efter ${Math.round(tid[tid.length >> 1])} ms i mitten, som mest ${Math.round(tid.at(-1))}`);
 { let t = 0; const s = new Skugga(() => {}); for (let i = 0; i < 60; i++) s.step((t += 33), 14, 5); ok(s.mork, 'för mörkt rum: det sägs till och knappen erbjuds'); }
-ok(['http', 'dator', 'saknas', 'nekad', 'svag', 'fel'].every((k) => KOD[k]), 'alla orsaker har en förklaring');
+ok(['http', 'dator', 'saknas', 'nekad', 'fel'].every((k) => KOD[k]), 'alla orsaker har en förklaring');
 // Flera kameror på baksidan: huvudkameran ska väljas, aldrig vidvinkeln när det finns något bättre
 const cam = (...l) => l.map((label, i) => ({ kind: 'videoinput', deviceId: 'd' + i, label }));
-for (const [vad, l, forst, vill, visa] of [
-  ['iPhone Pro', ['Front Camera', 'Back Ultra Wide Camera', 'Back Triple Camera', 'Back Dual Wide Camera', 'Back Camera', 'Back Telephoto Camera'], 'd1', 'Back Camera', 'Vanlig,Zoom,Vidvinkel'],
-  ['iPhone på svenska', ['Främre kamera', 'Ultravidvinkelkamera på baksidan', 'Kamera på baksidan', 'Telekamera på baksidan'], 'd1', 'Kamera på baksidan', 'Vanlig,Zoom,Vidvinkel'],
-  ['Android', ['camera2 3, facing back', 'camera2 2, facing back', 'camera2 1, facing front', 'camera2 0, facing back'], 'd0', 'camera2 0, facing back', 'Kamera 1,Kamera 2,Kamera 3'],
-  ['en kamera', ['camera2 1, facing front', 'camera2 0, facing back'], 'd1', 'camera2 0, facing back', 'Vanlig'], ['okänt språk', ['Xyz', 'Qwe'], 'd1', 'Qwe', 'Vanlig'], ['bara zoom och vidvinkel', ['Back Ultra Wide Camera', 'Back Telephoto Camera'], 'd0', 'Back Telephoto Camera', 'Zoom,Vidvinkel'],
-]) { const r = ordna(cam(...l), forst); ok(r[0]?.namn === vill && r.map((d) => d.visa).join() === visa, `${vad}: ${r[0]?.namn} av ${r.map((d) => d.visa).join(', ')}`); }
-// Hela vägen med låtsaskameror: första gången, sparat val, byte, en kamera som inte startar och en som är för dålig
+for (const [vad, l, forst, vill] of [
+  ['iPhone Pro', ['Front Camera', 'Back Ultra Wide Camera', 'Back Triple Camera', 'Back Dual Wide Camera', 'Back Camera', 'Back Telephoto Camera'], 'd1', 'Back Camera'],
+  ['iPhone på svenska', ['Främre kamera', 'Ultravidvinkelkamera på baksidan', 'Kamera på baksidan', 'Telekamera på baksidan'], 'd1', 'Kamera på baksidan'],
+  ['Android', ['camera2 3, facing back', 'camera2 2, facing back', 'camera2 1, facing front', 'camera2 0, facing back'], 'd0', 'camera2 0, facing back'],
+  ['en kamera', ['camera2 1, facing front', 'camera2 0, facing back'], 'd1', 'camera2 0, facing back'], ['okänt språk', ['Xyz', 'Qwe'], 'd1', 'Qwe'], ['bara zoom och vidvinkel', ['Back Ultra Wide Camera', 'Back Telephoto Camera'], 'd0', 'Back Telephoto Camera'],
+]) { const r = ordna(cam(...l), forst); ok(r[0]?.namn === vill && !r.some((d) => /front|främre/i.test(d.namn)), `${vad}: ${r[0]?.namn}`); }
+// Hela vägen med låtsaskameror: första gången, lampan och en kamera som är upptagen
 {
-  const L = cam('Back Ultra Wide Camera', 'Back Camera', 'Back Telephoto Camera', 'Front Camera'), logg = []; let tillat = false, trasig = '', svag = '', sparat = null, oppna = 0; globalThis.localStorage = { getItem: () => sparat, setItem: (k, v) => { sparat = v; } };
+  const L = cam('Back Ultra Wide Camera', 'Back Camera', 'Back Telephoto Camera', 'Front Camera'), logg = []; let tillat = false, trasig = '', nejLampa = false, oppna = 0; const lampor = {};
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { maxTouchPoints: 5, mediaDevices: { enumerateDevices: async () => L.map((d) => tillat ? d : { ...d, deviceId: '', label: '' }), getUserMedia: async ({ video: v }) => {
-    const id = v.deviceId?.exact || 'd0'; logg.push(id); if (id === trasig) throw Object.assign(new Error('x'), { name: 'NotReadableError' }); if (oppna) throw new Error('två kameror samtidigt'); tillat = true; oppna++; let pa = true; const t = { stop() { if (pa) { pa = false; oppna--; } }, getSettings: () => ({ deviceId: id, facingMode: 'environment' }), getCapabilities: () => ({}) }; return { id, getTracks: () => [t], getVideoTracks: () => [t] }; } } } });
-  kam.video = { setAttribute() {}, play: async () => {}, get videoWidth() { return !this.srcObject ? 0 : this.srcObject.id === svag ? 640 : 1920; }, videoHeight: 480, currentTime: 0, requestVideoFrameCallback() {} }; const koder = []; kam.onkod = (k) => koder.push(k);
+    const id = v.deviceId?.exact || 'd0'; logg.push(id); if (id === trasig) throw Object.assign(new Error('x'), { name: 'NotReadableError' }); if (oppna) throw new Error('två kameror samtidigt'); tillat = true; oppna++; let pa = true; const t = { stop() { if (pa) { pa = false; oppna--; } }, getSettings: () => ({ deviceId: id, facingMode: 'environment' }), getCapabilities: () => ({ torch: true }), applyConstraints: async ({ advanced: [c] }) => { if (nejLampa) throw new Error('nej'); if ('torch' in c) lampor[id] = c.torch; } }; return { id, getTracks: () => [t], getVideoTracks: () => [t] }; } } } });
+  kam.video = { setAttribute() {}, play: async () => {}, get videoWidth() { return !this.srcObject ? 0 : 1920; }, videoHeight: 480, currentTime: 0, requestVideoFrameCallback() {} }; const koder = []; kam.onkod = (k) => koder.push(k);
   ok(await kam.start() && kam.id === 'd1' && logg.join() === 'd0,d1', 'webbläsaren gav vidvinkeln: spelet byter till huvudkameran'); kam.stop(); logg.length = 0; await kam.start(); ok(logg.join() === 'd1', 'nästa gång öppnas huvudkameran direkt');
-  await kam.byt(); ok(kam.id === 'd2' && kam.brant > 2, 'Byt kamera: zoomkameran'); kam.stop(); await kam.start(); ok(kam.id === 'd2', 'valet är sparat'); await kam.byt('d1'); ok(kam.id === 'd1', 'välja en viss kamera');
-  svag = 'd2'; await kam.byt(); ok(kam.id === 'd0' && kam.kod === 'ok' && !koder.includes('svag'), 'en för dålig kamera hoppas över, och ingen i rummet märker det'); kam.trasiga.clear(); await kam.byt('d1'); trasig = 'd0'; svag = ''; await kam.rakna(kam.id); await kam.byt('d0'); ok(kam.id === 'd1' && kam.spelar && kam.strom, 'en kamera som inte startar: tillbaka till den gamla'); kam.stop(); ok(!oppna, 'alla kameror är avstängda');
+  ok(kam.harLampa && !kam.lampa, 'lampan finns och är släckt från början'); await kam.lys(true); ok(lampor.d1 === true && kam.lampa, 'lampan tänds'); kam.stang(); await kam.start(); ok(lampor.d1 === true, 'appen var i bakgrunden: lampan tänds igen'); await kam.lys(false); ok(lampor.d1 === false, 'lampan släcks'); await kam.lys(true); kam.stop(); ok(!kam.lampa && !kam.harLampa, 'spelet är slut: lampan är släckt');
+  nejLampa = true; await kam.start(); await kam.lys(true); ok(!kam.lampa && !kam.harLampa && kam.spelar, 'lampan går inte att styra: knappen försvinner, kameran fortsätter'); kam.stop();
+  trasig = 'd1'; ok(await kam.start() && kam.id === 'd0' && !koder.includes('fel'), 'huvudkameran är upptagen: den andra används'); kam.stop(); ok(!oppna, 'alla kameror är avstängda');
 }
 process.exit(fel ? 1 : 0);

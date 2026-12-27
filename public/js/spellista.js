@@ -9,7 +9,7 @@ export const GRUPPER = [
   ['klurigt', 'Klurigt', 'Frågor, minne och skarpa ögon'],
   ['lag', 'Lagspel', 'Två lag mot varandra'],
   ['rorelse', 'Rörelsespel', 'Luta, skaka och svinga mobilen'],
-  ['kamera', 'Kameraspel', 'Sikta, leta och göm med mobilens kamera'],
+  ['kamera', 'Kameraspel', 'Leta och göm med mobilens kamera'],
 ];
 const SORT = { arena: 'jaga', bana: 'bana', fart: 'bana', tajming: 'tajming', klurigt: 'klurigt', quiz: 'klurigt', minne: 'klurigt', lag: 'lag' }, EGEN = { siffror: 'klurigt' };
 export const grupp = (g) => (g.kamera ? 'kamera' : g.aktiv ? 'rorelse' : g.team ? 'lag' : EGEN[g.id] || SORT[g.cat] || 'jaga');

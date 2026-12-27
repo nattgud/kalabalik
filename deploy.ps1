@@ -23,9 +23,7 @@ function Invoke-Native([string]$exe, [string[]]$argv) {
 
 # 1. Build
 if (-not (Test-Path node_modules)) { Invoke-Native 'npm' @('install', '--no-audit', '--no-fund') }
-$tests = 'tools/test-games.mjs', 'tools/test-net.mjs' | ForEach-Object { $p = Start-Process node $_ -NoNewWindow -PassThru; $null = $p.Handle; $p }
-$tests | ForEach-Object { $_.WaitForExit() }
-if ($tests | Where-Object { $_.ExitCode -ne 0 }) { throw 'Testerna gick inte igenom. Inget publicerades.' }
+Invoke-Native 'node' @('tools/testa.mjs') # hoppas över om samma kod redan är testad
 $env:KALABALIK_SOCKET_PATH = "$($cfg.socketPrefix)/socket.io"
 Invoke-Native 'node' @('tools/build.mjs')
 $version = (Get-Content dist/VERSION -Raw).Trim()

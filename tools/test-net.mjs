@@ -1,14 +1,14 @@
 // Startar en riktig server och låter 32 mobiler och en TV spela alla minispel över nätet, i högre fart.
-//   node tools/test-net.mjs [del/antal], t.ex. 1/3. Utan argument körs fyra delar samtidigt.
+//   node tools/test-net.mjs [del/antal], t.ex. 1/3. Utan argument körs flera delar samtidigt, efter hur många kärnor datorn har.
 import { GAMES } from '../server/games/index.js';
 import { spawn } from 'child_process';
-import http from 'http';
+import http from 'http'; import os from 'os';
 import { Server } from 'socket.io';
 import { io as connect } from 'socket.io-client';
 import { Lobby } from '../server/rooms.js';
 import { CATALOG } from '../server/games/index.js';
 if (!process.argv[2]) { // dela upp testet på flera processer
-  const N = 6, codes = await Promise.all(Array.from({ length: N }, (_, i) => new Promise((r) => spawn(process.execPath, [process.argv[1], `${i + 1}/${N}`], { stdio: 'inherit' }).on('exit', r))));
+  const N = Math.max(4, Math.min(12, Math.floor(os.cpus().length * 0.75))), codes = await Promise.all(Array.from({ length: N }, (_, i) => new Promise((r) => spawn(process.execPath, [process.argv[1], `${i + 1}/${N}`], { stdio: 'inherit' }).on('exit', r))));
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
 const [PART, PARTS] = process.argv[2].split('/').map(Number);

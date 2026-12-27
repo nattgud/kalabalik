@@ -4,7 +4,6 @@ const O = window.DeviceOrientationEvent, M = window.DeviceMotionEvent, IOS = /iP
 const KEY = 'kalabalik.tumme', FULL = 20, DEAD = 1.8; // grader: fullt utslag, och hur mycket man får darra utan att något händer
 const ACC = 1.5, VRID = 45; // så mycket (m/s², grader/s) räknas som att röra sig. En hand som försöker stå still ligger på ungefär en femtedel
 const now = () => performance.now(), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
-const nar = (e) => { const t = now(), s = e.timeStamp; return s > t - 200 && s <= t ? s : t; }; // när det hände. Är mobilen upptagen med kamerabilden kommer händelsen fram lite sent
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 let thumb = false; try { thumb = localStorage.getItem(KEY) === '1'; } catch {}
 
@@ -27,13 +26,13 @@ class Sensor {
   start() { if (this.on || TVLIKE) return; this.on = true; addEventListener('deviceorientation', this.o); addEventListener('devicemotion', this.m); }
   stop() { if (!this.on) return; this.on = false; removeEventListener('deviceorientation', this.o); removeEventListener('devicemotion', this.m); this.upAt = this.moveAt = -9e9; this.up = null; this.last = []; }
   // Vilket håll som är uppåt, sett från mobilen: x = åt höger på skärmen, y = mot mobilens överkant, z = ut från skärmen
-  o = (e) => { if (e.beta === null || e.gamma === null || e.beta === undefined) return; this.oAt = now(); this.snabb?.orientering(nar(e), e.alpha || 0, e.beta, e.gamma); const b = e.beta / 57.2958, g = e.gamma / 57.2958; this.put([-Math.cos(b) * Math.sin(g), Math.sin(b), Math.cos(b) * Math.cos(g)]); };
+  o = (e) => { if (e.beta === null || e.gamma === null || e.beta === undefined) return; this.oAt = now(); const b = e.beta / 57.2958, g = e.gamma / 57.2958; this.put([-Math.cos(b) * Math.sin(g), Math.sin(b), Math.cos(b) * Math.cos(g)]); };
   put(u) {
     const t = now(), k = this.up && t - this.upAt < 200 ? 1 - Math.exp(-(t - this.upAt) / 22) : 1; this.up = unit(this.up ? this.up.map((v, i) => v + (u[i] - v) * k) : u); this.upAt = t;
     this.last.push([t, this.up]); while (this.last[0][0] < t - 500) this.last.shift(); for (const f of this.subs) f(t);
   }
   m = (e) => {
-    const t = now(), dt = Math.min(0.1, (t - this.moveAt) / 1000), a = e.accelerationIncludingGravity, l = e.acceleration, r = e.rotationRate; let v = null; if (this.snabb && r && r.alpha !== null && r.alpha !== undefined) this.snabb.hastighet(nar(e), r.alpha, r.beta, r.gamma);
+    const t = now(), dt = Math.min(0.1, (t - this.moveAt) / 1000), a = e.accelerationIncludingGravity, l = e.acceleration, r = e.rotationRate; let v = null;
     if (a && a.x !== null && a.x !== undefined) {
       const q = [a.x, a.y, a.z], s = IOS ? -1 : 1; this.g = this.g && t - this.moveAt < 500 ? this.g.map((x, i) => x + (q[i] - x) * (1 - Math.exp(-dt / 0.25))) : q; v = Math.hypot(...q.map((x, i) => x - this.g[i]));
       this.g2 = this.g2 && t - this.moveAt < 500 ? this.g2.map((x, i) => x + (q[i] - x) * (1 - Math.exp(-dt / 0.07))) : q;

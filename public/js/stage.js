@@ -109,7 +109,7 @@ export class Stage {
 
   frame(dt) {
     const S = this.S; if (!S) return; S.dt = Math.min(dt, 0.1); const c = this.c;
-    S.s = this.sample() || S.s; S.raw = null; S.ny = this.buf[this.buf.length - 1] || S.s; // det allra senaste läget, utan utjämning
+    S.s = this.sample() || S.s; S.raw = null;
     if (this.pre && S.s?.p?.[S.me]) { const q = this.pre.step(this.steer(), performance.now()), o = S.s.p[S.me]; if (q && o[3] !== 1) { S.raw = o; S.live = this.pre.since(S.t * 1000); S.s = { ...S.s, p: S.s.p.slice() }; S.s.p[S.me] = [q[0], q[1], q[2] * 57.3, ...o.slice(3)]; } } S.run = S.t >= this.total;
     if (this.own && S.s?.p?.[S.me]) { const now = performance.now(), o = S.s.p[S.me], q = this.own.frame(now, o); if (q) { S.raw = o; S.s = { ...this.own.world(S.s, this.buf, now), p: S.s.p.slice() }; S.s.p[S.me] = q; if (this.own.pop) { this.g.ev?.({ k: this.own.pop, x: q[0], y: q[1], i: S.me }, S); this.own.pop = null; } } }
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = typeof this.g.bg === 'function' ? this.g.bg(S) : this.g.bg; c.fillRect(0, 0, this.cv.width, this.cv.height);
@@ -202,7 +202,7 @@ export class Demo {
 const thumbs = new Map();
 export function thumb(id) {
   if (!thumbs.has(id)) thumbs.set(id, (async () => {
-    const cv = canvas(480, 270), d = new Demo(cv, { fixed: [480, 270] }); await d.start(id); const e = [], secs = { kurva: 9, tornet: 14, farg: 9, race: 5, sumo: 6, rodljus: 7, hinderbana: 5, quiz: 3, sant: 6, minne: 3, siffror: 6, fallgolv: 6, udda: 1, hurmanga: 4, snabbdrag: 30, frys: 3, dirigenten: 4 }[id] || 7;
+    const cv = canvas(480, 270), d = new Demo(cv, { fixed: [480, 270] }); await d.start(id); const e = [], secs = { kurva: 9, tornet: 14, farg: 9, race: 5, sumo: 6, rodljus: 7, hinderbana: 5, quiz: 3, sant: 6, minne: 3, siffror: 6, fallgolv: 6, udda: 1, hurmanga: 4, snabbdrag: 30, frys: 3, dirigenten: 4, tjuven: 9, rormokaren: 4, roboten: 2, kodlaset: 14 }[id] || 7;
     const st = d.st; let left = secs * 30;
     while (left-- > 0 && !d.g.over) { const ev = d.tick(false); st.push(d.snap()); st.S.s = st.buf[st.buf.length - 1]; if (st.S) { st.S.dt = 1 / 30; for (const x of ev) if (x.k !== 'round' || x.r === 1) try { st.g.ev?.(x, st.S); } catch {} if (id === 'kurva') { st.clock.set(st.S.s.T, performance.now()); st.resize(); st.frame(1 / 30); } } }
     void e; st.S.fx.a.length = 0; st.clock.set(st.S.s.T, performance.now()); st.resize(); st.frame(0.001); d.stop(); return cv.toDataURL('image/jpeg', 0.82);
