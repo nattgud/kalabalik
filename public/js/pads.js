@@ -9,9 +9,11 @@ import { buzz } from './buzz.js';
 import { kopp } from './games/kopparna.js';
 import { sens, Dance, Draw, Paddel, Kast, Hall, Landa, takt, tryckTakt } from './rorelse.js';
 import { kam, KOD, FARG, NOG, Skugga } from './kamera.js';
+import { Snabbsikte } from './snabbsikte.js';
 import { Sikte, BREDD } from './sikte.js';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const svg = (d) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const FORE = 80; // ms: så långt i förväg pekar siktet i Skjutbanan när handen rör sig, för att nätet och TV:n tar tid
 const ROR = ['luta', 'frys', 'dra', 'takt', 'paddla', 'bowla', 'halla', 'lagg', 'sikta', 'farga', 'skugga'], KAM = ['sikta', 'farga', 'skugga'], RESERV = { luta: 'stick', bowla: 'stick', paddla: 'steer', sikta: 'stick' }; // rörelsespelen, och vad de blir utan sensorer (annars en knapp)
 const ICON = {
   kanna: '<path d="M16 12h28l-3 42H19ZM44 20h6c6 0 6 18-5 18M16 12 9 8"/>', mal: '<circle cx="32" cy="32" r="20"/><path d="M32 4v16M32 44v16M4 32h16M44 32h16"/>', hand: '<path d="M18 34V18M27 30V10M36 30V10M45 34V16M18 34c-8-6-12 0-8 6l10 16h22c6-6 5-14 3-22"/>',
@@ -30,7 +32,7 @@ export class Pads {
     addEventListener('blur', () => { this.keys.clear(); this.steer(); this.press(false); });
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     if (window.ResizeObserver) new ResizeObserver(() => this.place()).observe(root); addEventListener('resize', () => this.place());
-    setInterval(() => { this.flush(); if (this.p?.type === 'bowla' && !this.mode && this.p.go && !this.down && !this.kastat) { const x = this.axis[0]; if (x) this.sikt = Math.max(-1, Math.min(1, this.sikt + x * Math.abs(x) * 0.055)); this.sikta_(); } this.swap(); this.fast(); }, 40); sens.subs.add((t) => this.sense(t)); kam.subs.add((t) => this.kamera(t)); setInterval(() => this.puls(), 33);
+    setInterval(() => { this.flush(); if (this.p?.type === 'bowla' && !this.mode && this.p.go && !this.down && !this.kastat) { const x = this.axis[0]; if (x) this.sikt = Math.max(-1, Math.min(1, this.sikt + x * Math.abs(x) * 0.055)); this.sikta_(); } this.swap(); this.fast(); }, 40); sens.subs.add((t) => this.sense(t)); kam.subs.add((t) => this.kamera(t)); setInterval(() => { this.puls(); this.gyrosikta(); }, 33); sens.subs.add(() => this.gyrosikta());
     const vriden = () => { this.zero = null; this.zeroAt = performance.now() + 450; this.padd?.nolla(); }; addEventListener('orientationchange', () => { if (!vand.last) vriden(); }); addEventListener('vand', vriden); // vrids bilden gäller inte nolläget längre
     setInterval(() => { const a = this.axis[0]; if (this.p?.soft && a && Math.abs(a) < 1) this.axis = [Math.sign(a) * Math.min(1, Math.abs(a) + 0.07), 0]; }, 16);
   }
@@ -168,7 +170,7 @@ export class Pads {
     const fyll = Math.max(b * 1600 / BREDD / W, b * 900 / BREDD / H), z = Math.max(1, Math.min(kam.zmax, kam.z * 0.44 / fyll)), k = z / kam.z; if (k > 1.3 || (k < 0.75 && fyll > 0.6)) { this.byte = { t, k, b, ute: false }; this.stallt = t; kam.stall(z); }
   }
   sikta(p) {
-    this.sikte = new Sikte(kam.las); this.pek = [800, 450]; this.sagt = ''; this.pekAt = this.skottAt = 0; this.sag = -9e9; this.byte = null; this.stadig = this.last = 0; this.dold = false; this.nyKam = performance.now(); this.kamnr = kam.varv; if (kam.z > 1) kam.stall(1); this.sikte.brant = kam.brant; if (!this.mode) { this.stick({ btn: 'Skjut', icon: 'mal', hint: ' ' }); this.tip = this.root.querySelector('.hint'); this.kamText(); return; }
+    this.sikte = new Sikte(kam.las); sens.snabb = this.gyro = new Snabbsikte(); this.spar = []; this.pek = [800, 450]; this.sagt = ''; this.pekAt = this.skottAt = 0; this.sag = -9e9; this.byte = null; this.stadig = this.last = 0; this.dold = false; this.nyKam = performance.now(); this.kamnr = kam.varv; if (kam.z > 1) kam.stall(1); this.sikte.brant = kam.brant; if (!this.mode) { this.stick({ btn: 'Skjut', icon: 'mal', hint: ' ' }); this.tip = this.root.querySelector('.hint'); this.kamText(); return; }
     const d = this.kamvy(p); d.append(el('i', 'sikte'), (this.tip = el('b', 'kamtip', '')), (this.sub = el('b', 'kampo', ''))); d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Skjut'); this.bind(d, () => this.press(true), null, () => this.press(false)); this.updMove(p);
   }
   farga(p) {
@@ -187,24 +189,30 @@ export class Pads {
   kamera(t) {
     const p = this.p; if (!p || !this.live || !KAM.includes(p.type)) return; if (this.kamplats?.isConnected && kam.video && !kam.video.isConnected) { this.kamplats.prepend(kam.video); kam.video.play().catch(() => {}); this.root.querySelector('.kamstart')?.remove(); } if (!this.mode) return; if (this.byt) this.visaByt(p, t);
     if (p.type === 'sikta') {
-      if (this.kamnr !== kam.varv) { this.kamnr = kam.varv; this.sikte = new Sikte(kam.las); this.sikte.brant = kam.brant; this.byte = null; this.last = 0; this.dold = false; this.sag = -9e9; this.nyKam = t; }
+      if (this.kamnr !== kam.varv) { this.kamnr = kam.varv; this.sikte = new Sikte(kam.las); this.gyro.nolla(); this.sikte.brant = kam.brant; this.byte = null; this.last = 0; this.dold = false; this.sag = -9e9; this.nyKam = t; }
       const u = sens.up && sens.flat(sens.up), platt = !u || Math.hypot(u[0], u[1]) < 0.45; if (!platt) this.varv = Math.abs(u[0]) > Math.abs(u[1]) * 1.2 ? (u[0] < 0 ? 1 : 3) : Math.abs(u[1]) > Math.abs(u[0]) * 1.2 ? (u[1] < 0 ? 2 : 0) : this.varv || 0;
       let vr = this.varv || 0; this.setts ||= t; const borta = t - this.setts; if (vr % 2) { if (borta > 900) this.rak = Math.floor(borta / 450) % 2 === 0; if (this.rak) vr = 0; } // säger mobilen att bilden ligger på sidan fast den är rättvänd? Prova båda tills TV:n hittas
-      const v = this.sikte.step(kam.w, kam.h, t, vr), d = this.kamplats; if (v) { this.pek = v; this.setts = this.sag = t; } d.classList.toggle('last', !!v);
+      const v = this.sikte.step(kam.w, kam.h, t, vr), d = this.kamplats, s = this.sikte; if (v) this.setts = t; if (v && s.sett === t && s.q) this.gyro.kamera(t, s.q, s.mitt, s.f0, screen.orientation?.angle ?? window.orientation ?? 0, vr); else if (!s.q && !s.akta && !v && t - this.sag > 300) this.gyro.nolla();
+      const g = this.gyrosikta(), ser = v || g; if (v && !g) this.pek = v; if (ser) this.sag = t; d.classList.toggle('last', !!ser);
       this.narmare(t, v, vr);
       // Bilden visas bara tills TV:n är hittad. Sedan siktar man med mobilen på TV:n, och bilden kommer tillbaka om TV:n är borta en stund
-      if (v) { this.last ||= t; if (!this.dold && t - this.last > 350) { this.dold = true; buzz(30); } } else { if (t - this.sag > 250) this.last = 0; if (this.dold && t - this.sag > 900) this.dold = false; } d.classList.toggle('dold', this.dold);
-      this.tip.textContent = v ? (p.go || (this.dold && t - this.last > 3500) ? '' : 'Hittad! Sikta på TV:n') : this.sikte.antal === 4 ? 'Håll kvar …' : this.sikte.antal > 1 ? 'Hela TV:n måste synas' : 'Rikta kameran mot hela TV:n'; this.peka(t, !v);
+      if (ser) { this.last ||= t; if (!this.dold && t - this.last > 350) { this.dold = true; buzz(30); } } else { if (t - this.sag > 250) this.last = 0; if (this.dold && t - this.sag > 900) this.dold = false; } d.classList.toggle('dold', this.dold);
+      this.tip.textContent = ser ? (p.go || (this.dold && t - this.last > 3500) ? '' : 'Hittad! Sikta på TV:n') : this.sikte.antal === 4 ? 'Håll kvar …' : this.sikte.antal > 1 ? 'Hela TV:n måste synas' : 'Rikta kameran mot hela TV:n'; if (!g) this.peka(t, !v);
     }
     if (p.type === 'farga') {
       if (!p.go || this.hittat) return; const [ratt, a] = kam.mitt(p.f), dt = Math.min(0.2, (t - (this.ringT || t)) / 1000); this.ringT = t; this.ring = Math.max(0, Math.min(1, this.ring + (ratt > NOG ? dt / 0.35 : -dt / 0.9))); this.kamplats.style.setProperty('--r', this.ring.toFixed(2)); const b = a.indexOf(Math.max(...a)); this.sub.textContent = ratt > NOG ? 'Håll kvar!' : b !== p.f && a[b] > 0.4 ? `Det där är ${FARG[b].ser}` : 'Fyll ringen med färgen'; if (this.ring >= 1) { this.hittat = true; buzz(60); sfx('good'); this.send('a', { v: 1 }); }
     }
     if (p.type === 'skugga') this.skuggan?.step(t, ...kam.ljus());
   }
-  peka(t, borta) { if (t - this.pekAt < 45) return; const m = borta ? { x: -1, y: -1 } : { x: Math.round((this.pek[0] - 800) / 0.8) / 1000, y: Math.round((this.pek[1] - 450) / 0.45) / 1000 }, k = m.x + '|' + m.y; if (k === this.sagt) return; this.sagt = k; this.pekAt = t; this.send('m', m); }
+  // Gyrot för siktet mellan kamerans bilder. Svarar om det gick
+  gyrosikta() {
+    if (this.p?.type !== 'sikta' || !this.mode || !this.live || !this.gyro) return false; const t = performance.now(); if (!this.gyro.nu(t)) return false; const v = this.gyro.fore(FORE); if (v[0] < -120 || v[0] > 1720 || v[1] < -120 || v[1] > 1020) return false; // utanför TV:n
+    this.pek = [Math.max(0, Math.min(1600, v[0])), Math.max(0, Math.min(900, v[1]))]; this.sag = t; const S = this.spar; S.push([t, this.pek]); while (S[0][0] < t - 200) S.shift(); this.peka(t); return true;
+  }
+  peka(t, borta) { if (t - this.pekAt < 30) return; const m = borta ? { x: -1, y: -1 } : { x: Math.round((this.pek[0] - 800) / 0.8) / 1000, y: Math.round((this.pek[1] - 450) / 0.45) / 1000 }, k = m.x + '|' + m.y; if (k === this.sagt) return; this.sagt = k; this.pekAt = t; this.send('m', m); }
   skjut(d) {
     this.down = !!d; const t = performance.now(), b = this.root.querySelector('.actbtn') || this.kamplats; b?.classList.toggle('on', !!d); if (!d || t - this.skottAt < 330) return; if (this.mode && !(t - this.sag < 350)) { buzz([20, 40, 20]); return; } // ser mobilen inte TV:n finns det inget att skjuta på
-    this.skottAt = t; buzz(35); sfx('throw'); this.send('a', { v: this.pek.map((x) => Math.round(x)) }); if (this.kamplats) { this.kamplats.classList.remove('small'); void this.kamplats.offsetWidth; this.kamplats.classList.add('small'); }
+    const f = this.spar?.find((q) => q[0] >= t - 50)?.[1] || this.pek; /* trycket rubbar mobilen, så skottet går dit man siktade strax innan */ this.skottAt = t; buzz(35); sfx('throw'); this.send('a', { v: f.map((x) => Math.round(x)) }); if (this.kamplats) { this.kamplats.classList.remove('small'); void this.kamplats.offsetWidth; this.kamplats.classList.add('small'); }
   }
   // Dirigenten: mobilen mäter takten själv och skickar tiden mellan slagen. Den vibrerar inte vid varje slag, för det skulle störa mätningen
   takt(p) {

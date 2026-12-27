@@ -1,7 +1,7 @@
 // Skjutbanan: mobilens kamera är siktet. Mobilen räknar själv ut var på TV:n den pekar (public/js/sikte.js) och skickar platsen.
 // Finns bara när man spelar på en TV (meta.tv). Rutorna i TV:ns hörn är det kameran letar efter, så där får inget annat ritas.
 import { Game, R, rnd, clamp, pick, gauss } from './base.js';
-const TID = 45, PROV = 14, LADDA = 0.32, DELAT = 0.15; // sekunder: speltid, längsta tid att hitta TV:n, mellan två skott, och hur länge en träffad tavla räknas även för den som sköt nästan samtidigt
+const TID = 45, PROV = 14, LADDA = 0.32, DELAT = 0.15, HJALP = 26; // sekunder: speltid, längsta tid att hitta TV:n, mellan två skott, och hur länge en träffad tavla räknas även för den som sköt nästan samtidigt. HJALP: så nära räcker det att träffa. Kaninen måste man träffa mitt på
 const SORT = [{ r: 68, p: 1, d: [4, 6] }, { r: 60, p: 2, d: [4.5, 6.5], v: 105 }, { r: 50, p: 3, d: [2.4, 3.4] }, { r: 64, p: -2, d: [3, 4.5] }]; // burk, anka som åker, guldstjärna, kanin (skjut inte!)
 export default class Skjutbana extends Game {
   static meta = { id: 'skjutbana', name: 'Skjutbanan', rule: 'Sikta på TV:n genom mobilens kamera och tryck för att skjuta. Skjut inte kaninen! Flest poäng vinner.', cat: 'tajming', pad: 'sikta', min: 2, rot: 'bredd', level: 2, aktiv: true, kamera: true, tv: true };
@@ -17,7 +17,7 @@ export default class Skjutbana extends Game {
   skjut(i, x, y) {
     if (this.over || this.now < this.sist[i] + LADDA - 0.15) return; this.sist[i] = Math.max(this.now, this.sist[i] + LADDA); /* nätet kan hacka: ett skott får komma lite tidigt, men inte fler än LADDA tillåter i längden */ if (this.st !== 'spel') return this.ev('skott', { i, x: R(x), y: R(y), p: 0 });
     this.skott[i]++; const t = this.t - this.lag(i); let best = null, bd = 1;
-    for (const m of this.T) { if (m.by.includes(i) || t < m.t0 - 0.05) continue; const [mx, my] = this.plats(m, m.hit ? Math.min(t, m.hit) : t), d = Math.hypot(x - mx, y - my) / (m.r + 8); if (d < bd) { bd = d; best = m; } }
+    for (const m of this.T) { if (m.by.includes(i) || t < m.t0 - 0.05) continue; const [mx, my] = this.plats(m, m.hit ? Math.min(t, m.hit) : t), d = Math.hypot(x - mx, y - my) / (m.k === 3 ? m.r - 6 : m.r + HJALP); if (d < bd) { bd = d; best = m; } }
     const p = best ? SORT[best.k].p : 0; if (best) { best.hit ||= this.t; best.by.push(i); this.scores[i] += p; if (p > 0) this.traff[i]++; this.visa(i); } this.ev('skott', { i, x: R(x), y: R(y), p });
   }
   ny() {
@@ -26,7 +26,7 @@ export default class Skjutbana extends Game {
   }
   bot(i, sk) {
     const b = this.brain[i], a = this.a_[i]; if (this.st !== 'spel') { a.x = clamp(a.x + rnd(-30, 30), 300, 1300); a.y = clamp(a.y + rnd(-30, 30), 250, 780); return; }
-    let m = this.T.find((q) => q.id === b.id && !q.hit); if (!m) { const l = this.T.filter((q) => !q.hit && (q.k !== 3 || Math.random() < 0.06)); if (!l.length || this.t < b.t) return; m = pick(l); b.id = m.id; b.t = this.t + rnd(0.9, 2.3 - sk); b.e = [gauss(), gauss()].map((g) => g * (74 - sk * 45)); }
+    let m = this.T.find((q) => q.id === b.id && !q.hit); if (!m) { const l = this.T.filter((q) => !q.hit && (q.k !== 3 || Math.random() < 0.06)); if (!l.length || this.t < b.t) return; m = pick(l); b.id = m.id; b.t = this.t + rnd(0.9, 2.3 - sk); b.e = [gauss(), gauss()].map((g) => g * (94 - sk * 54)); }
     const [x, y] = this.plats(m, this.t), k = 0.22; a.x = R(a.x + (x + b.e[0] - a.x) * k); a.y = R(a.y + (y + b.e[1] - a.y) * k);
     if (this.t > b.t) { b.id = 0; b.t = this.t + rnd(0.35, 1.1 - sk * 0.4); this.skjut(i, x + b.e[0], y + b.e[1]); }
   }

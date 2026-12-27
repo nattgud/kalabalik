@@ -155,7 +155,7 @@ export class Sikte {
     let ok = []; for (const [p, m] of par) { const lika = par.filter(([a, b]) => Math.hypot(b.x - a.x - m.x + p.x, b.y - a.y - m.y + p.y) < l * 0.1); if (lika.length > ok.length) ok = lika; } this.antal = ok.length; if (ok.length < 2 || t - this.delvis > (this.akta ? 4000 : 1500)) return false;
     // Räkna alltid från när alla fyra syntes, så att små fel inte läggs ihop
     const q = vrid(this.bas, ok.map(([p, m]) => [this.bas[this.q.indexOf(p)], m]), ...this.mitt, this.f0); if (!q || q.fel > l * 0.05) return false;
-    const sk = ram(q, true), fas = this.borde(t); if (!sk || (sk > 1 && this.antal < 3 && fas >= 0 && fas !== ramar.fas)) return false; this.niva(sk, t, q); // fel fas: det är de två andra hörnen vi ser this.q = q; return true;
+    const sk = ram(q, true), fas = this.borde(t); if (!sk || (sk > 1 && this.antal < 3 && fas >= 0 && fas !== ramar.fas)) return false; this.niva(sk, t, q); /* fel fas: det är de två andra hörnen vi ser */ this.q = q; return true;
   }
   // Darrningen jämnas ut när handen är stilla. När den rör sig fort följer siktet med direkt
   ut(p, t) {
