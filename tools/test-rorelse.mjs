@@ -1,5 +1,10 @@
 // Låtsastelefoner med olika sensorer (Android, iPhone, långsam, brusig, utan gyro) spelar mot public/js/rorelse.js.
 // Samma rörelse ska ge samma resultat på alla.   node tools/test-rorelse.mjs
+import { spawn } from 'child_process';
+if (!process.argv[2]) { // en process per telefon
+  const r = await Promise.all([0, 1, 2, 3, 4, 5].map((i) => new Promise((k) => { let ut = ''; const c = spawn(process.execPath, [process.argv[1], i]); c.stdout.on('data', (d) => (ut += d)); c.stderr.on('data', (d) => (ut += d)); c.on('exit', (e) => k([e, ut])); }))); for (const [, u] of r) console.log(u.trim() + '\n');
+  const f = r.filter(([e]) => e).length; console.log(f ? `${f} telefoner med fel` : 'Alla låtsastelefoner klarade testet.'); process.exit(f ? 1 : 0);
+}
 let T = 0, ANG = 0; const L = {}; const real = globalThis.performance;
 Object.defineProperty(globalThis, 'performance', { value: { now: () => T }, configurable: true });
 Object.defineProperty(globalThis, 'navigator', { value: { maxTouchPoints: 5, userAgent: '' }, configurable: true, writable: true });
@@ -20,7 +25,7 @@ async function phone(o) {
   return { ...m, tick, dt, run: (ms, f, each) => { const t0 = T; while (T - t0 < ms) { const r = f((T - t0) / 1000); tick(r[0], r[1]); each?.(T); } } };
 }
 const flat = (x, y, b = 40) => { const r = 1 / 57.2958, B = (b + y) * r, X = x * r; return [-Math.sin(X), Math.cos(X) * Math.sin(B), Math.cos(X) * Math.cos(B)]; }; // höger kant ner x grader, närmaste kanten ner y grader, hållen b grader från plant
-for (const [name, o] of PHONES) {
+for (const [name, o] of [PHONES[+process.argv[2]]]) {
   console.log('\n' + name);
   { // lutning: samma utslag på alla, åt rätt håll, i alla tre skärmlägen
     const p = await phone(o), res = [];
@@ -80,5 +85,49 @@ for (const [name, o] of PHONES) {
     ok(!daligt.length, `Västern: ${Object.keys(hall).length} olika grepp blir redo och kan dra${daligt.length ? ': ' + [...new Set(daligt)].slice(0, 5).join('; ') : ''}`);
     const p = await phone(o), log = [], d = new p.Draw((w) => log.push(w)); p.run(7000, () => [flat(0, 0, 35)], (t) => d.step(t)); p.run(400, (t) => [flat(0, 0, 35 - Math.min(1, t / 0.35) * 123)], (t) => d.step(t)); p.run(1500, () => [flat(0, 0, -88)], (t) => d.step(t)); ok(!log.includes('drag') && log[log.length - 1] === 'in', `den som läser länge och sedan sänker armen tjuvstartar inte (${log})`);
   }
+  { // Kanoten: varje tag räknas exakt en gång, åt rätt håll, i alla grepp och med olika stora rörelser
+    const vrid = (u, a) => { const r = a / 57.2958; return [u[0] * Math.cos(r) - u[1] * Math.sin(r), u[0] * Math.sin(r) + u[1] * Math.cos(r), u[2]]; }, daligt = []; let n = 0;
+    for (const [namn, v, bs] of [['stående', 0, [5, 40, 88]], ['snett', 25, [40, 70]], ['på tvären', 90, [45, 85]], ['åt andra hållet', -90, [45, 85]], ['upp och ner', 180, [60]]]) for (const b of bs) for (const A of [16, 30, 48]) for (const per of [0.4, 0.55, 0.9]) {
+      const p = await phone(o), log = [], d = new p.Paddel((s) => log.push(s)), g = (x) => [vrid(flat(x + Math.sin(T / 90) * 0.7, Math.sin(T / 300) * 5, b), v), [Math.sin(T / 40) * 0.6, 0, 0]]; p.run(1300, () => g(0), (t) => d.step(t)); if (log.length) daligt.push(`${namn} ${b}°: tag i vila`);
+      const N = 12; p.run(N * per * 1000, (t) => g(Math.sin(t / per * Math.PI) * A), (t) => d.step(t)); p.run(400, () => g(0), (t) => d.step(t)); n += N; if (log.length !== N || log.some((s, i) => s !== (i % 2 ? -1 : 1))) daligt.push(`${namn} ${b}° ±${A} var ${per} s: ${log.length} tag, ${log.join('')}`);
+    }
+    ok(!daligt.length, `Kanoten: ${n} tag räknas en gång var och åt rätt håll${daligt.length ? `: ${daligt.length} fel, ` + daligt.slice(0, 5).join('; ') : ''}`);
+    const p = await phone(o), log = [], d = new p.Paddel((s) => log.push(s)); p.run(1300, () => [flat(0, 0)], (t) => d.step(t)); p.run(1500, (t) => [flat(Math.max(0, Math.sin(t / 0.25 * Math.PI)) * 25, 0)], (t) => d.step(t)); ok(log.length === 3 && log.every((s) => s === 1), `samma sida tre gånger räknas som tre tag (${log})`);
+    const q = await phone(o), l2 = [], e = new q.Paddel((s) => l2.push(s)); q.run(1300, () => [flat(-22, 0)], (t) => e.step(t)); q.run(9000, (t) => [flat(Math.sin(t / 0.5 * Math.PI) * 24, 0)], (t) => e.step(t)); const sl = l2.slice(-6); ok(sl.length === 6 && sl.every((s, i) => !i || s !== sl[i - 1]), `fel mitt från början rättar till sig (${l2.join(' ')})`);
+  }
+  { // Häll saften: lika mycket i glaset på alla mobiler och i alla grepp, åt vilket håll man än lutar
+    const vol = [], efter = []; let vila = 0; for (const b of [5, 40, 80]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const f of [1, 2, 3]) {
+      const p = await phone(o), h = new p.Hall(), darr = () => [Math.sin(T / 130) * 0.8, Math.cos(T / 170) * 0.8], g = (a) => { const [x, y] = darr(); return [flat(x + dx * a, y + dy * a, b)]; }; p.run(1200, () => g(0), (t) => h.step(t)); if (h.v > 0.002) vila++;
+      p.run(200, (t) => g(t / 0.2 * 32), (t) => h.step(t)); p.run(1200, () => g(32), (t) => h.step(t)); const v0 = h.v; p.run(150, (t) => g((1 - t / 0.15) * 32), (t) => h.step(t)); p.run(900, () => g(0), (t) => h.step(t)); vol.push(h.v); efter.push(h.v - v0); if (h.q) vila++; void f;
+    }
+    const lo = Math.min(...vol), hi = Math.max(...vol); ok(!vila && lo > 0.24 && hi < 0.33 && Math.max(...efter) < 0.05, `Saften: samma rörelse ger ${lo.toFixed(3)}–${hi.toFixed(3)} glas, ${Math.max(...efter).toFixed(3)} rinner efter att man rätat upp, droppar i vila: ${vila}`);
+  }
+  { // Bombröjaren: v = farten i bordet i m/s. Mätningen ska skilja mjukt från hårt, lika på alla telefoner, och säga till i tid
+    const kor = async (v, k, bord) => {
+      const p = await phone(o); let r = null, vid = 0; const l = new p.Landa((x, e) => { r = x; vid = T - e; }), step = (t) => l.step(t), dl = 40; p.run(700, (t) => [flat(Math.sin(t * 7), Math.cos(t * 5), dl), [Math.sin(t * 20) * 0.15, 0, 0]], step); if (r !== null) return { fel: 'i luften' };
+      p.run(700, (t) => [flat(0, 0, dl * (1 - t / 0.7)), [Math.sin(t * 9) * 0.5, 0, Math.cos(t * 7) * 0.5]], step); // vinkla ner mot bordet
+      const s0 = T, ac = 0.35, st = bord ? 0.03 : 0.012; // sänk: först fart nedåt, sedan stopp mot bordet under 12 ms (hårt) eller 30 ms (duk)
+      p.run(ac * 1000, () => [[0, 0, 1], [0, 0, -v / ac]], step); const land = T, dt = p.dt / 1000, n = Math.max(1, Math.round(st / dt)); for (let i = 0; i < n; i++) { p.tick([0, 0, 1], [0, 0, v / (n * dt)]); step(T); } p.run(900, () => [[0, 0, 1], [0, 0, 0]], step); void s0; void k; return { r, sen: vid - land };
+    };
+    const m = {}, sena = []; let fel = 0; for (const v of [0.05, 0.15, 0.3, 0.6, 1.01]) { m[v] = []; for (let k = 0; k < 14; k++) { const q = await kor(v, k, k % 2); if (q.fel || q.r === null) { fel++; continue; } m[v].push(q.r); sena.push(q.sen); } m[v].sort((a, b) => a - b); }
+    const med = (a) => a[a.length >> 1], vals = Object.values(m), txt = Object.entries(m).map(([v, a]) => `${v * 100}→${a[0]}–${a[a.length - 1]}`).join(', ');
+    ok(!fel && vals.every((a, i) => !i || med(a) > med(vals[i - 1])) && m[0.15].at(-1) < 45 && m[1.01].at(0) > 74 && m[0.3].at(-1) < 75, `Bomben: cm/s i bordet → mätt: ${txt}; ${fel} missade`); ok(Math.max(...sena) < (o.nogyro ? 320 : 260), `landningen räknas ${Math.round(Math.min(...sena))}–${Math.round(Math.max(...sena))} ms efter att den låg`);
+    const p = await phone(o); let r = null; const l = new p.Landa((x) => (r = x)); p.run(3000, () => [[0, 0, 1]], (t) => l.step(t)); ok(r === null, 'en mobil som ligger på bordet från början räknas inte'); let r2 = null; const q = await phone(o), l2 = new q.Landa((x) => (r2 = x)); q.run(4000, (t) => [flat(Math.sin(t * 7) * 0.8, Math.cos(t * 5) * 0.8, 50), [Math.sin(t * 50) * 0.2, 0, 0]], (t) => l2.step(t)); ok(r2 === null, 'en stilla hand räknas inte som landning');
+  }
+  { // Bowlingen: siktet ska bli det man siktade på, trots darr, tryckets knuff och en hård sving, och svingen lika stark på alla
+    const err = [], pil = [], kr = { lugn: [], vanlig: [], hård: [] }; let vila = 0;
+    for (const b of [10, 35, 60, 85]) for (const v of [0, 90, -90]) for (const mal of [-0.8, -0.35, 0, 0.12, 0.6]) for (const [namn, A, ms] of [['lugn', 50, 600], ['vanlig', 85, 420], ['hård', 120, 280]]) {
+      const vrid = (u) => { const r = v / 57.2958; return [u[0] * Math.cos(r) - u[1] * Math.sin(r), u[0] * Math.sin(r) + u[1] * Math.cos(r), u[2]]; }, p = await phone(o), k = new p.Kast(), f = Math.random() * 6, darr = (t) => [Math.sin(t * 9 + f) * 0.7 + Math.sin(t * 2.1 + f) * 0.8, Math.cos(t * 7) * 0.8], g = (x, y, a) => [vrid(flat(x, y, b)), a || [Math.sin(T / 17) * 0.2, 0, 0]], st = (t) => k.step(t);
+      p.run(900, (t) => { const [x, y] = darr(t); return g(x, y); }, st); p.run(1400, (t) => { const [x, y] = darr(t), q = Math.min(1, t / 0.5); return g(mal * 24 * q + x, y); }, st);
+      const vis = k.v; p.run(50, (t) => g(mal * 24 + t / 0.05 * 5, t / 0.05 * 4), st); const a = k.las(T); pil.push(Math.abs(a - vis)); if (!v || b >= 60) err.push(Math.abs(a - mal)); // ligger mobilen nästan platt går det inte att känna att den är vriden i handen. Då är det pilen man siktar efter
+      // trycket knuffar mobilen fem grader
+      p.run(ms, (t) => { const q = t * 1000 / ms; return g(mal * 24, -A * 0.35 * Math.sin(q * 3.14), [0, 0, Math.sin(q * 6.28) * 5]); }, st); p.run(ms * 0.8, (t) => { const q = t * 1000 / ms; return g(mal * 24 * (1 - q) + 8 * q, A * 0.65 * Math.sin(Math.min(1, q) * 1.57) * 1.02, [0, Math.sin(q * 3.14) * A / 6, Math.cos(q * 3.14) * 7]); }, st); kr[namn].push(k.kraft); k.slapp();
+      if (namn === 'lugn' && mal === 0) { const z = await phone(o), y = new z.Kast(); z.run(1500, (t) => [flat(...darr(t), b)], (t) => y.step(t)); y.las(T); z.run(500, (t) => [flat(...darr(t), b)], (t) => y.step(t)); if (y.grader > 12) vila++; }
+    }
+    err.sort((a, b) => a - b); pil.sort((a, b) => a - b); const p95 = err[Math.floor(err.length * 0.95)], med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+    ok(pil[pil.length - 1] < 0.07, `Bowlingen: ${pil.length} kast går dit pilen pekade när man tryckte, som mest ${(pil[pil.length - 1] * 24).toFixed(1)}° fel (mitten ${(med(pil) * 24).toFixed(1)}°)`);
+    ok(err[err.length - 1] < 0.105, `${err.length} av dem i vanliga grepp, utan att titta på pilen och med en hand som själv darrar 1,5°: ${(med(err) * 24).toFixed(1)}° fel i mitten, ${(p95 * 24).toFixed(1)}° för 95 %, som mest ${(err[err.length - 1] * 24).toFixed(1)}°`);
+    ok(Math.min(...kr.lugn) > 0.9 && Math.min(...kr.vanlig) > 0.95 && Math.min(...kr.hård) > 0.95 && !vila, `farten: lugn ${med(kr.lugn).toFixed(2)} (${Math.min(...kr.lugn).toFixed(2)}–${Math.max(...kr.lugn).toFixed(2)}), vanlig ${med(kr.vanlig).toFixed(2)} (minst ${Math.min(...kr.vanlig).toFixed(2)}), hård ${med(kr.hård).toFixed(2)}; stilla hand räknas inte som sving`);
+  }
 }
-void real; console.log(fails ? `\n${fails} fel` : '\nAlla låtsastelefoner klarade testet.'); process.exit(fails ? 1 : 0);
+void real; if (fails) console.log(`${fails} fel`); process.exit(fails ? 1 : 0);

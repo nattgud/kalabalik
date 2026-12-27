@@ -32,6 +32,13 @@ const M = {
   frys: ['rätt frysta %', (g) => [100 * (1 - g.bad / Math.max(1, g.tot))], (g) => { g.bad = (g.bad || 0) + g.events.filter((e) => e.k === 'ute' && e.sist === undefined).length; if (g.st === 'f' && g.was !== 'f') g.tot = (g.tot || 0) + g.aliveCount; g.was = g.st; }],
   vastern: ['bästa ms', (g) => g.best.filter((v) => v < 9999)],
   lindansaren: ['s i mål', (g) => g.b.map((b) => b.done || 85)],
+  kanoten: ['s i mål', (g) => g.b.map((b) => b.done || 85)],
+  bowling: ['käglor av 30', (g) => g.sum],
+  skjutbana: ['poäng', (g) => g.scores],
+  fargjakt: ['s per färg', (g) => g.sum.map((s) => s / 5)],
+  vampyr: ['s i mål', (g) => g.p.map((p, i) => (p.done ? 1e6 - g.scores[i] : 75))],
+  saft: ['% fel i snitt', (g) => g.fel.map((e) => e * 25)],
+  desarmera: ['smällar av 3', (g) => g.sm, (g) => { g.sm ||= g.seats.map(() => 0); for (const e of g.events) if (e.k === 'pang') g.sm[e.i]++; }],
   dirigenten: ['% fel i snitt', (g) => g.sum.map((v) => v / 4)],
 };
 console.log('spel'.padEnd(11), 'mått'.padEnd(17), SK.map((s) => ('skicklighet ' + s).padStart(16)).join(''));

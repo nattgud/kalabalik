@@ -1,4 +1,4 @@
-// Telefonens rörelsesensorer: lutning (Kulan, Servitören, Lindansaren), hur mycket mobilen rör sig (Frys!), när den dras (Vilda västern) och i vilken takt den slår (Dirigenten).
+// Telefonens rörelsesensorer: lutning (Kulan, Servitören, Lindansaren), hur mycket mobilen rör sig (Frys!), när den dras (Vilda västern) i vilken takt den slår (Dirigenten), paddeltag (Kanoten) och kast (Bowlingen).
 // Allt mäts i riktiga enheter (grader, m/s²) mot mobilens eget nolläge, så att ingen telefon är bättre än en annan.
 const O = window.DeviceOrientationEvent, M = window.DeviceMotionEvent, IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const KEY = 'kalabalik.tumme', FULL = 20, DEAD = 1.8; // grader: fullt utslag, och hur mycket man får darra utan att något händer
@@ -40,7 +40,7 @@ class Sensor {
     }
     if (l && l.x !== null && l.x !== undefined) v = Math.hypot(l.x, l.y, l.z); if (v === null) return;
     // Rörelsen som sex tal: framåt, åt sidan, uppåt och vridningen åt tre håll (Dirigenten). Saknas acceleration utan tyngdkraft räknas den fram
-    this.vec = [...(l && l.x !== null && l.x !== undefined ? [l.x, l.y, l.z] : a ? [a.x, a.y, a.z].map((x, i) => x - this.g[i]) : [0, 0, 0]).map((x) => x / 3), ...(r && r.alpha !== null && r.alpha !== undefined ? [r.alpha, r.beta, r.gamma].map((x) => x / 60) : [0, 0, 0])];
+    this.lin = !!(l && l.x !== null && l.x !== undefined); this.ra = a ? [a.x, a.y, a.z] : null; this.vec = [...(l && l.x !== null && l.x !== undefined ? [l.x, l.y, l.z] : a ? [a.x, a.y, a.z].map((x, i) => x - this.g[i]) : [0, 0, 0]).map((x) => x / 3), ...(r && r.alpha !== null && r.alpha !== undefined ? [r.alpha, r.beta, r.gamma].map((x) => x / 60) : [0, 0, 0])];
     const w = r && r.alpha !== null && r.alpha !== undefined ? Math.hypot(r.alpha, r.beta, r.gamma) : 0, raw = Math.max(v / ACC, w / VRID);
     this.moveAt = t; this.nu = Math.max(0, raw - this.floor); if (t < this.quiet) return; // mobilen vibrerar själv: räkna inte det
     this.idx += (raw - this.idx) * (1 - Math.exp(-dt / 0.05));
@@ -59,6 +59,8 @@ class Sensor {
   // Lutningen i skärmens riktningar (radianer). Höger kant ner = plus, närmaste kanten ner = plus.
   angles(u, { q, s } = { q: 0, s: 1 }) { let [x, y, z] = this.flat(u); if (q === 1) [x, y] = [-y, x]; else if (q === 3) [x, y] = [y, -x]; else if (q === 2) [x, y] = [-x, -y]; return [Math.atan2(-x, Math.hypot(y, z)) * s, Math.atan2(y, z)]; }
   flat(u) { const a = (window.screen.orientation?.angle ?? window.orientation ?? 0) / 57.2958, c = Math.cos(a), s = Math.sin(a), x = u[0] * c - u[1] * s, y = u[0] * s + u[1] * c; return [x, y, u[2]]; }
+  // Lutningen åt sidan i grader från nolläget
+  sida(zero) { if (!this.up) return 0; const g = this.grip(zero); return wrap(this.angles(this.up, g)[0] - this.angles(zero, g)[0]) * 57.2958; }
   // Samma utslag som en styrspak: 0 i nolläget, 1 vid FULL grader, aldrig mer
   stick(zero) {
     if (!this.up) return [0, 0]; const g = this.grip(zero), [a, b] = this.angles(this.up, g), [c, d] = this.angles(zero, g); let x = (a - c) * 57.2958, y = wrap(b - d) * 57.2958; const l = Math.hypot(x, y); if (l < DEAD) return [0, 0];
@@ -110,4 +112,64 @@ export function takt(s) {
 export function tryckTakt(t) {
   if (t.length < 4) return 0; const d = t.slice(1).map((x, i) => x - t[i]), M = [...d].sort((a, b) => a - b)[d.length >> 1]; const P = [[0, t[0]]]; let last = t[0], n = 0; for (const x of t.slice(1)) { if (x - last < M * 0.5) continue; n += Math.max(1, Math.round((x - last) / M)); last = x; P.push([n, x]); } // ett missat slag är två takter, ett dubbeltryck räknas inte
   if (P.length < 4) return 0; const a = P.reduce((s, p) => s + p[0], 0) / P.length, b = P.reduce((s, p) => s + p[1], 0) / P.length; return P.reduce((s, p) => s + (p[0] - a) * (p[1] - b), 0) / P.reduce((s, p) => s + (p[0] - a) ** 2, 0);
+}
+
+// Kanoten: ett paddeltag varje gång mobilen lutas åt en sida. say(1 = höger, -1 = vänster)
+// Bara att man passerar gränsen räknas, inte hur långt eller hårt man lutar. Då är ingen telefon och ingen arm bättre än någon annan.
+export class Paddel {
+  constructor(say) { this.say = say; this.zero = null; this.t0 = 0; this.arm = 0; this.o = 0; this.rad = 0; this.sida = 0; this.x = 0; this.lo = this.hi = 0; this.sen = 0; }
+  step(t) {
+    this.t0 ||= t; if (!this.zero) { if (sens.still || t - this.t0 > 1200) { this.zero = sens.mean(); this.sen = t; } return; }
+    const x = (this.x = sens.sida(this.zero) - this.o); this.lo = Math.min(this.lo, x); this.hi = Math.max(this.hi, x);
+    if (Math.abs(x) < 4) this.arm = 0; const s = x > 9 ? 1 : x < -9 ? -1 : 0;
+    if (s && s !== this.arm) {
+      this.arm = s; this.sen = t; this.rad = s === this.sida ? this.rad + 1 : 1; this.sida = s; this.say(s);
+      // Fem tag i rad åt samma håll: handen har nog bytt ställning. Flytta mitten dit rörelsen har sin mitt.
+      if (this.rad >= 5) { this.o += (this.lo + this.hi) / 2; this.rad = 0; } if (this.rad <= 1) { this.lo = Math.min(0, x); this.hi = Math.max(0, x); }
+    } else if (t - this.sen > 1500 && sens.still) { this.zero = sens.mean(); this.o = this.arm = this.rad = this.lo = this.hi = 0; this.sen = t; } // håller den stilla snett: då är det mitten
+  }
+}
+// Bowlingen: sikta lugnt genom att luta, lås siktet, svinga och släpp. Siktet tas från strax innan man tryckte, så att varken trycket eller svingen flyttar det.
+export class Kast {
+  constructor() { this.zero = null; this.t0 = 0; this.v = 0; this.at = 0; this.h = []; this.sv = null; }
+  step(t) {
+    this.t0 ||= t; if (this.sv) { if (sens.up) this.sv.push([t, sens.up]); while (this.sv.length > 2 && this.sv[0][0] < t - 1100) this.sv.shift(); return; }
+    if (!this.zero) { if (t - this.t0 > 250 && (sens.still || t - this.t0 > 1500)) { this.zero = sens.mean(); this.at = t; } return; }
+    const x = Math.max(-1, Math.min(1, sens.sida(this.zero) / SIKTE)); this.v += (x - this.v) * (1 - Math.exp(-(t - this.at) / 110)); this.at = t; this.h.push([t, this.v]); while (this.h[0][0] < t - 700) this.h.shift();
+  }
+  las(t) { const a = this.h.filter(([q]) => q > t - 330 && q < t - 70); this.v = a.length ? a.reduce((s, q) => s + q[1], 0) / a.length : this.v; this.sv = []; return this.v; }
+  // Hur många grader mobilen vridits som mest under svingen. Från 45 grader är det full fart: ingen behöver slå hårt, och alla telefoner ger samma fart.
+  get grader() { let m = 0; const a = this.sv || []; for (let i = 0; i < a.length; i += 2) for (let j = i + 1; j < a.length; j += 2) m = Math.max(m, turned(a[i][1], a[j][1])); return m; }
+  get kraft() { return Math.max(0, Math.min(1, (this.grader - 12) / 33)); }
+  slapp() { this.sv = null; this.h = []; this.at = now(); }
+}
+const SIKTE = 24; // graders lutning till siktets ytterkant
+
+// Häll saften: hur mycket mobilen lutar jämfört med hur den hölls från början bestämmer hur fort det rinner, åt vilket håll man än lutar.
+export const FLODE = 0.36; // glas i sekunden på full lutning (samma som i server/games/saft.js)
+export class Hall {
+  constructor() { this.zero = null; this.t0 = 0; this.t = 0; this.v = 0; this.q = 0; this.fas = 0; this.max = 0; }
+  // vill: 0–1 från knappen, annars läses lutningen
+  step(t, vill) {
+    this.t0 ||= t; const dt = Math.min(0.1, (t - (this.t || t)) / 1000); this.t = t; if (vill === undefined) { if (!this.zero) { if (sens.up && t - this.t0 > 150 && (sens.still || t - this.t0 > 1500)) this.zero = sens.mean(); return; } this.grad = turned(sens.up || this.zero, this.zero); vill = Math.max(0, Math.min(1, (this.grad - 12) / 36)); }
+    this.q += (vill - this.q) * (1 - Math.exp(-dt / 0.11)); if (this.q < 0.015) this.q = 0; this.max = Math.max(this.max, vill); this.fas += dt * 11; this.v = Math.min(1.1, this.v + this.q * FLODE * (1 + 0.28 * Math.sin(this.fas)) * dt); // det kluckar lite, precis som ur en riktig kanna
+  }
+}
+// Bombröjaren: hur fort gick mobilen när den nådde bordet? Vi mäter hur mycket farten ändras under 0,2 s runt landningen.
+// Det måttet blir samma på ett hårt bord och en mjuk soffa, och samma i alla mobiler, till skillnad från själva smällen som är för kort för sensorerna.
+export class Landa {
+  constructor(say) { this.say = say; this.h = []; this.s = [0, 0, 0]; this.uppe = false; this.still = 0; this.done = false; this.t = 0; this.t0 = 0; this.golv = 9; this.topp = 0; }
+  get platt() { return !!sens.up && Math.abs(sens.up[2]) > 0.955; } // inom 17 grader: kameran sticker ut på många mobiler
+  step(t) {
+    if (this.done || !sens.up || !sens.vec || sens.moveAt === this.tm) return; this.tm = sens.moveAt; this.t0 ||= t; const dt = Math.min(0.06, this.t ? (t - this.t) / 1000 : 0), ra = !sens.lin && sens.ra; let a = sens.vec.slice(0, 3).map((x) => x * 3); this.t = t; if (ra) { const k = 1 - Math.exp(-dt / 0.07); this.lp = (this.lp || ra).map((v, i) => v + (ra[i] - v) * k); a = ra.map((x, i) => x - this.lp[i]); } // utan gyro går tyngdkraften inte att räkna bort förrän vi vet hur mobilen ligger på bordet
+    this.s = this.s.map((v, i) => v + a[i] * dt); const kraft = Math.hypot(...a);
+    this.h.push([t, this.s, ra, dt]); while (this.h[0][0] < t - 1700) this.h.shift(); if (!this.platt || kraft > 2.5) this.uppe = this.uppe || t - this.t0 > 120; // den måste ha lyfts eller rört sig sedan start
+    if (!this.platt || kraft > 0.42) { this.still = 0; return; } this.still ||= t; if (!this.uppe || t - this.still < 480) return;
+    this.done = true; this.say(this.mat(this.still), t - this.still);
+  }
+  // Störst fartändring (cm/s) under 0,2 s, från en halv sekund före att mobilen låg still
+  mat(s) {
+    let m = 0, l = this.h.filter(([t]) => t > s - 520 && t < s + 160); const vila = this.h.filter(([t, , r]) => r && t > s + 150);
+    if (vila.length) { const g = [0, 1, 2].map((i) => vila.reduce((q, x) => q + x[2][i], 0) / vila.length), G = Math.hypot(...g); let v = 0; l = l.filter((x) => x[2]).map(([t, , r, dt]) => [t, [(v += ((r[0] * g[0] + r[1] * g[1] + r[2] * g[2]) / G - G) * dt)]]); } // bara rakt ner mot bordet: där stör lutningen nästan inte
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length && l[j][0] - l[i][0] <= 205; j++) m = Math.max(m, Math.hypot(...l[j][1].map((v, k) => v - l[i][1][k]))); return Math.max(1, Math.round(m * 100)); }
 }

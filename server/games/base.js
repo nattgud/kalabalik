@@ -277,3 +277,11 @@ export function makeTeams(seats, k) {
   idx.forEach((i, j) => { team[i] = j % k; });
   return team;
 }
+
+/** Samma regel på servern och i mobilen: vad som gäller efter att några spel slagits på eller av. */
+export function valjSpel(list, st, ids, med) {
+  const off = new Set(st.off), akt = list.filter((g) => g.aktiv).map((g) => g.id); if (!st.aktiva) for (const id of akt) off.add(id);
+  for (const id of ids) if (med) off.delete(id); else off.add(id);
+  const aktiva = akt.some((id) => !off.has(id)); if (!aktiva) for (const id of akt) off.delete(id); // alla avstängda = "Utan", och "Med" tar då tillbaka allihop
+  return { off: [...off], aktiva };
+}

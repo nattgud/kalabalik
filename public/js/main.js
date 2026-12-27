@@ -6,6 +6,9 @@ import { Stage, Demo, thumb } from './stage.js';
 import { Pads, padPicture } from './pads.js';
 import { buzzAll } from './buzz.js';
 import { sens } from './rorelse.js';
+import { kam, KOD } from './kamera.js';
+import { spellista } from './spellista.js';
+import { valjSpel } from '../sim/base.js';
 import { synk } from './synk.js';
 import { matTv, tvSynk, takt, harMik } from './synktv.js';
 import { buzz } from './buzz.js';
@@ -25,7 +28,7 @@ const call = (ev, d = {}) => new Promise((res) => sock.timeout(8000).emit(ev, d,
 const stage = new Stage($('#cv'), { maxPx: TV ? 1 : 2 });
 // Styr figuren direkt på den egna skärmen (predict.js)
 const pads = new Pads($('#pad'), (ev, d) => { if ((ev === 'b' || ev === 'a') && stage.S) { d.T = Math.round(stage.S.t * 1000); } if (ev === 'a' || ev === 'b') { const nu = performance.now(), e = nu - window.event?.timeStamp, sen = e > 0 && e < 250 ? e : 0; /* webbläsaren kan ha varit upptagen */ if (d.s === undefined && synk.ok) d.s = Math.round((synk.now() - (d.e || sen)) * 10) / 10; if (ev === 'a') d.u = Math.round(nu - sen - pads.nyss); } if ((ev === 'b' || ev === 'a') && stage.S) { if (ev === 'b') { d.q = pads.seq = (pads.seq || 0) + 1; stage.input({ q: d.q, d: d.d, icon: pads.p?.icon }); } } sock.emit(ev, d); }, () => { const m = me(); return !watching() && m ? `<img src="${faceURL(m.c, m.h)}" alt=""><b>${esc(m.name)}<small>Var är jag?</small></b>` : ''; });
-stage.steer = () => pads.axis[0]; pads.onSteer = (q) => { stage.input({ q, x: pads.axis[0], y: pads.axis[1] }); const m = stage.pre?.sent; if (m) { m.set(q, performance.now()); if (m.size > 60) m.delete(m.keys().next().value); } };
+stage.steer = () => pads.axis[0]; stage.sikt = () => (pads.p?.type === 'bowla' ? pads.sikt : pads.p?.type === 'halla' ? pads.hall?.v ?? null : null); pads.onPaddel = (s) => { if (stage.S) stage.g.paddel?.(stage.S, s); }; pads.onSteer = (q) => { stage.input({ q, x: pads.axis[0], y: pads.axis[1] }); const m = stage.pre?.sent; if (m) { m.set(q, performance.now()); if (m.size > 60) m.delete(m.keys().next().value); } };
 const player = (id) => app.room?.players.find((p) => p.id === id), me = () => player(app.me), isHost = () => !!app.me && app.room?.host === app.me;
 const watching = () => TV || !!app.scene?.watch;
 const screen_ = window.screen; // screen() är vår egen funktion för att byta skärm
@@ -47,7 +50,7 @@ async function enter(ev, extra = {}) {
   const r = await call(ev, { cid, name, c, h, view: store.get('view', 'near'), ...extra });
   if (!r.ok) { $('#m-err').textContent = r.error || 'Det gick inte.'; if (app.scr !== 'menu') menu(); return; }
   const fresh = app.me !== r.id; app.me = r.id; app.code = r.code; app.joined = true; document.body.classList.toggle('ishost', isHost()); $('#m-err').textContent = ''; $('#sheet').close?.();
-  const u = new URLSearchParams(location.search); u.set('room', r.code); history.replaceState(null, '', '?' + u); wake(); if (fresh && app.scene) onScene(app.scene); // vid återanslutning har skärmen redan ritats, och handkontrollen ska vara kvar
+  const u = new URLSearchParams(location.search); u.set('room', r.code); history.replaceState(null, '', '?' + u); wake(); sock.emit('kamera', { kod: kam.kod }); if (fresh && app.scene) onScene(app.scene); // vid återanslutning har skärmen redan ritats, och handkontrollen ska vara kvar
 }
 function menu(msg) { synkSlut(); app.me = 0; app.room = null; app.code = null; app.scene = null; app.joined = false; const u = new URLSearchParams(location.search); u.delete('room'); history.replaceState(null, '', location.pathname + (String(u) ? '?' + u : '')); screen('menu'); music(null); runDemo($('#menu-demo'), ['guld', 'sumo', 'farg', 'bomb'][Math.floor(Math.random() * 4)]); if (msg) $('#m-err').textContent = msg; }
 $('#m-name').value = store.get('name'); $('#m-name').oninput = () => { $('#m-err').textContent = ''; };
@@ -88,6 +91,7 @@ function onScene(s) {
   app.scene = s; document.body.classList.toggle('ctrl', !TV && !s.watch && !!app.room?.tv); if (!TV && !app.me) return;
   const snd = loud(); lat = app.room?.tv ? null : s.m;
   if (s.ph === 'lobby') { screen(TV ? 'tv' : 'lobby'); if (TV) tvLobby(); else lobby(); music(snd ? 'lobby' : null, lat); } else if (s.ph === 'vote') vote(s); else if (s.ph === 'intro') intro(s); else if (s.ph === 'play') play(s); else if (s.ph === 'result') result(s); else if (s.ph === 'final') final(s);
+  if (s.obs) $('#l-err').textContent = s.ph === 'lobby' ? s.obs : ''; $('#i-obs').hidden = !(s.obs && s.ph === 'intro'); $('#i-obs').textContent = s.obs || ''; document.body.classList.toggle('tvspel', TV && s.ph === 'play' && !!app.cat[s.id]?.tv);
   if (!TV) lockRot(); if (s.ph === 'lobby') checkVersion(); applyUpdate();
 }
 
@@ -96,15 +100,13 @@ const tag = (p) => `<div class="p${p.on ? '' : ' off'}${p.id === app.me ? ' me' 
 function lobby() {
   const r = app.room, m = me(); if (!r || !m) return; const st = r.settings;
   $('#l-code').textContent = r.code; $('#l-me').src = faceURL(m.c, m.h, 'happy'); $('#l-players').innerHTML = r.players.map(tag).join('');
-  const on = r.players.filter((p) => p.on || p.bot).length; $('#l-start').disabled = on < 2;
-  $('#l-wait').textContent = isHost() ? (on < 2 ? 'Bjud in någon, eller lägg till en bot.' : `${on} spelare är med.`) : `Väntar på att ${player(r.host)?.name || 'värden'} startar.`;
+  const on = r.players.filter((p) => p.on || p.bot).length; const valda = spel.antal(); $('#l-start').disabled = on < 2 || (!valda && app.list.length > 0);
+  $('#l-wait').textContent = isHost() ? (on < 2 ? 'Bjud in någon, eller lägg till en bot.' : !valda && app.list.length ? 'Välj minst ett minispel längre ner.' : `${on} spelare är med.`) : `Väntar på att ${player(r.host)?.name || 'värden'} startar.`;
   for (const b of $$('#l-rounds button')) b.classList.toggle('sel', +b.dataset.r === st.rounds); for (const b of $$('#l-mode button')) b.classList.toggle('sel', b.dataset.m === st.mode);
-  if (!$('#l-games').children.length && app.list.length) { $('#l-games').innerHTML = app.list.map((g) => `<div class="g" data-id="${g.id}"><button class="tog" aria-pressed="true"><img alt=""><b>${esc(g.name)}</b><small>${['', 'Lätt', 'Medel', 'Svårt'][g.level]}${g.team ? ' · lag' : ''}${g.min > 2 ? ` · minst ${g.min}` : ''}${g.aktiv ? ' · rörelse' : ''}</small></button><button class="one host" aria-label="Spela bara ${esc(g.name)}">▶</button></div>`).join(''); thumbs(); }
-  for (const e of $$('#l-games .g')) { const off = st.off.includes(e.dataset.id) || (!st.aktiva && !!app.cat[e.dataset.id]?.aktiv); e.classList.toggle('off', off); e.firstChild.setAttribute('aria-pressed', !off); }
+  spel.rita();
   tvBox(); sensBox();
 }
-async function thumbs() { for (const e of $$('#l-games .g')) { await new Promise((f) => setTimeout(f, 30)); const u = await thumb(e.dataset.id); if (u) e.querySelector('img').src = u; } }
-$('#l-games').onclick = async (e) => { const g = e.target.closest('.g'); if (!g || !isHost()) return; const id = g.dataset.id; if (e.target.closest('.one')) return begin(id); const s = new Set(app.room.settings.off), wake = app.cat[id].aktiv && !app.room.settings.aktiva; if (wake) { for (const x of app.list) if (x.aktiv) s.add(x.id); s.delete(id); } else if (s.has(id)) s.delete(id); else s.add(id); sock.emit('set', { off: [...s], ...(wake && { aktiva: true }) }); }; // rörelsespelen var avstängda: slå på bara det man tryckte på
+const spel = spellista({ list: () => app.list, st: () => app.room?.settings, hinder: () => app.room?.hinder || {}, host: isHost, spela: (id) => begin(id), bild: thumb, valj: (ids, med) => { Object.assign(app.room.settings, valjSpel(app.list, app.room.settings, ids, med)); lobby(); sock.emit('set', { spel: ids, med }); } }); // syns direkt, servern svarar strax
 $('#l-players').onclick = (e) => { const k = e.target.closest('[data-kick]'); if (!k) return; const p = player(+k.dataset.kick); if (p?.bot || confirm(`Ta bort ${p?.name} från rummet?`)) sock.emit('kick', { id: +k.dataset.kick }); };
 $('#l-rounds').onclick = (e) => e.target.dataset.r && sock.emit('set', { rounds: +e.target.dataset.r }); $('#l-mode').onclick = (e) => e.target.dataset.m && sock.emit('set', { mode: e.target.dataset.m });
 $('#l-bots').onclick = (e) => e.target.dataset.bot && sock.emit('bots', { n: +e.target.dataset.bot });
@@ -121,13 +123,18 @@ const aktivt = () => ['intro', 'play'].includes(app.scene?.ph) && !!app.cat[app.
 const sensText = () => (sens.thumb ? 'Du har valt att styra med knappar.' : sens.works ? 'Din mobil är redo.' : sens.denied ? 'Rörelse är avstängd här. Du får knappar i stället.' : sens.asks ? 'Din mobil behöver få lov att känna av rörelse.' : 'Den här enheten känner inte av rörelse. Du får knappar i stället.');
 function sensBox() {
   const st = app.room?.settings; if (!st || TV) return; for (const b of $$('#l-akt button')) b.classList.toggle('sel', !!b.dataset.a === st.aktiva);
-  $('#l-aktiv').hidden = !isHost() && !st.aktiva; $('#l-akt-t').textContent = st.aktiva ? `Sex spel där man lutar, skakar och svingar mobilen. ${sensText()}` : 'De sex spelen där man rör på mobilen är inte med.'; $('#l-sens').hidden = !st.aktiva || !sens.asks || sens.thumb; $('#l-sens').textContent = 'Tillåt rörelse';
+  $('#l-aktiv').hidden = !isHost() && !st.aktiva; $('#l-akt-t').textContent = st.aktiva ? `Spel där man lutar, skakar och svingar mobilen. ${sensText()}` : 'Spelen där man rör på mobilen är inte med.'; $('#l-kam-t').hidden = !st.aktiva; $('#l-kam').hidden = !st.aktiva || kam.spelar || ['dator', 'http', 'saknas'].includes(kam.kod); $('#l-kam-t').textContent = `Kameraspelen: ${kam.kod === 'ok' ? 'din kamera fungerar.' : kam.kod ? KOD[kam.kod] : 'mobilens kamera blir sikte. Bilden stannar i mobilen.'}`; $('#l-kam').textContent = kam.kod ? 'Försök igen' : 'Testa kameran'; $('#l-sens').hidden = !st.aktiva || !sens.asks || sens.thumb; $('#l-sens').textContent = 'Tillåt rörelse';
 }
-function introSens() { const e = $('#i-sens'); e.hidden = TV || !aktivt(); if (!e.hidden) e.textContent = sens.asks && !sens.thumb ? 'Tryck Redo och svara Tillåt, så känner mobilen av rörelse.' : sensText(); }
+function introSens() { const e = $('#i-sens'); e.hidden = TV || !aktivt(); if (!e.hidden) e.textContent = kamspel() && !kam.spelar ? (kam.kod ? KOD[kam.kod] : 'Tryck Redo och tillåt kameran. Bilden stannar i mobilen.') : kamspel() ? 'Din kamera är redo.' : sens.asks && !sens.thumb ? 'Tryck Redo och svara Tillåt, så känner mobilen av rörelse.' : sensText(); }
 $('#l-akt').onclick = (e) => { if (e.target.dataset.a !== undefined) sock.emit('set', { aktiva: !!e.target.dataset.a }); };
+// Kameran: på bara i kameraspelen. Servern får veta om den fungerar, så att spelen kan stängas av med en förklaring
+const kamspel = () => ['intro', 'play'].includes(app.scene?.ph) && !!app.cat[app.scene.id]?.kamera;
+kam.onkod = (kod) => { if (app.me) sock.emit('kamera', { kod }); if (app.scr === 'lobby') lobby(); else if (app.scr === 'intro') introSens(); };
+if (!TV) kam.kolla(); $('#l-kam').onclick = async () => { $('#l-kam').textContent = 'Startar …'; await kam.start(); setTimeout(() => { if (!kamspel()) kam.stop(); }, 600); sensBox(); };
 $('#l-sens').onclick = async () => { await sens.ask(); sensBox(); };
+$('#i-ready').addEventListener('click', () => { if (kamspel()) kam.start().then(introSens); });
 for (const q of ['#i-ready', '#pad']) $(q).addEventListener('click', () => { if (aktivt() && sens.asks && !sens.thumb) sens.ask().then(introSens); });
-if (!TV) setInterval(() => { const on = !!app.me && ((app.scr === 'lobby' && app.room?.settings.aktiva) || aktivt()); if (on) sens.start(); else sens.stop(); if (app.scr === 'lobby') sensBox(); else if (app.scr === 'intro') introSens(); }, 700); // sensorerna är bara på när de behövs
+if (!TV) setInterval(() => { const on = !!app.me && ((app.scr === 'lobby' && app.room?.settings.aktiva) || aktivt()); if (on) sens.start(); else sens.stop(); const k = !!app.me && kamspel(); if (k && (app.scene.ph === 'play' || kam.spelar || kam.lov === 'granted')) { if (!kam.kod || kam.spelar) kam.start(); } else if (!k && kam.vill && app.scr !== 'lobby') kam.stop(); if (app.scr === 'lobby') sensBox(); else if (app.scr === 'intro') introSens(); }, 700); // sensorerna är bara på när de behövs
 
 $('#l-notv').onclick = (e) => { if (e.target.dataset.tv !== undefined) sock.emit('set', { tv: !!e.target.dataset.tv }); };
 
@@ -167,7 +174,7 @@ function tvLobby() {
 
 // ---------- Matchen ----------
 const roundText = (s) => (s.rounds > 1 ? `Runda ${s.round} av ${s.rounds}${s.final ? ' · dubbla poäng!' : ''}` : 'Ett enda spel');
-function vote(s) { screen('vote'); music(loud() ? 'tank' : null, lat); $('#v-round').textContent = roundText(s); $('#v-opts').innerHTML = s.opts.map((id, i) => `<button data-i="${i}" ${TV ? 'disabled' : ''}><img alt=""><b>${esc(app.cat[id].name)}</b><small>${esc(app.cat[id].rule)}</small><span class="n"></span></button>`).join(''); s.opts.forEach(async (id, i) => { const u = await thumb(id), b = $$('#v-opts img')[i]; if (b && u) b.src = u; }); }
+function vote(s) { screen('vote'); music(loud() ? 'tank' : null, lat); $('#v-round').textContent = s.obs || roundText(s); $('#v-opts').innerHTML = s.opts.map((id, i) => `<button data-i="${i}" ${TV ? 'disabled' : ''}><img alt=""><b>${esc(app.cat[id].name)}</b><small>${esc(app.cat[id].rule)}</small><span class="n"></span></button>`).join(''); s.opts.forEach(async (id, i) => { const u = await thumb(id), b = $$('#v-opts img')[i]; if (b && u) b.src = u; }); }
 $('#v-opts').onclick = (e) => { const b = e.target.closest('button'); if (!b || TV) return; sock.emit('vote', { i: +b.dataset.i }); for (const x of $$('#v-opts button')) x.classList.toggle('sel', x === b); sfx('pop'); };
 
 function intro(s) {
@@ -264,5 +271,5 @@ if (TV) { unlock(); wake(); screen('tv'); }
 if (TV) setInterval(() => { if (sock.connected) sock.emit('seen', { T: app.scr === 'play' ? app.seen : 0 }); }, 300);
 document.fonts?.load('40px "Bagel Fat One"').catch(() => {}); document.fonts?.load('800 20px Figtree').catch(() => {});
 if (/^(localhost|127\.)/.test(location.hostname)) fetch('lan.json').then((r) => r.json()).then((d) => { if (d.host) { app.base = `http://${d.host}/`; if (TV) tvLobby(); else tvBox(); } }).catch(() => {});
-window.kalabalik = { app, stage, sock, synk }; // för felsökning
+window.kalabalik = { app, stage, sock, synk, pads, kam }; // för felsökning
 schedule();
