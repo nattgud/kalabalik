@@ -7,8 +7,8 @@ import { synk } from './synk.js';
 import { buzz } from './buzz.js';
 import { kopp } from './games/kopparna.js';
 import { sens, Dance, Draw, Paddel, Kast, Hall, Landa, takt, tryckTakt } from './rorelse.js';
-import { kam, KOD, FARG, Skugga } from './kamera.js';
-import { Sikte } from './sikte.js';
+import { kam, KOD, FARG, NOG, Skugga } from './kamera.js';
+import { Sikte, zoom } from './sikte.js';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const svg = (d) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ROR = ['luta', 'frys', 'dra', 'takt', 'paddla', 'bowla', 'halla', 'lagg', 'sikta', 'farga', 'skugga'], KAM = ['sikta', 'farga', 'skugga'], RESERV = { luta: 'stick', bowla: 'stick', paddla: 'steer', sikta: 'stick' }; // rörelsespelen, och vad de blir utan sensorer (annars en knapp)
@@ -141,7 +141,7 @@ export class Pads {
   }
   lagd(v, e) { this.landa = null; this.hojd = 0; this.send('a', { v, e: Math.round(e) }); this.tip.textContent = 'Den ligger!'; this.sub.textContent = 'Rör den inte …'; }
   // ---------- Kameraspelen ----------
-  kamvy(p) { const d = el('div', 'kamvy ' + p.type); this.kamplats = d; if (kam.video && kam.strom) { d.append(kam.video); kam.video.play().catch(() => {}); } this.root.append(d); this.kod_ = kam.kod; return d; }
+  kamvy(p) { const d = el('div', 'kamvy ' + p.type); this.kamplats = d; this.zoom = 1; if (kam.video) kam.video.style.transform = ''; if (kam.video && kam.strom) { d.append(kam.video); kam.video.play().catch(() => {}); } this.root.append(d); this.kod_ = kam.kod; return d; }
   sikta(p) {
     this.sikte = new Sikte(kam.las); this.pek = [800, 450]; this.sagt = ''; this.pekAt = this.skottAt = 0; this.sag = -9e9; if (!this.mode) { this.stick({ btn: 'Skjut', icon: 'mal', hint: ' ' }); this.tip = this.root.querySelector('.hint'); this.kamText(); return; }
     const d = this.kamvy(p); d.append(el('i', 'sikte'), (this.tip = el('b', 'kamtip', '')), (this.sub = el('b', 'kampo', ''))); d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Skjut'); this.bind(d, () => this.press(true), null, () => this.press(false)); this.updMove(p);
@@ -164,10 +164,13 @@ export class Pads {
     if (p.type === 'sikta') {
       const u = sens.up && sens.flat(sens.up), platt = !u || Math.hypot(u[0], u[1]) < 0.45; if (!platt) this.varv = Math.abs(u[0]) > Math.abs(u[1]) * 1.2 ? (u[0] < 0 ? 1 : 3) : Math.abs(u[1]) > Math.abs(u[0]) * 1.2 ? (u[1] < 0 ? 2 : 0) : this.varv || 0;
       let vr = this.varv || 0; this.setts ||= t; const borta = t - this.setts; if (vr % 2) { if (borta > 900) this.rak = Math.floor(borta / 450) % 2 === 0; if (this.rak) vr = 0; } // säger mobilen att bilden ligger på sidan fast den är rättvänd? Prova båda tills TV:n hittas
-      const v = this.sikte.step(kam.w, kam.h, t, vr), d = this.kamplats; if (v) { this.pek = v; this.setts = this.sag = t; } d.classList.toggle('last', !!v); this.tip.textContent = v ? (p.go ? '' : 'Bra! Du är redo.') : this.sikte.antal === 4 ? 'Håll kvar …' : this.sikte.antal > 1 ? 'Hela TV:n måste synas' : 'Rikta kameran mot hela TV:n'; this.peka(t, !v);
+      const v = this.sikte.step(kam.w, kam.h, t, vr), d = this.kamplats; if (v) { this.pek = v; this.setts = this.sag = t; } d.classList.toggle('last', !!v);
+      // Zooma in mjukt på TV:n. Tappas den zoomar bilden ut igen, så att den är lätt att hitta
+      const mal = v && this.sikte.q ? zoom(this.sikte.q, vr, kam.w, kam.h, d.clientWidth, d.clientHeight) : t - this.sag > 500 ? 1 : this.zoom, zt = Math.min(0.2, (t - (this.zoomT || t)) / 1000); this.zoomT = t; if (Math.abs(mal / this.zoom - 1) > 0.004) { this.zoom *= (mal / this.zoom) ** (1 - Math.exp(-zt * (mal > this.zoom ? 4 : 9))); kam.video.style.transform = `scale(${this.zoom.toFixed(3)})`; }
+      this.tip.textContent = v ? (p.go ? '' : 'Bra! Du är redo.') : this.sikte.antal === 4 ? 'Håll kvar …' : this.sikte.antal > 1 ? 'Hela TV:n måste synas' : 'Rikta kameran mot hela TV:n'; this.peka(t, !v);
     }
     if (p.type === 'farga') {
-      if (!p.go || this.hittat) return; const a = kam.mitt(), dt = Math.min(0.2, (t - (this.ringT || t)) / 1000); this.ringT = t; this.ring = Math.max(0, Math.min(1, this.ring + (a[p.f] > 0.55 ? dt / 0.45 : -dt / 0.3))); this.kamplats.style.setProperty('--r', this.ring.toFixed(2)); const b = a.indexOf(Math.max(...a)); this.sub.textContent = a[p.f] > 0.55 ? 'Håll kvar!' : a[b] > 0.4 ? `Det där är ${FARG[b].ser}` : 'Fyll ringen med färgen'; if (this.ring >= 1) { this.hittat = true; buzz(60); sfx('good'); this.send('a', { v: 1 }); }
+      if (!p.go || this.hittat) return; const [ratt, a] = kam.mitt(p.f), dt = Math.min(0.2, (t - (this.ringT || t)) / 1000); this.ringT = t; this.ring = Math.max(0, Math.min(1, this.ring + (ratt > NOG ? dt / 0.35 : -dt / 0.9))); this.kamplats.style.setProperty('--r', this.ring.toFixed(2)); const b = a.indexOf(Math.max(...a)); this.sub.textContent = ratt > NOG ? 'Håll kvar!' : b !== p.f && a[b] > 0.4 ? `Det där är ${FARG[b].ser}` : 'Fyll ringen med färgen'; if (this.ring >= 1) { this.hittat = true; buzz(60); sfx('good'); this.send('a', { v: 1 }); }
     }
     if (p.type === 'skugga') this.skuggan?.step(t, ...kam.ljus());
   }

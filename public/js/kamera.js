@@ -8,6 +8,14 @@ export function farg(r, g, b) {
   const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; if (M < 42 || d < 24) return -1; const s = d / M; let h = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360;
   if (h >= 347 || h < 13) return s > 0.58 ? 0 : h >= 335 && s > 0.28 && M > 120 ? 4 : -1; if (h >= 41 && h < 68) return s > 0.55 && M > 95 ? 1 : -1; if (h >= 78 && h < 168) return s > 0.27 ? 2 : -1; if (h >= 188 && h < 250) return s > 0.36 ? 3 : -1; if (h >= 256 && h < 347) return s > 0.27 ? 4 : -1; return -1;
 }
+// Duger bildpunkten som färgen f? Snällare än farg(): bleka, mörka och närliggande nyanser räknas, och turkost duger som både grönt och blått. Hud, trä och väggar duger aldrig
+export function duger(f, r, g, b) {
+  const M = Math.max(r, g, b), d = M - Math.min(r, g, b); if (M < 36 || d < 18) return false; const s = d / M; let h = M === r ? ((g - b) / d) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360;
+  if (f === 0) return (h >= 340 && s > 0.45) || (h < 13 && s > 0.5) || (h < 26 && s > 0.78); if (f === 1) return M > 75 && ((h >= 41 && h < 74 && s > (M < 150 ? 0.46 : 0.36)) || (h >= 30 && h < 41 && s > 0.76));
+  if (f === 2) return (h >= 78 && h < 190 && s > 0.19) || (h >= 60 && h < 78 && s > 0.35 && M < 190); if (f === 3) return h >= 166 && h < 258 && s > 0.2; return (h >= 242 && h < 346 && s > 0.14) || ((h >= 346 || h < 7) && s > 0.2 && s < 0.6 && M > 110);
+}
+export const NOG = 0.3; // så stor del av ringen räcker
+export function andel(d, f) { let n = 0; for (let i = 0; i < d.length; i += 4) if (duger(f, d[i], d[i + 1], d[i + 2])) n++; return n / (d.length / 4); }
 // Hur stor del av bildpunkterna (r, g, b, a, r, g, b, a …) som har varje färg
 export function andelar(d) { const n = [0, 0, 0, 0, 0]; for (let i = 0; i < d.length; i += 4) { const f = farg(d[i], d[i + 1], d[i + 2]); if (f >= 0) n[f]++; } return n.map((x) => x / (d.length / 4)); }
 
@@ -65,7 +73,8 @@ class Kamera {
   // Gråskala av en del av bilden, till siktet
   las = (sx, sy, sw, sh, w, h) => { const d = this.ta('s', sx, sy, sw, sh, w, h), g = new Uint8Array(w * h); for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8; return g; };
   ljus() { const d = this.ta('l', 0, 0, this.w, this.h, 24, 18); let s = 0, k = 0; const n = d.length / 4; for (let i = 0; i < d.length; i += 4) { const v = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; s += v; k += v * v; } s /= n; return [s, Math.sqrt(Math.max(0, k / n - s * s))]; }
-  mitt() { const a = Math.min(this.w, this.h) * 0.22; return andelar(this.ta('m', (this.w - a) / 2, (this.h - a) / 2, a, a, 20, 20)); }
+  // Mitten av bilden: hur mycket som duger som färgen f, och hur mycket det finns av varje färg
+  mitt(f) { const a = Math.min(this.w, this.h) * 0.22, d = this.ta('m', (this.w - a) / 2, (this.h - a) / 2, a, a, 20, 20); return [andel(d, f), andelar(d)]; }
 }
 export const kam = new Kamera();
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden) { if (kam.strom) { kam.stang(); } } else if (kam.vill) kam.start(); });

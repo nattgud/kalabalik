@@ -77,6 +77,11 @@ export function vrid(bas, P, cx, cy, f) {
   }
   const till = (p) => { const [x, y, z] = mul(R, ray(p)); return z > 0.1 ? { x: x / z * f + cx, y: y / z * f + cy, s: p.s } : null; }, q = bas.map(till); if (q.some((p) => !p)) return null; q.fel = Math.max(...P.map(([p, m]) => { const n = till(p); return n ? Math.hypot(n.x - m.x, n.y - m.y) : 9e9; })); return q;
 }
+// Hur mycket ska bilden på mobilen förstoras? Så att TV:n blir en och en halv gång så bred som skärmen, vilken storlek och vilket avstånd den än har.
+// q = hörnens plats, varv = kvartsvarv, W × H = kamerans bild, w × h = ytan på mobilen (bilden fyller den). Bara det man ser förstoras: siktet räknar alltid på hela bilden
+export function zoom(q, varv, W, H, w, h) {
+  const [a, b, c, d] = q, tv = (Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(c.x - d.x, c.y - d.y)) / 2 * 1600 / BREDD * Math.max(w / W, h / H); return Math.max(1, Math.min(6, 1.5 * (varv % 2 ? h : w) / tv));
+}
 // las(sx, sy, sw, sh, w, h) ger gråskalan för en del av kamerans bild, nedskalad till w × h
 export class Sikte {
   constructor(las) { this.las = las; this.q = null; this.v = null; this.at = -9e9; this.nr = this.grov = 0; this.delvis = 0; this.antal = 0; this.akta = false; this.fas = -1; this.byten = this.bytt = this.ryck = this.klocka = 0; } // akta: vi har sett strecken byta, alltså är det spelets TV och inget annat
@@ -103,13 +108,18 @@ export class Sikte {
   niva(n, t, q) {
     // Följ hörnen bild för bild, även när strecken är svåra att se just då
     if (t - this.sistT > 300 || !this.samma(q)) this.kedja = false; this.sist = q; this.sistT = t; if (n < 1.5) return; const helt = n === 2 && this.helt, d = (t - this.bytt) / 1000 / BYTE, takt = Math.round(d) % 2 === 1 && Math.abs(d - Math.round(d)) < 0.3, nyss = t - this.saker < 150, samma = this.kedja; this.kedja = true; this.saker = t; this.helt = n === 2; // udda antal byten sedan sist. En trög TV får släpa en del
+    if (!this.akta) return this.prova(n, t, samma);
     if (this.fas >= 0 && this.fas !== ramar.fas) { if (!this.tva && samma) { this.tva = true; return; } } this.tva = false; // en enda brusig bild räknas inte som ett byte, det ska synas två gånger i rad
     if (this.fas >= 0 && this.fas !== ramar.fas) { if (nyss) { this.klocka = t; this.kfas = ramar.fas; } else { const b = this.borde(t); if (b >= 0 && b !== ramar.fas) this.klocka = 0; } } // såg vi själva bytet vet vi TV:ns takt på pricken
-    if (this.fas < 0 || (!this.akta && !samma)) { this.bytt = t; this.helt = false; this.byten = 0; this.forst = true; }
-    else if (this.fas !== ramar.fas) {
-      if (helt) { this.byten = 2; this.ryck = 0; } else if (this.forst) this.byten = 1; else if (takt) { this.byten++; this.ryck = 0; } else if (!this.akta || ++this.ryck > 1) this.byten = this.ryck = 0; // redan godkänd: en miss är tillåten
-      this.akta = this.byten > 1; this.bytt = t; this.forst = false;
-    } else if (t - this.bytt > 3000) { this.akta = false; this.byten = 0; } this.fas = ramar.fas;
+    if (this.fas !== ramar.fas) { if (helt || takt) this.ryck = 0; else if (++this.ryck > 1) { this.akta = false; this.fas = -1; this.ryck = 0; return; } this.bytt = t; } // en miss i takten är tillåten
+    else if (t - this.bytt > 3000) { this.akta = false; this.fas = -1; return; } this.fas = ramar.fas;
+  }
+  // Inte godkänd än. Strecken måste stå stilla ett tag, byta, och stå stilla igen, i samma fyra hörn hela tiden. Fladdrar de är det brus i något annat, och då börjar vi om
+  prova(n, t, samma) {
+    const f = ramar.fas, hel = n === 2 ? 1 : 0; if (this.fas < 0 || !samma || (f !== this.fas && this.lopp < 4)) { this.fas = f; this.lopp = 1; this.hela = hel; this.vant = null; this.byten = 0; return; }
+    if (f !== this.fas) { const d = (t - this.bytt) / 1000 / BYTE; this.vant = { t, hela: this.hela, takt: Math.round(d) % 2 === 1 && Math.abs(d - Math.round(d)) < 0.3 }; this.fas = f; this.lopp = 1; this.hela = hel; return; }
+    this.lopp++; this.hela += hel; const v = this.vant; if (!v || this.lopp < 4) return; this.vant = null;
+    this.byten = v.hela > 2 && this.hela > 2 ? 2 : this.byten && v.takt ? this.byten + 1 : 1; this.bytt = this.klocka = v.t; this.kfas = f; this.akta = this.byten > 1; this.ryck = 0; this.tva = false;
   }
   // Vilken fas borde det vara nu? -1 = vet inte säkert, till exempel nära ett byte
   borde(t) { const u = (t - this.klocka) / 1000 / BYTE; return !this.klocka || u % 1 < 0.3 || u % 1 > 0.75 ? -1 : (this.kfas + Math.floor(u)) % 2; }

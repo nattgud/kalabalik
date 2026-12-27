@@ -1,5 +1,5 @@
 // Kameraspelens räkning: färger i olika ljus, och om kameran är täckt i olika rum. Plus att spelen stängs av när de inte går att spela.   node tools/test-kamera.mjs
-import { andelar, Skugga, KOD } from '../public/js/kamera.js';
+import { andelar, andel, NOG, Skugga, KOD } from '../public/js/kamera.js';
 let fel = 0; const ok = (v, t) => { console.log(v ? 'ok ' : 'FEL', t); if (!v) fel++; }, N = ['röd', 'gul', 'grön', 'blå', 'rosa'], bruset = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.2;
 // En yta med färgen [r,g,b] i ett visst ljus (styrka, färgton) med brus och skuggning, 20×20 punkter
 const yta = (c, styrka, ton, brus = 9) => { const d = new Uint8ClampedArray(1600); for (let i = 0; i < 400; i++) { const s = styrka * (0.82 + 0.36 * ((i % 20) / 20)); for (let k = 0; k < 3; k++) d[i * 4 + k] = c[k] * s * ton[k] + bruset() * brus; d[i * 4 + 3] = 255; } return d; };
@@ -11,6 +11,16 @@ let miss = [], falsk = [], n = 0; for (const [ln, ton] of LJUS) for (const st of
   for (const [namn, c] of INTE) { const a = andelar(yta(c, st, ton)); a.forEach((x, k) => { if (x > 0.55) falsk.push(`${namn} blev ${N[k]} (${ln}, ${st})`); }); }
 }
 ok(miss.length <= n * 0.08, `färger: ${n - miss.length} av ${n} saker känns igen${miss.length ? '. Missar: ' + miss.join('; ') : ''}`); ok(!falsk.length, `ingen hud, vägg eller möbel räknas som en färg${falsk.length ? ': ' + falsk.join('; ') : ''}`);
+// Färgjakten är snäll: samma saker ska duga även när de är bleka, mörka eller bara fyller en del av ringen, men hud, möbler och helt andra färger får aldrig duga
+{
+  const GRANNE = { röd: ['rosa'], gul: ['grön'], grön: ['gul', 'blå'], blå: ['grön', 'rosa'], rosa: ['röd', 'blå'] }, EXTRA = { röd: [['vinröd', [120, 30, 40]], ['orangeröd', [226, 84, 30]]], gul: [['blekgul', [236, 216, 120]], ['senap', [200, 150, 34]]], grön: [['mossa', [84, 96, 56]], ['mint', [150, 210, 175]], ['turkos', [40, 170, 165]]], blå: [['urtvättade jeans', [110, 134, 168]], ['marin', [30, 42, 84]], ['turkos', [40, 165, 175]]], rosa: [['blekrosa', [236, 180, 205]], ['lavendel', [170, 150, 210]], ['aubergine', [84, 40, 88]]] };
+  const miss = [], falsk = [], delvis = (d) => { for (let i = 0; i < 400; i++) if (i % 20 >= 9) for (let k = 0; k < 3; k++) d[i * 4 + k] = 205 + bruset() * 9; return d; }; let n = 0;
+  for (const [ln, ton] of LJUS) for (const st of [0.55, 0.8, 1.02]) {
+    for (const f in SAK) for (const [namn, c] of [...SAK[f], ...EXTRA[f]]) { n++; const i = N.indexOf(f); if (andel(delvis(yta(c, st, ton)), i) <= NOG) miss.push(`${namn} (${ln}, ${st})`); N.forEach((g, k) => { if (k !== i && !GRANNE[f].includes(g) && andel(yta(c, st, ton), k) > NOG) falsk.push(`${namn} dög som ${g} (${ln}, ${st})`); }); }
+    for (const [namn, c] of INTE) N.forEach((g, k) => { const a = andel(yta(c, st, ton), k); if (a > NOG * 0.7) falsk.push(`${namn} dög som ${g} ${a.toFixed(2)} (${ln}, ${st})`); });
+  }
+  ok(miss.length <= n * 0.05, `snäll bedömning: ${n - miss.length} av ${n} saker duger när de fyller knappt halva ringen${miss.length ? '. Missar: ' + miss.join('; ') : ''}`); ok(!falsk.length, `snäll bedömning: hud, möbler och andra färger duger inte${falsk.length ? ': ' + falsk.join('; ') : ''}`);
+}
 // Täckt kamera: rummets ljus, vad handen släpper igenom, och kameror som vrider upp ljuset när det blir mörkt
 let missT = 0, falskT = 0, tid = []; const daligt = []; for (const rum of [35, 60, 110, 170]) for (const hand of ['tät', 'glipa', 'uppvriden']) for (const hz of [30, 15]) for (let k = 0; k < 6; k++) {
   const log = []; let t = 1000; const s = new Skugga((on, e) => log.push([on, t - e, t])), dt = 1000 / hz, bild = (m, d) => { t += dt * (0.8 + Math.random() * 0.4); s.step(t, Math.max(1, m + bruset() * 2), Math.max(1, d + bruset() * 2)); }, kor = (ms, f) => { const t0 = t; while (t - t0 < ms) f((t - t0) / ms); };
