@@ -12,8 +12,8 @@ Ett partyspel i webbläsaren för 2–32 spelare. 53 korta minispel, från hinde
 ### Spel där mobilen är redskapet
 
 - **Rörelsespel** styrs genom att luta, skaka och svinga mobilen. I Häll saften är mobilen en kanna, i Bombröjaren läggs den ner så mjukt som möjligt.
-- **Kameraspel** använder mobilens kamera: Skjutbanan (sikta på TV:n), Färgjakten (hitta något i rätt färg) och Vampyren (göm dig för solen genom att täcka kameran). De kräver https och att spelaren tillåter kameran. Bilden behandlas i mobilen och skickas aldrig någonstans.
-- Skjutbanan finns bara när en TV är med. TV:n visar en vit ruta med ett svart streck i varje hörn, och av dem räknar mobilen ut vart man siktar. Strecken byter håll i lugn takt. Mobilen godkänner bara en TV där den har sett det hända, så tavlor och lampor i rummet ger inga träffar. Bilden på mobilen zoomas in av sig själv efter hur stor TV:n syns, alltså efter TV:ns storlek och avståndet.
+- **Kameraspel** använder mobilens kamera: Skjutbanan (sikta på TV:n), Färgjakten (hitta något i rätt färg) och Vampyren (göm dig för solen genom att täcka kameran). De kräver https och att spelaren tillåter kameran. Bilden behandlas i mobilen och skickas aldrig någonstans. Har mobilen flera kameror väljs huvudkameran, aldrig vidvinkeln, och spelaren kan byta med en knapp. Syns TV:n liten zoomar kameran själv in, om mobilen klarar det.
+- Skjutbanan finns bara när en TV är med. TV:n visar en vit ruta med ett svart streck i varje hörn, och av dem räknar mobilen ut vart man siktar. Strecken byter håll i lugn takt. Mobilen godkänner bara en TV där den har sett det hända, så tavlor och lampor i rummet ger inga träffar. Kamerabilden visas på mobilen tills TV:n är hittad och döljs sedan, så att man siktar med mobilen på TV:n. Tappas TV:n kommer bilden tillbaka.
 - Kan ett kameraspel inte spelas stängs det av automatiskt, och spellistan säger varför.
 - Alla rörelse- och kameraspel går att slå av i lobbyn.
 

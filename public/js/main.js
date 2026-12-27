@@ -123,18 +123,26 @@ const aktivt = () => ['intro', 'play'].includes(app.scene?.ph) && !!app.cat[app.
 const sensText = () => (sens.thumb ? 'Du har valt att styra med knappar.' : sens.works ? 'Din mobil är redo.' : sens.denied ? 'Rörelse är avstängd här. Du får knappar i stället.' : sens.asks ? 'Din mobil behöver få lov att känna av rörelse.' : 'Den här enheten känner inte av rörelse. Du får knappar i stället.');
 function sensBox() {
   const st = app.room?.settings; if (!st || TV) return; for (const b of $$('#l-akt button')) b.classList.toggle('sel', !!b.dataset.a === st.aktiva);
-  $('#l-aktiv').hidden = !isHost() && !st.aktiva; $('#l-akt-t').textContent = st.aktiva ? `Spel där man lutar, skakar och svingar mobilen. ${sensText()}` : 'Spelen där man rör på mobilen är inte med.'; $('#l-kam-t').hidden = !st.aktiva; $('#l-kam').hidden = !st.aktiva || kam.spelar || ['dator', 'http', 'saknas'].includes(kam.kod); $('#l-kam-t').textContent = `Kameraspelen: ${kam.kod === 'ok' ? 'din kamera fungerar.' : kam.kod ? KOD[kam.kod] : 'mobilens kamera blir sikte. Bilden stannar i mobilen.'}`; $('#l-kam').textContent = kam.kod ? 'Försök igen' : 'Testa kameran'; $('#l-sens').hidden = !st.aktiva || !sens.asks || sens.thumb; $('#l-sens').textContent = 'Tillåt rörelse';
+  $('#l-aktiv').hidden = !isHost() && !st.aktiva; $('#l-akt-t').textContent = st.aktiva ? `Spel där man lutar, skakar och svingar mobilen. ${sensText()}` : 'Spelen där man rör på mobilen är inte med.'; $('#l-kam-t').hidden = !st.aktiva; $('#l-kam').hidden = !st.aktiva || ['dator', 'http', 'saknas'].includes(kam.kod); $('#l-kam-t').textContent = `Kameraspelen: ${kam.kod === 'ok' ? 'din kamera fungerar.' : kam.kod ? KOD[kam.kod] : 'mobilens kamera blir sikte. Bilden stannar i mobilen.'}`; $('#l-kam').textContent = kam.spelar ? 'Visa kameran' : kam.kod ? 'Försök igen' : 'Testa kameran'; $('#l-sens').hidden = !st.aktiva || !sens.asks || sens.thumb; $('#l-sens').textContent = 'Tillåt rörelse';
 }
 function introSens() { const e = $('#i-sens'); e.hidden = TV || !aktivt(); if (!e.hidden) e.textContent = kamspel() && !kam.spelar ? (kam.kod ? KOD[kam.kod] : 'Tryck Redo och tillåt kameran. Bilden stannar i mobilen.') : kamspel() ? 'Din kamera är redo.' : sens.asks && !sens.thumb ? 'Tryck Redo och svara Tillåt, så känner mobilen av rörelse.' : sensText(); }
 $('#l-akt').onclick = (e) => { if (e.target.dataset.a !== undefined) sock.emit('set', { aktiva: !!e.target.dataset.a }); };
 // Kameran: på bara i kameraspelen. Servern får veta om den fungerar, så att spelen kan stängas av med en förklaring
 const kamspel = () => ['intro', 'play'].includes(app.scene?.ph) && !!app.cat[app.scene.id]?.kamera;
 kam.onkod = (kod) => { if (app.me) sock.emit('kamera', { kod }); if (app.scr === 'lobby') lobby(); else if (app.scr === 'intro') introSens(); };
-if (!TV) kam.kolla(); $('#l-kam').onclick = async () => { $('#l-kam').textContent = 'Startar …'; await kam.start(); setTimeout(() => { if (!kamspel()) kam.stop(); }, 600); sensBox(); };
+if (!TV) kam.kolla(); // Rutan i lobbyn där man ser vad kameran ser och kan välja en annan
+const kb = $('#kambox'); let kbyter = false;
+function kamRuta() {
+  if (kam.video && kam.video.parentNode !== $('#kb-bild')) { $('#kb-bild').replaceChildren(kam.video); kam.video.play().catch(() => {}); }
+  const l = kam.lista; $('#kb-t').textContent = kbyter ? 'Byter …' : l.length > 1 ? `${l[0].visa} brukar fungera bäst. Ser bilden konstig ut? Prova en annan.` : 'Så här ser din kamera. Bilden stannar i mobilen.'; $('#kb-val').hidden = l.length < 2;
+  $('#kb-val').replaceChildren(...l.map((d) => { const b = document.createElement('button'); b.className = 'btn sm' + (d.id === kam.id ? '' : ' alt'); b.textContent = d.visa; b.disabled = kbyter; b.setAttribute('aria-pressed', d.id === kam.id); b.onclick = async () => { if (kbyter || d.id === kam.id) return; kbyter = true; kamRuta(); await kam.byt(d.id); kbyter = false; kamRuta(); }; return b; }));
+}
+$('#l-kam').onclick = async () => { $('#l-kam').textContent = 'Startar …'; const ok = await kam.start(); sensBox(); if (!ok || app.scr !== 'lobby') { if (!kamspel()) kam.stop(); return; } kamRuta(); if (!kb.open) kb.showModal(); };
+$('#kb-klar').onclick = () => kb.close(); kb.addEventListener('close', () => { if (!kamspel()) kam.stop(); sensBox(); });
 $('#l-sens').onclick = async () => { await sens.ask(); sensBox(); };
 $('#i-ready').addEventListener('click', () => { if (kamspel()) kam.start().then(introSens); });
 for (const q of ['#i-ready', '#pad']) $(q).addEventListener('click', () => { if (aktivt() && sens.asks && !sens.thumb) sens.ask().then(introSens); });
-if (!TV) setInterval(() => { const on = !!app.me && ((app.scr === 'lobby' && app.room?.settings.aktiva) || aktivt()); if (on) sens.start(); else sens.stop(); const k = !!app.me && kamspel(); if (k && (app.scene.ph === 'play' || kam.spelar || kam.lov === 'granted')) { if (!kam.kod || kam.spelar) kam.start(); } else if (!k && kam.vill && app.scr !== 'lobby') kam.stop(); if (app.scr === 'lobby') sensBox(); else if (app.scr === 'intro') introSens(); }, 700); // sensorerna är bara på när de behövs
+if (!TV) setInterval(() => { if (kb.open && app.scr !== 'lobby') kb.close(); const on = !!app.me && ((app.scr === 'lobby' && app.room?.settings.aktiva) || aktivt()); if (on) sens.start(); else sens.stop(); const k = !!app.me && kamspel(); if (k && (app.scene.ph === 'play' || kam.spelar || kam.lov === 'granted')) { if (!kam.kod || kam.spelar) kam.start(); } else if (!k && kam.vill && app.scr !== 'lobby') kam.stop(); if (app.scr === 'lobby') sensBox(); else if (app.scr === 'intro') introSens(); }, 700); // sensorerna är bara på när de behövs
 
 $('#l-notv').onclick = (e) => { if (e.target.dataset.tv !== undefined) sock.emit('set', { tv: !!e.target.dataset.tv }); };
 

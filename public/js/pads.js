@@ -8,7 +8,7 @@ import { buzz } from './buzz.js';
 import { kopp } from './games/kopparna.js';
 import { sens, Dance, Draw, Paddel, Kast, Hall, Landa, takt, tryckTakt } from './rorelse.js';
 import { kam, KOD, FARG, NOG, Skugga } from './kamera.js';
-import { Sikte, zoom } from './sikte.js';
+import { Sikte, BREDD } from './sikte.js';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const svg = (d) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ROR = ['luta', 'frys', 'dra', 'takt', 'paddla', 'bowla', 'halla', 'lagg', 'sikta', 'farga', 'skugga'], KAM = ['sikta', 'farga', 'skugga'], RESERV = { luta: 'stick', bowla: 'stick', paddla: 'steer', sikta: 'stick' }; // rörelsespelen, och vad de blir utan sensorer (annars en knapp)
@@ -141,9 +141,24 @@ export class Pads {
   }
   lagd(v, e) { this.landa = null; this.hojd = 0; this.send('a', { v, e: Math.round(e) }); this.tip.textContent = 'Den ligger!'; this.sub.textContent = 'Rör den inte …'; }
   // ---------- Kameraspelen ----------
-  kamvy(p) { const d = el('div', 'kamvy ' + p.type); this.kamplats = d; this.zoom = 1; if (kam.video) kam.video.style.transform = ''; if (kam.video && kam.strom) { d.append(kam.video); kam.video.play().catch(() => {}); } this.root.append(d); this.kod_ = kam.kod; return d; }
+  kamvy(p) { const d = el('div', 'kamvy ' + p.type); this.kamplats = d; this.bytknapp(d, p); if (kam.video && kam.strom) { d.append(kam.video); kam.video.play().catch(() => {}); } this.root.append(d); this.kod_ = kam.kod; return d; }
+  // Fler än en kamera på baksidan? Då kan spelaren byta, men bara innan det börjar eller när TV:n är borta, så att ingen råkar trycka
+  bytknapp(d, p) {
+    const b = (this.byt = el('button', 'btn alt sm bytkam', 'Byt kamera')); b.hidden = true; for (const e of ['pointerdown', 'pointerup', 'click']) b.addEventListener(e, (v) => v.stopPropagation());
+    b.addEventListener('click', async () => { if (b.disabled) return; buzz(); b.disabled = true; b.textContent = 'Byter …'; await kam.byt(); b.disabled = false; b.textContent = 'Byt kamera'; }); d.append(b);
+  }
+  visaByt(p, t) { const visa = this.byt.disabled || (kam.lista.length > 1 && (!p.go || (p.type === 'sikta' && t - Math.max(this.sag, this.nyKam || 0) > 2500))); if (this.byt.hidden === visa) this.byt.hidden = !visa; }
+  // Syns TV:n liten? Låt kameran själv zooma in, men aldrig mer än att hela TV:n får plats också när man siktar i kanten
+  narmare(t, v, vr) {
+    const s = this.sikte, W = vr % 2 ? kam.h : kam.w, H = vr % 2 ? kam.w : kam.h, b = s.bredd;
+    if (this.byte) { // bilden ändras en stund efter att vi bett om det
+      const y = this.byte; if (v && Math.abs(Math.log(b / (y.b * y.k))) < 0.15) { this.byte = null; s.brant = kam.brant; } else if (!v) { s.skala(y.ute ? 1 / y.k : y.k); y.ute = !y.ute; } else if (t - y.t > 1500) { this.byte = null; s.brant = kam.brant; } return;
+    }
+    if (!v) { this.stadig = 0; if (kam.z > 1 && t - this.sag > 1200) { kam.stall(1); s.brant = kam.brant; } return; } this.stadig ||= t; if (kam.zmax <= 1.2 || t - this.stadig < 1200 || t - (this.stallt || -9e9) < 2500 || s.antal < 4) return;
+    const fyll = Math.max(b * 1600 / BREDD / W, b * 900 / BREDD / H), z = Math.max(1, Math.min(kam.zmax, kam.z * 0.44 / fyll)), k = z / kam.z; if (k > 1.3 || (k < 0.75 && fyll > 0.6)) { this.byte = { t, k, b, ute: false }; this.stallt = t; kam.stall(z); }
+  }
   sikta(p) {
-    this.sikte = new Sikte(kam.las); this.pek = [800, 450]; this.sagt = ''; this.pekAt = this.skottAt = 0; this.sag = -9e9; if (!this.mode) { this.stick({ btn: 'Skjut', icon: 'mal', hint: ' ' }); this.tip = this.root.querySelector('.hint'); this.kamText(); return; }
+    this.sikte = new Sikte(kam.las); this.pek = [800, 450]; this.sagt = ''; this.pekAt = this.skottAt = 0; this.sag = -9e9; this.byte = null; this.stadig = this.last = 0; this.dold = false; this.nyKam = performance.now(); this.kamnr = kam.varv; if (kam.z > 1) kam.stall(1); this.sikte.brant = kam.brant; if (!this.mode) { this.stick({ btn: 'Skjut', icon: 'mal', hint: ' ' }); this.tip = this.root.querySelector('.hint'); this.kamText(); return; }
     const d = this.kamvy(p); d.append(el('i', 'sikte'), (this.tip = el('b', 'kamtip', '')), (this.sub = el('b', 'kampo', ''))); d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Skjut'); this.bind(d, () => this.press(true), null, () => this.press(false)); this.updMove(p);
   }
   farga(p) {
@@ -160,14 +175,16 @@ export class Pads {
   }
   // En ny bild från kameran
   kamera(t) {
-    const p = this.p; if (!p || !this.live || !KAM.includes(p.type)) return; if (this.kamplats?.isConnected && kam.video && !kam.video.isConnected) { this.kamplats.prepend(kam.video); kam.video.play().catch(() => {}); this.root.querySelector('.kamstart')?.remove(); } if (!this.mode) return;
+    const p = this.p; if (!p || !this.live || !KAM.includes(p.type)) return; if (this.kamplats?.isConnected && kam.video && !kam.video.isConnected) { this.kamplats.prepend(kam.video); kam.video.play().catch(() => {}); this.root.querySelector('.kamstart')?.remove(); } if (!this.mode) return; if (this.byt) this.visaByt(p, t);
     if (p.type === 'sikta') {
+      if (this.kamnr !== kam.varv) { this.kamnr = kam.varv; this.sikte = new Sikte(kam.las); this.sikte.brant = kam.brant; this.byte = null; this.last = 0; this.dold = false; this.sag = -9e9; this.nyKam = t; }
       const u = sens.up && sens.flat(sens.up), platt = !u || Math.hypot(u[0], u[1]) < 0.45; if (!platt) this.varv = Math.abs(u[0]) > Math.abs(u[1]) * 1.2 ? (u[0] < 0 ? 1 : 3) : Math.abs(u[1]) > Math.abs(u[0]) * 1.2 ? (u[1] < 0 ? 2 : 0) : this.varv || 0;
       let vr = this.varv || 0; this.setts ||= t; const borta = t - this.setts; if (vr % 2) { if (borta > 900) this.rak = Math.floor(borta / 450) % 2 === 0; if (this.rak) vr = 0; } // säger mobilen att bilden ligger på sidan fast den är rättvänd? Prova båda tills TV:n hittas
       const v = this.sikte.step(kam.w, kam.h, t, vr), d = this.kamplats; if (v) { this.pek = v; this.setts = this.sag = t; } d.classList.toggle('last', !!v);
-      // Zooma in mjukt på TV:n. Tappas den zoomar bilden ut igen, så att den är lätt att hitta
-      const mal = v && this.sikte.q ? zoom(this.sikte.q, vr, kam.w, kam.h, d.clientWidth, d.clientHeight) : t - this.sag > 500 ? 1 : this.zoom, zt = Math.min(0.2, (t - (this.zoomT || t)) / 1000); this.zoomT = t; if (Math.abs(mal / this.zoom - 1) > 0.004) { this.zoom *= (mal / this.zoom) ** (1 - Math.exp(-zt * (mal > this.zoom ? 4 : 9))); kam.video.style.transform = `scale(${this.zoom.toFixed(3)})`; }
-      this.tip.textContent = v ? (p.go ? '' : 'Bra! Du är redo.') : this.sikte.antal === 4 ? 'Håll kvar …' : this.sikte.antal > 1 ? 'Hela TV:n måste synas' : 'Rikta kameran mot hela TV:n'; this.peka(t, !v);
+      this.narmare(t, v, vr);
+      // Bilden visas bara tills TV:n är hittad. Sedan siktar man med mobilen på TV:n, och bilden kommer tillbaka om TV:n är borta en stund
+      if (v) { this.last ||= t; if (!this.dold && t - this.last > 350) { this.dold = true; buzz(30); } } else { if (t - this.sag > 250) this.last = 0; if (this.dold && t - this.sag > 900) this.dold = false; } d.classList.toggle('dold', this.dold);
+      this.tip.textContent = v ? (p.go || (this.dold && t - this.last > 3500) ? '' : 'Hittad! Sikta på TV:n') : this.sikte.antal === 4 ? 'Håll kvar …' : this.sikte.antal > 1 ? 'Hela TV:n måste synas' : 'Rikta kameran mot hela TV:n'; this.peka(t, !v);
     }
     if (p.type === 'farga') {
       if (!p.go || this.hittat) return; const [ratt, a] = kam.mitt(p.f), dt = Math.min(0.2, (t - (this.ringT || t)) / 1000); this.ringT = t; this.ring = Math.max(0, Math.min(1, this.ring + (ratt > NOG ? dt / 0.35 : -dt / 0.9))); this.kamplats.style.setProperty('--r', this.ring.toFixed(2)); const b = a.indexOf(Math.max(...a)); this.sub.textContent = ratt > NOG ? 'Håll kvar!' : b !== p.f && a[b] > 0.4 ? `Det där är ${FARG[b].ser}` : 'Fyll ringen med färgen'; if (this.ring >= 1) { this.hittat = true; buzz(60); sfx('good'); this.send('a', { v: 1 }); }

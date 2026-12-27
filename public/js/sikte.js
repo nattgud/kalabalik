@@ -3,7 +3,7 @@
 export const RUTA = { c: 100, s: 112, k: 100, a: 44, b: 80 }; // rutans mitt från kanten, dess sida och den svarta plattans halva sida, i spelets mått (1600 × 900). a × b: det svarta strecket i rutan
 // Strecket är stående i två hörn mittemot varandra och liggande i de andra två, och de byter med varandra i lugn takt. Inget annat i ett rum gör så
 export const BYTE = 0.8, streck = (i, t = 0) => ((i + Math.floor(t / BYTE)) % 2 ? [RUTA.b, RUTA.a] : [RUTA.a, RUTA.b]);
-const HORN = [[RUTA.c, RUTA.c], [1600 - RUTA.c, RUTA.c], [1600 - RUTA.c, 900 - RUTA.c], [RUTA.c, 900 - RUTA.c]], BREDD = 1600 - 2 * RUTA.c, HOJD = 900 - 2 * RUTA.c;
+export const BREDD = 1600 - 2 * RUTA.c; const HORN = [[RUTA.c, RUTA.c], [1600 - RUTA.c, RUTA.c], [1600 - RUTA.c, 900 - RUTA.c], [RUTA.c, 900 - RUTA.c]], HOJD = 900 - 2 * RUTA.c;
 
 // Ljusa fläckar som är lagom stora och ungefär kvadratiska. g = gråskala, w × h
 let I = null, B = null, Q = null;
@@ -77,17 +77,15 @@ export function vrid(bas, P, cx, cy, f) {
   }
   const till = (p) => { const [x, y, z] = mul(R, ray(p)); return z > 0.1 ? { x: x / z * f + cx, y: y / z * f + cy, s: p.s } : null; }, q = bas.map(till); if (q.some((p) => !p)) return null; q.fel = Math.max(...P.map(([p, m]) => { const n = till(p); return n ? Math.hypot(n.x - m.x, n.y - m.y) : 9e9; })); return q;
 }
-// Hur mycket ska bilden på mobilen förstoras? Så att TV:n blir en och en halv gång så bred som skärmen, vilken storlek och vilket avstånd den än har.
-// q = hörnens plats, varv = kvartsvarv, W × H = kamerans bild, w × h = ytan på mobilen (bilden fyller den). Bara det man ser förstoras: siktet räknar alltid på hela bilden
-export function zoom(q, varv, W, H, w, h) {
-  const [a, b, c, d] = q, tv = (Math.hypot(b.x - a.x, b.y - a.y) + Math.hypot(c.x - d.x, c.y - d.y)) / 2 * 1600 / BREDD * Math.max(w / W, h / H); return Math.max(1, Math.min(6, 1.5 * (varv % 2 ? h : w) / tv));
-}
 // las(sx, sy, sw, sh, w, h) ger gråskalan för en del av kamerans bild, nedskalad till w × h
 export class Sikte {
-  constructor(las) { this.las = las; this.q = null; this.v = null; this.at = -9e9; this.nr = this.grov = 0; this.delvis = 0; this.antal = 0; this.akta = false; this.fas = -1; this.byten = this.bytt = this.ryck = this.klocka = 0; } // akta: vi har sett strecken byta, alltså är det spelets TV och inget annat
+  constructor(las) { this.las = las; this.q = null; this.v = null; this.at = -9e9; this.nr = this.grov = 0; this.delvis = 0; this.antal = 0; this.akta = false; this.fas = -1; this.byten = this.bytt = this.ryck = this.klocka = 0; this.brant = 1; } // akta: vi har sett strecken byta, alltså är det spelets TV och inget annat
   get ok() { return !!this.v; }
+  get bredd() { return this.q ? Math.hypot(this.q[1].x - this.q[0].x, this.q[1].y - this.q[0].y) : 0; } // TV:n i kamerans bildpunkter
+  // Kameran zoomade k gånger: allt vi följer flyttas ut från mitten
+  skala(k) { if (!this.q) return; const [mx, my] = this.mitt, f = (l) => l.map(({ x, y, s }) => ({ x: mx + (x - mx) * k, y: my + (y - my) * k, s: s * k })); this.sist = this.q = f(this.q); this.bas = f(this.bas || this.q); }
   step(W, H, t, varv = 0) { // varv: kvartsvarv moturs som bilden är vriden, när mobilen hålls liggande med låst rotation
-    this.mitt = fram({ x: W / 2, y: H / 2 }, varv); this.f0 = Math.max(W, H) * 0.8; // de flesta mobiler ser ungefär 60–70 grader på bredden
+    this.mitt = fram({ x: W / 2, y: H / 2 }, varv); this.f0 = Math.max(W, H) * 0.8 * this.brant; // de flesta mobiler ser ungefär 60–70 grader på bredden
     this.nr++; if (varv !== this.varv) { this.varv = varv; this.q = null; } if (t - this.sett > 1500 || (!this.akta && t - this.sett > 500)) { this.akta = false; this.fas = -1; this.byten = this.klocka = 0; } if (this.q && (t - this.sett > (this.akta ? 1500 : 500) || t - this.saker > 1500)) { this.q = null; this.antal = 0; }
     // Vet vi ungefär var TV:n är tittar vi bara där, men skarpare. Tappade vi den nyss letar vi i hela bilden varannan gång, så att ett snabbt svep inte kostar något
     const las = this.q && !(t - this.sett > 70 && (this.nr % 2 || t - this.sett > 200)) ? this.q : null; let K = [las], G = null, ny = false, q = null, b = null;
