@@ -1,6 +1,6 @@
 # Kalabalik
 
-Ett partyspel i webbläsaren för 2–32 spelare. 56 korta minispel, från hinderbana och sumo till knasiga frågor. Alla går att förstå på några sekunder.
+Ett partyspel i webbläsaren för 2–32 spelare. 55 korta minispel, från hinderbana och sumo till knasiga frågor. Alla går att förstå på några sekunder.
 
 ## Spela
 
@@ -11,7 +11,7 @@ Ett partyspel i webbläsaren för 2–32 spelare. 56 korta minispel, från hinde
 
 ### Spel där mobilen är redskapet
 
-- **Rörelsespel** styrs genom att luta, skaka och svinga mobilen. I Häll saften är mobilen en kanna, i Bombröjaren läggs den ner så mjukt som möjligt.
+- **Rörelsespel** styrs genom att luta, skaka och svinga mobilen. I Häll saften är mobilen en kanna.
 - **Kameraspel** använder mobilens kamera: Färgjakten (hitta något i rätt färg) och Vampyren (göm dig för solen genom att täcka kameran). De kräver https och att spelaren tillåter kameran. Bilden behandlas i mobilen och skickas aldrig någonstans. Har mobilen flera kameror väljs huvudkameran, inte vidvinkeln. I Färgjakten går det att tända mobilens lampa, om webbläsaren får styra den.
 - Kan ett kameraspel inte spelas stängs det av automatiskt, och spellistan säger varför.
 - Alla rörelse- och kameraspel går att slå av i lobbyn.

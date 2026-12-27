@@ -1,15 +1,23 @@
 // Roboten: lägg pilar i förväg. Roboten åker rakt fram tills något stoppar den, så man måste tänka ut hela vägen innan den startar.
 import { Stages, int, pick, rnd, shuffle } from './base.js';
-const C = 8, R = 5, RUNDOR = [[2, 25], [3, 32], [4, 40], [5, 50]], MAX = 8, SLOT = 0.75; // kortaste vägen och sekunder att tänka. Så många pilar får plats, och så lång tid tar varje i körningen
+const C = 8, R = 5, RUNDOR = [[3, 30], [4, 40], [5, 50], [6, 62]], MAX = 8, SLOT = 0.75; // kortaste vägen och sekunder att tänka. Så många pilar får plats, och så lång tid tar varje i körningen
 export const Z = 112, X0 = 352, Y0 = 112; // brädet på TV:n, samma i public/js/games/roboten.js
 const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0]; // upp, höger, ner, vänster
 /** Åk åt håll q tills något tar emot. Kör den över batteriet är den framme. */
 export function ak(m, k, q) { for (;;) { if (k === m.b) return k; const x = k % C + DX[q], y = Math.floor(k / C) + DY[q], n = y * C + x; if (x < 0 || y < 0 || x >= C || y >= R || m.bl.includes(n)) return k; k = n; } }
 /** Kortaste vägen från s till batteriet, som en lista med pilar, eller null. */
 export function losning(m) { const fran = new Map([[m.s, null]]), ko = [m.s]; for (const k of ko) { if (k === m.b) { const v = []; for (let p = fran.get(k); p; p = fran.get(p[0])) v.unshift(p[1]); return v; } for (let q = 0; q < 4; q++) { const n = ak(m, k, q); if (!fran.has(n)) { fran.set(n, [k, q]); ko.push(n); } } } return null; }
+// Hur många lika korta vägar finns det?
+function antal(m, langd) { let nu = new Map([[m.s, 1]]); for (let i = 0; i < langd; i++) { const n = new Map(); for (const [k, w] of nu) for (let q = 0; q < 4; q++) { const e = ak(m, k, q); if (e !== k) n.set(e, (n.get(e) || 0) + w); } nu = n; } return nu.get(m.b) || 0; }
+// Måste roboten någon gång åka bort från batteriet? Då räcker det inte att sikta dit man ska
+function omvag(m, l) { const a = (k) => Math.abs(k % C - m.b % C) + Math.abs(Math.floor(k / C) - Math.floor(m.b / C)); let k = m.s; return l.some((q) => { const n = ak(m, k, q), bort = a(n) > a(k); k = n; return bort; }); }
+/** En bana där kortaste vägen är så lång, har högst två varianter och kräver en omväg. */
 export function bana(langd) {
-  let bast = null;
-  for (let f = 0; f < 4000; f++) { const o = shuffle(Array.from({ length: C * R }, (_, k) => k)), m = { s: o[0], b: o[1], bl: o.slice(2, 2 + int(6, 10)) }, l = losning(m); if (!l || l.length > langd) continue; if (!bast || l.length > bast.losn.length) bast = { ...m, losn: l }; if (l.length === langd) break; }
+  let bast = null, hogst = -1;
+  for (let f = 0; f < 4000; f++) {
+    const o = shuffle(Array.from({ length: C * R }, (_, k) => k)), m = { s: o[0], b: o[1], bl: o.slice(2, 2 + int(7, 11)) }, l = losning(m); if (!l || l.length > langd || l.length * 3 + 2 <= hogst) continue;
+    const p = l.length * 3 + (antal(m, l.length) <= 2 ? 1 : 0) + (omvag(m, l) ? 1 : 0); if (p > hogst) { hogst = p; bast = { ...m, losn: l }; } if (p === langd * 3 + 2) break;
+  }
   return bast;
 }
 export default class Roboten extends Stages {
@@ -28,7 +36,7 @@ export default class Roboten extends Stages {
   }
   bot(i, sk) {
     if (this.st !== 'plan' || this.last[i] !== null || this.stT < this.plan[i]) return; const l = [...this.m.losn], svar = l.length; let v = l;
-    if (Math.random() > (0.5 + sk * 0.75) - (svar - 2) * 0.13) { v = l.slice(0, int(1, svar)); v[v.length - 1] = pick([0, 1, 2, 3]); if (Math.random() < 0.5) v.push(int(0, 3)); } // tänkte fel någonstans
+    if (Math.random() > (0.5 + sk * 0.75) - (svar - 3) * 0.13) { v = l.slice(0, int(1, svar)); v[v.length - 1] = pick([0, 1, 2, 3]); if (Math.random() < 0.5) v.push(int(0, 3)); } // tänkte fel någonstans
     this.answer(i, v, 1);
   }
   kor() {

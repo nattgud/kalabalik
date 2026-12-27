@@ -37,6 +37,6 @@ export default {
       const u = s * (0.5 + 0.35 * k), px = x + Math.cos(u) * s * r * 1.25, py = y + r * (0.55 - k * 1.1), qx = x - s * r * 0.85, qy = y - r * 0.35; c.globalAlpha = fade; c.lineCap = 'round'; c.beginPath(); c.moveTo(qx, qy); c.lineTo(px, py); c.strokeStyle = INK; c.lineWidth = r * 0.24; c.stroke(); c.strokeStyle = '#ffe9b8'; c.lineWidth = r * 0.11; c.stroke(); stamp(c, 'blad' + r, px, py, r * 0.7, r * 0.9, (z) => { z.beginPath(); z.ellipse(0, 0, r * 0.22, r * 0.36, 0, 0, 7); z.fillStyle = MUSTARD; z.fill(); z.strokeStyle = INK; z.lineWidth = 4; z.stroke(); }); c.globalAlpha = 1;
     }
     tags(c, S, list);
-    S.top(620, (c) => { box(c, 490, 6, 620, 68, 30, '#fff1d6', INK, 6); label(c, lead < 0 ? (S.me >= 0 && document.querySelector('#pad .steer') ? 'Tryck för att paddla dit pilen visar!' : 'Vicka för att paddla, luta för att svänga!') : `Först: ${S.seats[lead].name}`, 800, 42, lead < 0 ? 28 : 42, '#fff', S.px); });
+    S.top(620, (c) => { box(c, 490, 6, 620, 68, 30, '#fff1d6', INK, 6); label(c, lead < 0 ? (S.me >= 0 && document.querySelector('#pad .steer') ? 'Tryck på pilarna: varje tryck är ett tag!' : 'Vagga för fart. Luta mer för att svänga!') : `Först: ${S.seats[lead].name}`, 800, 42, lead < 0 ? 28 : 42, '#fff', S.px); });
   },
 };

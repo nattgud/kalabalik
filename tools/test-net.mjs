@@ -28,7 +28,7 @@ try {
   ok(!(await call(P[3], 'start')).ok, 'bara värden får starta');
   await wait(100); ok(host.room.players.length === 32 && host.room.tv === 1, '32 spelare och en TV'); ok(new Set(host.room.players.map((p) => p.c + ',' + p.h)).size === 32, 'alla ser olika ut');
   // Utan TV: alla mobiler visar spelet även om en TV är ansluten
-  host.emit('set', { tv: false }); await wait(80); ok(host.room.tv === 0 && P[5].scene.watch === true, 'utan TV ska alla se spelet'); host.emit('set', { tv: true }); await wait(80); ok(host.room.tv === 1 && P[5].scene.watch === false, 'med TV är mobilen handkontroll i lobbyn');
+  const tills = async (f) => { for (let k = 0; k < 40 && !f(); k++) await wait(50); }; host.emit('set', { tv: false }); await tills(() => host.room.tv === 0 && P[5].scene.watch === true); ok(host.room.tv === 0 && P[5].scene.watch === true, 'utan TV ska alla se spelet'); host.emit('set', { tv: true }); await tills(() => host.room.tv === 1 && P[5].scene.watch === false); ok(host.room.tv === 1 && P[5].scene.watch === false, 'med TV är mobilen handkontroll i lobbyn');
   for (const g of CATALOG.filter((_, i) => i % PARTS === PART - 1)) {
     ok((await call(host, 'start', { id: g.id })).ok, 'start ' + g.id); await wait(60); ok(tv.scene.ph === 'intro' && tv.scene.id === g.id, 'intro ' + g.id); tv.snaps = P[1].snaps = P[1].own = 0; tv.gap = 0; P.forEach((s) => s.emit('ready', {}));
     const t0 = Date.now(); let re = false;

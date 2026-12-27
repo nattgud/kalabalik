@@ -40,7 +40,7 @@ class Sensor {
     }
     if (l && l.x !== null && l.x !== undefined) v = Math.hypot(l.x, l.y, l.z); if (v === null) return;
     // Rörelsen som sex tal: framåt, åt sidan, uppåt och vridningen åt tre håll (Dirigenten). Saknas acceleration utan tyngdkraft räknas den fram
-    this.lin = !!(l && l.x !== null && l.x !== undefined); this.ra = a ? [a.x, a.y, a.z] : null; this.vec = [...(l && l.x !== null && l.x !== undefined ? [l.x, l.y, l.z] : a ? [a.x, a.y, a.z].map((x, i) => x - this.g[i]) : [0, 0, 0]).map((x) => x / 3), ...(r && r.alpha !== null && r.alpha !== undefined ? [r.alpha, r.beta, r.gamma].map((x) => x / 60) : [0, 0, 0])];
+    this.vec = [...(l && l.x !== null && l.x !== undefined ? [l.x, l.y, l.z] : a ? [a.x, a.y, a.z].map((x, i) => x - this.g[i]) : [0, 0, 0]).map((x) => x / 3), ...(r && r.alpha !== null && r.alpha !== undefined ? [r.alpha, r.beta, r.gamma].map((x) => x / 60) : [0, 0, 0])];
     const w = r && r.alpha !== null && r.alpha !== undefined ? Math.hypot(r.alpha, r.beta, r.gamma) : 0, raw = Math.max(v / ACC, w / VRID);
     this.moveAt = t; this.nu = Math.max(0, raw - this.floor); if (t < this.quiet) return; // mobilen vibrerar själv: räkna inte det
     this.idx += (raw - this.idx) * (1 - Math.exp(-dt / 0.05));
@@ -147,28 +147,12 @@ const SIKTE = 24; // graders lutning till siktets ytterkant
 // Häll saften: hur mycket mobilen lutar jämfört med hur den hölls från början bestämmer hur fort det rinner, åt vilket håll man än lutar.
 export const FLODE = 0.36; // glas i sekunden på full lutning (samma som i server/games/saft.js)
 export class Hall {
-  constructor() { this.zero = null; this.t0 = 0; this.t = 0; this.v = 0; this.q = 0; this.fas = 0; this.max = 0; }
+  constructor(key) { this.key = key; this.zero = this.fore = null; this.foreT = this.vill = 0; this.t = 0; this.v = 0; this.q = 0; this.fas = 0; this.max = 0; }
+  // Före start: kom ihåg hur mobilen hålls, så att det rinner direkt när man lutar den
+  vila(t) { if (sens.up && sens.still) { this.fore = sens.mean(); this.foreT = t; } }
   // vill: 0–1 från knappen, annars läses lutningen
   step(t, vill) {
-    this.t0 ||= t; const dt = Math.min(0.1, (t - (this.t || t)) / 1000); this.t = t; if (vill === undefined) { if (!this.zero) { if (sens.up && t - this.t0 > 150 && (sens.still || t - this.t0 > 1500)) this.zero = sens.mean(); return; } this.grad = turned(sens.up || this.zero, this.zero); vill = Math.max(0, Math.min(1, (this.grad - 12) / 36)); }
-    this.q += (vill - this.q) * (1 - Math.exp(-dt / 0.11)); if (this.q < 0.015) this.q = 0; this.max = Math.max(this.max, vill); this.fas += dt * 11; this.v = Math.min(1.1, this.v + this.q * FLODE * (1 + 0.28 * Math.sin(this.fas)) * dt); // det kluckar lite, precis som ur en riktig kanna
+    const dt = Math.min(0.1, (t - (this.t || t)) / 1000); this.t = t; if (vill === undefined) { if (!this.zero) { if (!sens.up) return; this.zero = this.fore && t - this.foreT < 1500 ? this.fore : sens.mean(); } this.grad = turned(sens.up || this.zero, this.zero); vill = Math.max(0, Math.min(1, (this.grad - 12) / 36)); }
+    this.vill = vill; this.q += (vill - this.q) * (1 - Math.exp(-dt / 0.11)); if (this.q < 0.015) this.q = 0; this.max = Math.max(this.max, vill); this.fas += dt * 11; this.v = Math.min(1.1, this.v + this.q * FLODE * (1 + 0.28 * Math.sin(this.fas)) * dt); // det kluckar lite, precis som ur en riktig kanna
   }
-}
-// Bombröjaren: hur fort gick mobilen när den nådde bordet? Vi mäter hur mycket farten ändras under 0,2 s runt landningen.
-// Det måttet blir samma på ett hårt bord och en mjuk soffa, och samma i alla mobiler, till skillnad från själva smällen som är för kort för sensorerna.
-export class Landa {
-  constructor(say) { this.say = say; this.h = []; this.s = [0, 0, 0]; this.uppe = false; this.still = 0; this.done = false; this.t = 0; this.t0 = 0; this.golv = 9; this.topp = 0; }
-  get platt() { return !!sens.up && Math.abs(sens.up[2]) > 0.955; } // inom 17 grader: kameran sticker ut på många mobiler
-  step(t) {
-    if (this.done || !sens.up || !sens.vec || sens.moveAt === this.tm) return; this.tm = sens.moveAt; this.t0 ||= t; const dt = Math.min(0.06, this.t ? (t - this.t) / 1000 : 0), ra = !sens.lin && sens.ra; let a = sens.vec.slice(0, 3).map((x) => x * 3); this.t = t; if (ra) { const k = 1 - Math.exp(-dt / 0.07); this.lp = (this.lp || ra).map((v, i) => v + (ra[i] - v) * k); a = ra.map((x, i) => x - this.lp[i]); } // utan gyro går tyngdkraften inte att räkna bort förrän vi vet hur mobilen ligger på bordet
-    this.s = this.s.map((v, i) => v + a[i] * dt); const kraft = Math.hypot(...a);
-    this.h.push([t, this.s, ra, dt]); while (this.h[0][0] < t - 1700) this.h.shift(); if (!this.platt || kraft > 2.5) this.uppe = this.uppe || t - this.t0 > 120; // den måste ha lyfts eller rört sig sedan start
-    if (!this.platt || kraft > 0.42) { this.still = 0; return; } this.still ||= t; if (!this.uppe || t - this.still < 480) return;
-    this.done = true; this.say(this.mat(this.still), t - this.still);
-  }
-  // Störst fartändring (cm/s) under 0,2 s, från en halv sekund före att mobilen låg still
-  mat(s) {
-    let m = 0, l = this.h.filter(([t]) => t > s - 520 && t < s + 160); const vila = this.h.filter(([t, , r]) => r && t > s + 150);
-    if (vila.length) { const g = [0, 1, 2].map((i) => vila.reduce((q, x) => q + x[2][i], 0) / vila.length), G = Math.hypot(...g); let v = 0; l = l.filter((x) => x[2]).map(([t, , r, dt]) => [t, [(v += ((r[0] * g[0] + r[1] * g[1] + r[2] * g[2]) / G - G) * dt)]]); } // bara rakt ner mot bordet: där stör lutningen nästan inte
-    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length && l[j][0] - l[i][0] <= 205; j++) m = Math.max(m, Math.hypot(...l[j][1].map((v, k) => v - l[i][1][k]))); return Math.max(1, Math.round(m * 100)); }
 }

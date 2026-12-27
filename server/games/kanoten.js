@@ -1,11 +1,11 @@
-// Kanoten: vicka mobilen åt sidorna för att paddla, och luta den dit man vill åka. Stockar sticker ut från stranden: åk genom öppningen.
+// Kanoten: vagga mobilen från sida till sida för att paddla framåt, och luta mer åt ett håll för att svänga. Stockar sticker ut från stranden: åk genom öppningen.
 // Alla har var sin lika lång fors med samma stockar.
 import { Game, R, R1, clamp, grow, gauss, rnd, sec } from './base.js';
 export const TAG = 0.5; // sekunder mellan två fulla tag. Vickar man fortare blir varje tag mindre, så det lönar sig varken att hetsa eller att vara lugn
 export const TROG = 0.45, SVANG = 45; // sekunder tills kanoten har vridit sig dit man lutar, och hur många grader som mest
 const KRAFT = 0.45, BROMS = 0.9, FART = 1 / 31, SLUT = 15, NOS = 1.35, AKTER = 0.7, FRI = -0.05; // SLUT: sekunder kvar efter den första i mål. FRI: så här långt från mitten går man fri
 export default class Kanoten extends Game {
-  static meta = { id: 'kanoten', name: 'Kanoten', rule: 'Vicka mobilen åt sidorna för att paddla. Luta den dit du vill åka, och ta dig förbi stockarna! Först i mål vinner.', cat: 'bana', pad: 'paddla', min: 2, near: true, rot: 'hojd', level: 1, aktiv: true };
+  static meta = { id: 'kanoten', name: 'Kanoten', rule: 'Vagga mobilen för att paddla, luta mer för att svänga förbi stockarna. Först i mål vinner!', cat: 'bana', pad: 'paddla', min: 2, near: true, rot: 'hojd', level: 1, aktiv: true };
   constructor(s) {
     super(s); this.limit = 80; this.botRate = [0.03, 0.06]; const n = this.n, k = grow(n), rows = n <= 10 ? 1 : 2, cols = Math.ceil(n / rows); this.W = R(1600 * k); this.H = R(900 * k); const cw = Math.min(330, (this.W - 60) / cols), top = 88 * k, rh = (this.H - top - 8) / rows; this.r = R(Math.min(58, cw * 0.22, rh * 0.076)); this.cw = R(Math.min(cw, this.r * 4.6));
     this.c = s.map((_, i) => { const q = Math.floor(i / cols), m = Math.min(cols, n - q * cols); return [R(this.W / 2 + (i % cols - (m - 1) / 2) * cw), R(top + (q + 1) * rh - this.r * 1.9), R(top + q * rh + this.r * 2.2)]; }); // farleden: x, start (nere) och mål (uppe)
