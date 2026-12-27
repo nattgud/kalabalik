@@ -56,6 +56,7 @@ node tools/test-styrning.mjs  # svängen i Kurvkampen och Racet med långsam led
 node tools/test-nat.mjs        # hur mjukt spelet flyter på ojämnt wifi och 4G
 node tools/test-hopp.mjs       # hoppen i Hinderbanan är mjuka även på ojämnt nät
 node tools/test-rorelse.mjs   # rörelsesensorerna: låtsad Android, iPhone, långsam, brusig och telefon utan gyro
+node tools/test-vand.mjs      # vändknappen i lutningsspelen, i Chrome mot en körande server
 node tools/test-tv.mjs         # paus, omstart av omgången och mobiler som tar över när TV:n hänger sig
 node tools/test-rum.mjs        # avgöranden som hoppas över, krascher, tryck under nedräkningen, avvald TV
 node tools/test-tajming.mjs   # samma tryck ger samma resultat, hur segt nätet än är

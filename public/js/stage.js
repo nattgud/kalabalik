@@ -60,7 +60,7 @@ export class Stage {
   }
 
   resize() {
-    const r = this.fixed ? { width: this.fixed[0], height: this.fixed[1] } : this.cv.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const r = this.fixed ? { width: this.fixed[0], height: this.fixed[1] } : { width: this.cv.offsetWidth, height: this.cv.offsetHeight }; if (!r.width || !r.height) return;
     const d = (this.fixed ? 1 : Math.min(window.devicePixelRatio || 1, this.maxPx)) * this.q, cap = Math.min(1, 1920 / (r.width * d)), k = d * cap, w = Math.round(r.width * k), h = Math.round(r.height * k);
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
     this.k = k; this.vw = r.width; this.vh = r.height;

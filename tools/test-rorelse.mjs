@@ -85,15 +85,24 @@ for (const [name, o] of [PHONES[+process.argv[2]]]) {
     ok(!daligt.length, `Västern: ${Object.keys(hall).length} olika grepp blir redo och kan dra${daligt.length ? ': ' + [...new Set(daligt)].slice(0, 5).join('; ') : ''}`);
     const p = await phone(o), log = [], d = new p.Draw((w) => log.push(w)); p.run(7000, () => [flat(0, 0, 35)], (t) => d.step(t)); p.run(400, (t) => [flat(0, 0, 35 - Math.min(1, t / 0.35) * 123)], (t) => d.step(t)); p.run(1500, () => [flat(0, 0, -88)], (t) => d.step(t)); ok(!log.includes('drag') && log[log.length - 1] === 'in', `den som läser länge och sedan sänker armen tjuvstartar inte (${log})`);
   }
-  { // Kanoten: varje tag räknas exakt en gång, åt rätt håll, i alla grepp och med olika stora rörelser
-    const vrid = (u, a) => { const r = a / 57.2958; return [u[0] * Math.cos(r) - u[1] * Math.sin(r), u[0] * Math.sin(r) + u[1] * Math.cos(r), u[2]]; }, daligt = []; let n = 0;
-    for (const [namn, v, bs] of [['stående', 0, [5, 40, 88]], ['snett', 25, [40, 70]], ['på tvären', 90, [45, 85]], ['åt andra hållet', -90, [45, 85]], ['upp och ner', 180, [60]]]) for (const b of bs) for (const A of [16, 30, 48]) for (const per of [0.4, 0.55, 0.9]) {
-      const p = await phone(o), log = [], d = new p.Paddel((s) => log.push(s)), g = (x) => [vrid(flat(x + Math.sin(T / 90) * 0.7, Math.sin(T / 300) * 5, b), v), [Math.sin(T / 40) * 0.6, 0, 0]]; p.run(1300, () => g(0), (t) => d.step(t)); if (log.length) daligt.push(`${namn} ${b}°: tag i vila`);
-      const N = 12; p.run(N * per * 1000, (t) => g(Math.sin(t / per * Math.PI) * A), (t) => d.step(t)); p.run(400, () => g(0), (t) => d.step(t)); n += N; if (log.length !== N || log.some((s, i) => s !== (i % 2 ? -1 : 1))) daligt.push(`${namn} ${b}° ±${A} var ${per} s: ${log.length} tag, ${log.join('')}`);
+  { // Kanoten: varje vickning är ett tag, i alla grepp och med olika stora rörelser, och kanoten svänger dit man lutar
+    const vrid = (u, a) => { const r = a / 57.2958; return [u[0] * Math.cos(r) - u[1] * Math.sin(r), u[0] * Math.sin(r) + u[1] * Math.cos(r), u[2]]; }, daligt = [], snett = [], bana = []; let n = 0; const GREPP = [['stående', 0, [5, 40, 88]], ['snett', 25, [40, 70]], ['på tvären', 90, [45, 85]], ['åt andra hållet', -90, [45, 85]], ['upp och ner', 180, [60]]];
+    for (const [namn, v, bs] of GREPP) for (const b of bs) {
+      const g = (x) => [vrid(flat(x + Math.sin(T / 90) * 0.7, Math.sin(T / 300) * 5, b), v), [Math.sin(T / 40) * 0.6, 0, 0]];
+      for (const A of [12, 30, 48]) for (const per of [0.4, 0.55, 0.9]) {
+        const p = await phone(o), log = [], d = new p.Paddel((s) => log.push(s)); p.run(1300, () => g(0), (t) => d.step(t)); if (log.length) daligt.push(`${namn} ${b}°: tag i vila`); if (Math.abs(d.lut) > 0.1) daligt.push(`${namn} ${b}°: svänger i vila ${d.lut.toFixed(2)}`);
+        const N = 12; p.run((N - 0.5) * per * 1000, (t) => g(Math.sin(t / per * Math.PI) * A), (t) => d.step(t)); n += N; if (log.length !== N || log.some((s, i) => s !== (i % 2 ? -1 : 1))) daligt.push(`${namn} ${b}° ±${A} var ${per} s: ${log.length} tag, ${log.join('')}`);
+      }
+      for (const s of [-1, 1]) { const p = await phone(o), log = [], d = new p.Paddel((q) => log.push(q)); let sum = 0, k = 0; p.run(1300, () => g(0), (t) => d.step(t)); p.run(4000, (t) => g(s * 14 * Math.min(1, t / 0.4) + Math.sin(t / 0.5 * Math.PI) * 9), (t) => { d.step(t); sum += d.lut; k++; }); if (sum / k * s < 0.35 || log.length < 6) snett.push(`${namn} ${b}° åt ${s}: lutning ${(sum / k).toFixed(2)}, ${log.length} tag`); }
+      // En spelare som bara gör som det står: vickar, och lutar dit pilen visar en halv sekund efter att den kom. Mellan stockarna vickar man rakt
+      for (const [vem, luta] of [['följer pilen', 1], ['bara vickar', 0]]) {
+        const { default: K } = await import('../server/games/kanoten.js'), P = await phone(o), G = new K([{ name: 'a' }, { name: 'b' }]); let h = 0, ut = 0, last = 0; const vill = [], pad = G.pad.bind(G); G.pad = (i, q) => { if (i === 0 && q.type === 'paddla') vill.push([T + 500, q.h || 0]); return pad(i, q); };
+        const d = new P.Paddel((s) => G.go && G.tag(0, s, G.now)); P.run(1300, () => g(0), (t) => d.step(t)); let k = 0; while (!G.b[0].done && ++k < 80 * 30) { P.run(33, () => { while (vill.length && vill[0][0] <= T) h = vill.shift()[1]; ut += (h * luta * 15 - ut) * 0.06; return g(ut + Math.sin(T / 1000 / 0.45 * Math.PI) * 10); }, (t) => d.step(t)); G.move(0, d.lut, 0); G.step(1 / 30); }
+        if (luta && (!G.b[0].done || G.b[0].done > 48 || G.bonk[0])) bana.push(`${namn} ${b}° ${vem}: ${G.b[0].done ? G.b[0].done.toFixed(0) + ' s' : 'aldrig i mål'}, ${G.bonk[0]} krockar`); if (!luta && !G.b[0].done) bana.push(`${namn} ${b}° ${vem}: fastnar`); (luta ? (globalThis.tl ||= []) : (globalThis.tb ||= [])).push(G.b[0].done || 80);
+      }
     }
-    ok(!daligt.length, `Kanoten: ${n} tag räknas en gång var och åt rätt håll${daligt.length ? `: ${daligt.length} fel, ` + daligt.slice(0, 5).join('; ') : ''}`);
-    const p = await phone(o), log = [], d = new p.Paddel((s) => log.push(s)); p.run(1300, () => [flat(0, 0)], (t) => d.step(t)); p.run(1500, (t) => [flat(Math.max(0, Math.sin(t / 0.25 * Math.PI)) * 25, 0)], (t) => d.step(t)); ok(log.length === 3 && log.every((s) => s === 1), `samma sida tre gånger räknas som tre tag (${log})`);
-    const q = await phone(o), l2 = [], e = new q.Paddel((s) => l2.push(s)); q.run(1300, () => [flat(-22, 0)], (t) => e.step(t)); q.run(9000, (t) => [flat(Math.sin(t / 0.5 * Math.PI) * 24, 0)], (t) => e.step(t)); const sl = l2.slice(-6); ok(sl.length === 6 && sl.every((s, i) => !i || s !== sl[i - 1]), `fel mitt från början rättar till sig (${l2.join(' ')})`);
+    const snitt = (l) => (l.reduce((a, b) => a + b, 0) / l.length).toFixed(0), sag = (l) => (l.length ? `: ${l.length} fel, ` + l.slice(0, 5).join('; ') : '');
+    ok(!daligt.length, `Kanoten: ${n} vickningar räknas en gång var${sag(daligt)}`); ok(!snett.length, `Kanoten: lutar man åt ett håll svänger den dit, medan man paddlar${sag(snett)}`); ok(!bana.length, `Kanoten: den som följer pilen når målet utan krock på ${snitt(tl)} s, den som bara vickar på ${snitt(tb)} s${sag(bana)}`);
   }
   { // Häll saften: lika mycket i glaset på alla mobiler och i alla grepp, åt vilket håll man än lutar
     const vol = [], efter = []; let vila = 0; for (const b of [5, 40, 80]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const f of [1, 2, 3]) {

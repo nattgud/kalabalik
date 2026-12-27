@@ -25,7 +25,7 @@ const check = () => {
   const vis = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && +s.opacity > 0.05; };
   const scr = [...document.querySelectorAll('.screen')].find((e) => !e.hidden); if (!scr) return ['ingen skärm syns'];
   const scrolls = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight + 1) return p; } return null; };
-  const els = [...scr.querySelectorAll('button, input, h1, h2, p, b, small, img, label, output, canvas, .joy, span'), ...document.querySelectorAll('#menubtn')].filter(vis);
+  const els = [...scr.querySelectorAll('button, input, h1, h2, p, b, small, img, label, output, canvas, .joy, span'), ...document.querySelectorAll('#menubtn, #vandbtn')].filter(vis);
   for (const e of els) {
     if (e.closest('[aria-hidden=true]') || e.closest('.logo') && e.tagName === 'SPAN') continue; const r = e.getBoundingClientRect();
     if (r.left < -2 || r.right > W + 2) bad.push(`${name(e)} utanför i sidled (${Math.round(r.left)}–${Math.round(r.right)} av ${W})`);

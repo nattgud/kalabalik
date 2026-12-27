@@ -8,7 +8,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 let thumb = false; try { thumb = localStorage.getItem(KEY) === '1'; } catch {}
 
 class Sensor {
-  constructor() { this.up = null; this.upAt = this.moveAt = -9e9; this.idx = this.nu = 0; this.floor = 0.3; this.last = []; this.said = ''; this.quiet = 0; this.subs = new Set(); this.on = false; this.g = null; this.win = [0, 0, 0]; }
+  constructor() { this.up = null; this.upAt = this.moveAt = -9e9; this.idx = this.nu = 0; this.floor = 0.3; this.last = []; this.said = ''; this.quiet = 0; this.subs = new Set(); this.on = false; this.g = null; this.win = [0, 0, 0]; this.vinkel = null; /* bildens läge när vändknappen har låst det */ }
   get touch() { return navigator.maxTouchPoints > 0; }
   get thumb() { return thumb; } // spelaren har valt knappar i stället för rörelse
   set thumb(v) { thumb = v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch {} }
@@ -58,7 +58,7 @@ class Sensor {
   grip(z) { const [x, y, d] = this.flat(z), side = Math.abs(x) > 0.6 && Math.abs(y) < 0.45; return { q: side ? (x > 0 ? 1 : 3) : y < -0.6 ? 2 : 0, s: d < -0.7 ? -1 : 1 }; }
   // Lutningen i skärmens riktningar (radianer). Höger kant ner = plus, närmaste kanten ner = plus.
   angles(u, { q, s } = { q: 0, s: 1 }) { let [x, y, z] = this.flat(u); if (q === 1) [x, y] = [-y, x]; else if (q === 3) [x, y] = [y, -x]; else if (q === 2) [x, y] = [-x, -y]; return [Math.atan2(-x, Math.hypot(y, z)) * s, Math.atan2(y, z)]; }
-  flat(u) { const a = (window.screen.orientation?.angle ?? window.orientation ?? 0) / 57.2958, c = Math.cos(a), s = Math.sin(a), x = u[0] * c - u[1] * s, y = u[0] * s + u[1] * c; return [x, y, u[2]]; }
+  flat(u) { const a = (this.vinkel ?? window.screen.orientation?.angle ?? window.orientation ?? 0) / 57.2958, c = Math.cos(a), s = Math.sin(a), x = u[0] * c - u[1] * s, y = u[0] * s + u[1] * c; return [x, y, u[2]]; }
   // Lutningen åt sidan i grader från nolläget
   sida(zero) { if (!this.up) return 0; const g = this.grip(zero); return wrap(this.angles(this.up, g)[0] - this.angles(zero, g)[0]) * 57.2958; }
   // Samma utslag som en styrspak: 0 i nolläget, 1 vid FULL grader, aldrig mer
@@ -114,19 +114,18 @@ export function tryckTakt(t) {
   if (P.length < 4) return 0; const a = P.reduce((s, p) => s + p[0], 0) / P.length, b = P.reduce((s, p) => s + p[1], 0) / P.length; return P.reduce((s, p) => s + (p[0] - a) * (p[1] - b), 0) / P.reduce((s, p) => s + (p[0] - a) ** 2, 0);
 }
 
-// Kanoten: ett paddeltag varje gång mobilen lutas åt en sida. say(1 = höger, -1 = vänster)
-// Bara att man passerar gränsen räknas, inte hur långt eller hårt man lutar. Då är ingen telefon och ingen arm bättre än någon annan.
+// Kanoten: vickar man mobilen åt sidorna paddlar man, och dit man lutar svänger kanoten. say(1 = höger, -1 = vänster) för varje tag, lut = -1 till 1
+// Ett tag är varje gång mobilen vänder och vrids minst VICK grader åt andra hållet, var den än lutar just då. Då kan man paddla samtidigt som man svänger, och ingen arm är bättre än någon annan.
+const VICK = 9, LUT = 22;
 export class Paddel {
-  constructor(say) { this.say = say; this.zero = null; this.t0 = 0; this.arm = 0; this.o = 0; this.rad = 0; this.sida = 0; this.x = 0; this.lo = this.hi = 0; this.sen = 0; }
+  constructor(say) { this.say = say; this.nolla(); }
+  nolla() { this.zero = null; this.t0 = this.o = this.x = this.hall = this.ut = this.lut = 0; }
   step(t) {
-    this.t0 ||= t; if (!this.zero) { if (sens.still || t - this.t0 > 1200) { this.zero = sens.mean(); this.sen = t; } return; }
-    const x = (this.x = sens.sida(this.zero) - this.o); this.lo = Math.min(this.lo, x); this.hi = Math.max(this.hi, x);
-    if (Math.abs(x) < 4) this.arm = 0; const s = x > 9 ? 1 : x < -9 ? -1 : 0;
-    if (s && s !== this.arm) {
-      this.arm = s; this.sen = t; this.rad = s === this.sida ? this.rad + 1 : 1; this.sida = s; this.say(s);
-      // Fem tag i rad åt samma håll: handen har nog bytt ställning. Flytta mitten dit rörelsen har sin mitt.
-      if (this.rad >= 5) { this.o += (this.lo + this.hi) / 2; this.rad = 0; } if (this.rad <= 1) { this.lo = Math.min(0, x); this.hi = Math.max(0, x); }
-    } else if (t - this.sen > 1500 && sens.still) { this.zero = sens.mean(); this.o = this.arm = this.rad = this.lo = this.hi = 0; this.sen = t; } // håller den stilla snett: då är det mitten
+    this.t0 ||= t; if (!this.zero) { if ((sens.still && t - this.t0 > 250) || t - this.t0 > 1200) { this.zero = sens.mean(); this.at = t; } return; }
+    const x = (this.x = sens.sida(this.zero)), dt = Math.min(200, t - this.at); this.at = t; this.o += (x - this.o) * dt / 40000; // mitten följer sakta med om man byter grepp
+    const l = x - this.o; this.lut = Math.abs(l) < 3 ? 0 : Math.max(-1, Math.min(1, (l - Math.sign(l) * 3) / (LUT - 3)));
+    if (this.hall ? (x - this.ut) * this.hall > 0 : Math.abs(x) < Math.abs(this.ut)) this.ut = x; // så långt man har vickat åt det här hållet
+    if (Math.abs(x - this.ut) >= VICK) { const s = Math.sign(x - this.ut); this.hall = s; this.ut = x; this.say(s); }
   }
 }
 // Bowlingen: sikta lugnt genom att luta, lås siktet, svinga och släpp. Siktet tas från strax innan man tryckte, så att varken trycket eller svingen flyttar det.
