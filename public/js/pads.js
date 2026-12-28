@@ -1,5 +1,5 @@
 // Handkontrollen: olika knappar beroende på minispel. send(händelse, data) skickar till servern.
-import { skak } from './sabotage.js';
+import { skak, snett } from './sabotage.js';
 import { vand } from './vand.js';
 import { OPT, TEAM } from './art.js';
 import { bild, ring } from './bild.js';
@@ -37,8 +37,8 @@ export class Pads {
     setInterval(() => { const a = this.axis[0]; if (this.p?.soft && a && Math.abs(a) < 1) this.axis = [Math.sign(a) * Math.min(1, Math.abs(a) + 0.07), 0]; }, 16);
   }
   get live() { return this.p && !this.sparr && !this.root.closest('[hidden]'); }
-  // Styrningen så som den skickas: skakar en kort stund när någon skickat darrisen (sabotage.js)
-  get ut() { const s = skak(this.skak), [x, y] = this.axis, l = (v) => Math.max(-1, Math.min(1, v)); if (s) return [l(x + s), ['stick', 'luta'].includes(this.p?.type) ? l(y + s * 0.6) : y]; return this.axis; }
+  // Styrningen så som den skickas: skakar eller går snett en kort stund när någon saboterat (sabotage.js)
+  get ut() { const s = skak(this.skak), [x, y] = this.axis, l = (v) => Math.max(-1, Math.min(1, v)); if (s) return [l(x + s), ['stick', 'luta'].includes(this.p?.type) ? l(y + s * 0.6) : y]; const v = snett(this.skak); if (v) { const c = Math.cos(v), q = Math.sin(v); return [l(x * c - y * q), l(x * q + y * c)]; } return this.axis; }
   key(e, d) {
     if (!this.live || e.target.matches?.('input,textarea')) return; const k = e.key.toLowerCase(), t = ROR.includes(this.p.type) ? RESERV[this.p.type] || 'button' : this.p.type;
     if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'a', 'd', 'w', 's'].includes(k) && (t === 'stick' || t === 'steer')) { e.preventDefault(); if (d) this.keys.add(k); else this.keys.delete(k); this.steer(); } else if ((k === ' ' || k === 'enter' || (t === 'button' && k === 'arrowup')) && (t === 'button' || t === 'stick')) { e.preventDefault(); if (!e.repeat) this.press(d); } else if (d && !e.repeat && (t === 'choice' || t === 'kopp') && /^[1-9]$/.test(k)) this.root.querySelectorAll('.opt, .kopp')[k - 1]?.click();
@@ -270,7 +270,7 @@ export class Pads {
     this.ks.forEach((b, i) => { const w = gap * z, h = 340 * z; b.style.setProperty('--x', r.left - o.left + r.width / 2 + (i - (m - 1) / 2) * gap * z - w / 2 + 'px'); b.style.setProperty('--y', r.top - o.top + r.height / 2 + (390 - 450) * z - h / 2 + 'px'); b.style.setProperty('--w', w + 'px'); b.style.setProperty('--h', h + 'px'); });
   }
   gone(p) { this.root.querySelectorAll('.opt').forEach((b) => b.classList.toggle('done', +b.textContent <= p.done)); }
-  updChoice(p) { if (p.done !== undefined) this.gone(p); if (this.qe && p.q) this.qe.textContent = p.q; if (p.bad !== undefined) { const b = this.root.querySelectorAll('.opt')[p.bad]; b?.classList.add('bad'); buzz([60, 40, 60]); this.cool = performance.now() + p.cool; this.root.classList.add('frozen'); setTimeout(() => { this.root.classList.remove('frozen'); if (this.p === p && this.qe) this.qe.textContent = p.q0 || p.q; }, p.cool); } }
+  updChoice(p) { if (p.style === 'nums') this.root.querySelectorAll('.opt').forEach((b, i) => { if (b.textContent === p.opts[i]) return; b.textContent = p.opts[i]; b.classList.remove('byt'); void b.offsetWidth; b.classList.add('byt'); this.cool = performance.now() + 550; }); /* sabotage: två tal har bytt plats */ if (p.done !== undefined) this.gone(p); if (this.qe && p.q) this.qe.textContent = p.q; if (p.bad !== undefined) { const b = this.root.querySelectorAll('.opt')[p.bad]; b?.classList.add('bad'); buzz([60, 40, 60]); this.cool = performance.now() + p.cool; this.root.classList.add('frozen'); setTimeout(() => { this.root.classList.remove('frozen'); if (this.p === p && this.qe) this.qe.textContent = p.q0 || p.q; }, p.cool); } }
   // Finn fem fel: två bilder att trycka på, bredvid varandra på bredden och under varandra på höjden
   spot(p) {
     const top = el('div', 'spottop'), bar = el('i'), area = el('div', 'spots'); this.qe = el('p', 'q', p.q); top.append(this.qe, bar); this.root.append(top, area); this.bar = bar; this.cool = 0; this.time(p.left);

@@ -37,9 +37,9 @@ export default class Kurva extends Game {
       if (!p.on) return;
       p.a += p.m * 2.7 * dt; p.x += Math.cos(p.a) * v * dt; p.y += Math.sin(p.a) * v * dt;
       p.gap -= dt; if (p.gap <= 0) { p.g = !p.g; p.gap = p.g ? 0.3 : rnd(1.8, 3.4); }
-      if ([-0.7, 0, 0.7].some((o) => this.solid(p.x + Math.cos(p.a + o) * 8, p.y + Math.sin(p.a + o) * 8, i))) { dead.push(i); return; }
+      const fram = p.tj ? 17 : 8; /* med tjockt spår är man själv lika bred */ if ((p.tj ? [-1.2, -0.7, 0, 0.7, 1.2] : [-0.7, 0, 0.7]).some((o) => this.solid(p.x + Math.cos(p.a + o) * fram, p.y + Math.sin(p.a + o) * fram, i))) { dead.push(i); return; }
       if (this.tick % 3 === 0 || p.g) this.path[i].push(p.g ? 0 : R(p.x), p.g ? 0 : R(p.y));
-      if (!p.g) { const cx = Math.floor((p.x - X0) / C), cy = Math.floor((p.y - Y0) / C); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const k = (cy + dy) * GW + cx + dx; if (k >= 0 && k < this.own.length && (!this.own[k] || this.own[k] === i + 1)) { if (!this.own[k]) this.when[k] = this.t; this.own[k] = i + 1; } } }
+      if (!p.g) { const cx = Math.floor((p.x - X0) / C), cy = Math.floor((p.y - Y0) / C); const w = p.tj ? 4 : 1; /* tj: tjockt spår (sabotage) */ for (let dy = -w; dy <= w; dy++) for (let dx = -w; dx <= w; dx++) { const k = (cy + dy) * GW + cx + dx; if (k >= 0 && k < this.own.length && (!this.own[k] || this.own[k] === i + 1)) { if (!this.own[k]) this.when[k] = this.t; this.own[k] = i + 1; } } }
     });
     for (const i of dead) { this.p[i].on = false; this.pts[i] += this.outN; this.tie[i] = this.outN; this.ev('crash', { x: R(this.p[i].x), y: R(this.p[i].y), i }); this.pad(i, { type: 'msg', tone: 'bad', big: 'Krasch!', text: this.round < this.rounds ? 'Ny chans i nästa omgång.' : 'Heja på de andra.' }); }
     this.outN += dead.length;
@@ -47,5 +47,5 @@ export default class Kurva extends Game {
     if (left <= 1) { this.p.forEach((p, i) => { if (p.on) { this.pts[i] += this.outN; this.tie[i] = 99; } }); if (this.round >= this.rounds) this.end(); else this.newRound(); }
   }
   finish() { if (this.t >= this.limit) this.p.forEach((p, i) => { if (p.on) { this.pts[i] += this.outN; this.tie[i] = 99; } }); this.pts.forEach((v, i) => { this.scores[i] = v; this.notes[i] = `Överlevde ${v} krascher`; }); }
-  snap() { return { p: this.p.map((p, i) => [R1(p.x), R1(p.y), R1(p.a * 57.3), p.on ? 0 : 1, p.g ? 1 : 0, this.wait > 0 || !this.tick ? 0 : R(this.v), this.seats[i].q || 0]), r: this.round, of: this.rounds }; }
+  snap() { return { p: this.p.map((p, i) => [R1(p.x), R1(p.y), R1(p.a * 57.3), p.on ? 0 : 1, p.g ? 1 : 0, this.wait > 0 || !this.tick ? 0 : R(this.v), this.seats[i].q || 0, p.tj || 0]), r: this.round, of: this.rounds }; }
 }

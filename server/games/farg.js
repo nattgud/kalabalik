@@ -51,6 +51,8 @@ export default class Farg extends Arena {
     const { c: C, rw: RW, x0: X0, y0: Y0 } = this, a = Math.floor((x - r - X0) / S), z = Math.floor((x + r - X0) / S);
     for (let cy = Math.floor((y - r - Y0) / S); cy <= Math.floor((y + r - Y0) / S); cy++) for (let cx = a; cx <= z; cx++) { if (cx < 0 || cy < 0 || cx >= C || cy >= RW || Math.hypot(X0 + (cx + 0.5) * S - x, Y0 + (cy + 0.5) * S - y) > r) continue; const k = cy * C + cx; if (this.g[k] === t || this.g[k] === -2) continue; if (this.g[k] >= 0) this.count[this.g[k]]--; this.g[k] = t; this.count[t]++; this.diff.push(k, t); }
   }
+  // Vattenhinken (sabotage): lagets färg närmast spelaren sköljs bort
+  tvatta(t, x, y, r) { const { c: C, x0: X0, y0: Y0 } = this; this.g.forEach((v, k) => { if (v !== t || Math.hypot(X0 + (k % C + 0.5) * S - x, Y0 + (Math.floor(k / C) + 0.5) * S - y) > r) return; this.g[k] = -1; this.count[t]--; this.diff.push(k, -1); }); }
   get daze() { return true; }
   bot(i, sk) {
     const b = this.b[i], e = this.nearest(i, this.b, (o) => this.team[this.b.indexOf(o)] !== this.team[i] && o.stun <= 0);

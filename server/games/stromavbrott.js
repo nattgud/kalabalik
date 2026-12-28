@@ -6,12 +6,12 @@ export default class Stromavbrott extends Arena {
   constructor(s) {
     super(s); const g = grow(this.n, 1.5); this.cols = R(10 * g); this.rows = R(5 * g); this.W = 100 + this.cols * S; this.y0 = R(88 * this.W / 1600); this.H = this.y0 + this.rows * S + 12; // fler spelare: större labyrint, större startrum och mer tid
     const rw = this.n > 8 ? 3 : 2, rh = this.n > 16 ? 3 : 2, ax = Math.floor((this.cols - rw) / 2), ay = Math.floor((this.rows - rh) / 2); this.room = [ax, ay, ax + rw - 1, ay + rh - 1]; this.mid0 = this.at(ax + 1, ay + 1); this.time0 = R(60 * g); this.hint = R(18 * g); // sedan lyser utgången
-    this.limit = R(260 * g); this.speed = 235; this.solo = true; this.r = 25; this.botRate = [0.05, 0.1]; this.round = 0; this.lamp = s.map(() => 1); this.inv = s.map(() => 0); this.time = s.map(() => 0); this.outs = s.map(() => 0); this.best = s.map(() => 99); this.done = s.map(() => 0); this.pts = s.map(() => 0); this.brain = s.map(() => ({})); this.next();
+    this.limit = R(260 * g); this.speed = 235; this.solo = true; this.r = 25; this.botRate = [0.05, 0.1]; this.round = 0; this.lamp = s.map(() => 1); this.inv = s.map(() => 0); this.trasig = s.map(() => 0); /* lampan har slocknat och går inte att tända förrän då (sabotage) */ this.time = s.map(() => 0); this.outs = s.map(() => 0); this.best = s.map(() => 99); this.done = s.map(() => 0); this.pts = s.map(() => 0); this.brain = s.map(() => ({})); this.next();
   }
   at(x, y) { return y * this.cols + x; }
   mid(k) { return [X0 + (k % this.cols + 0.5) * S, this.y0 + (Math.floor(k / this.cols) + 0.5) * S]; }
   next() {
-    this.round++; this.build(); this.revive(); this.fin = 0; this.done.fill(0); this.lamp.fill(1); this.inv.fill(0); this.from = this.t; this.until = this.t + this.time0; this.pause = 0; this.bolt = this.t + rnd(6, 9); this.brain = this.brain.map(() => ({}));
+    this.round++; this.build(); this.revive(); this.fin = 0; this.done.fill(0); this.lamp.fill(1); this.trasig.fill(0); this.inv.fill(0); this.from = this.t; this.until = this.t + this.time0; this.pause = 0; this.bolt = this.t + rnd(6, 9); this.brain = this.brain.map(() => ({}));
     this.b.forEach((b, i) => { this.home(i); b.a = R(rnd(0, 360)); }); const far = shuffle([0, this.cols - 1, this.at(0, this.rows - 1), this.at(this.cols - 1, this.rows - 1)]).filter((k) => k !== this.exit);
     const [x, y] = this.mid(far[0]); this.g = [{ x, y, rest: this.t + 5, tx: x, ty: y, on: -1 }]; // alltid bara ett spöke
     this.b.forEach((_, i) => this.knob(i)); if (this.round > 1) { this.hold = 5; this.ev('maze', { m: this.maze() }); this.ev('round', { r: this.round }); }
@@ -46,12 +46,12 @@ export default class Stromavbrott extends Arena {
     }
   }
   knob(i) { const l = this.lamp[i]; this.pad(i, { type: 'stick', btn: l ? 'Släck' : 'Tänd', icon: l ? 'lamp' : 'ljus', hot: l ? 0 : 1, quiet: 1, key: 'lamp' }); }
-  btn(i, d) { if (d && this.b[i].on) { this.lamp[i] ^= 1; this.knob(i); } } // ett tryck släcker, nästa tänder
+  btn(i, d) { if (d && this.b[i].on && this.trasig[i] <= this.t) { this.lamp[i] ^= 1; this.knob(i); } } // ett tryck släcker, nästa tänder
   // Boten minns vägen ungefär: ju sämre, desto oftare fel håll. Släcker när spöket är nära, om den hinner märka det.
   bot(i, sk) {
     const b = this.b[i], m = this.brain[i]; if (!b.on || b.stun > 0) return; const k = this.cell(b), near = Math.min(...this.g.map((g) => Math.hypot(g.x - b.x, g.y - b.y)));
     if (near < 240 && !m.seen) { m.seen = this.t + rnd(0.1, 1.5 - sk); } else if (near > 330) m.seen = 0;
-    const dark = m.seen && this.t > m.seen; this.lamp[i] = dark ? 0 : 1; if (this.t < (m.wait || 0)) return this.move(i, 0, 0);
+    const dark = m.seen && this.t > m.seen; this.lamp[i] = dark || this.trasig[i] > this.t ? 0 : 1; if (this.t < (m.wait || 0)) return this.move(i, 0, 0);
     if (m.to === undefined || k === m.to || !this.free(k, m.to) || this.t > m.late) {
       const o = this.around(k).filter((q) => this.free(k, q)), fwd = o.filter((q) => q !== m.was), good = o.reduce((p, q) => (this.dist[q] < this.dist[p] ? q : p)); if (k === this.exit) { m.to = k; } else m.to = Math.random() < 0.22 + sk * 0.4 - (dark ? 0.1 : 0) ? good : pick(fwd.length ? fwd : o);
       m.was = k; m.late = this.t + 3; if (o.length > 2 && Math.random() < 0.6 - sk * 0.6) m.wait = this.t + rnd(0.2, 0.9); // tvekar i korsningen

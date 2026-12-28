@@ -1,6 +1,6 @@
 // Mobilen i de fyra pusselspelen: en ritad yta som fyller skärmen, med en rad överst för vad man ska göra och hur lång tid som är kvar.
 // Varje spel har rita(c, B, H), som ritar i vanliga skärmpunkter och lägger ut tryckytor med this.yta(x, y, b, h, vad).
-import { INK, CREAM, MUSTARD, box, circle, text, wrap } from './art.js';
+import { INK, CREAM, MUSTARD, TOMATO, box, circle, text, wrap } from './art.js';
 import { vrid, rorbana, person, pil, golv, bricka } from './klur.js';
 import { sfx } from './audio.js';
 import { buzz } from './buzz.js';
@@ -27,12 +27,17 @@ export class Klur {
   igen() { if (!this.pa) { this.pa = requestAnimationFrame(() => { this.pa = 0; this.rita(); }); } }
   tryck(e) { const r = this.cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * this.B, y = (e.clientY - r.top) / r.height * this.H, t = this.ytor.find((q) => x >= q[0] && y >= q[1] && x < q[0] + q[2] && y < q[1] + q[3]); if (t) this.gor(t[4]); }
   svar() { buzz(); sfx('pop'); }
+  // Sabotage: ett rör eller en pil har vridits ett kvarts varv. Det blinkar, så att man ser vilken
+  rubba(k) {
+    const nu = performance.now(); if (this.g && this.p.type === 'ror' && k < this.g.length) { this.g[k] = vrid(this.g[k]); this.vr[k] = nu; this.send([...this.g]); } else if (this.p.type === 'robot' && this.v.length) { k = Math.min(k, this.v.length - 1); this.v[k] = (this.v[k] + 1) % 4; this.send([...this.v]); this.vakt = nu + 800; /* ingen hinner se det och trycka Klar samtidigt */ } else return; this.fel = [k, nu + 1800]; this.rita();
+  }
+  blink(c, k, x, y, z) { if (this.fel?.[0] !== k || this.fel[1] < performance.now()) return; this.igen(); c.globalAlpha = Math.floor((this.fel[1] - performance.now()) / 150) % 2 ? 1 : 0.45; box(c, x + 2, y + 2, z - 4, z - 4, z * 0.18, null, TOMATO, Math.max(5, z * 0.1)); c.globalAlpha = 1; }
   gor(v) {
     const p = this.p;
     if (p.type === 'ror') { this.svar(); this.g[v] = vrid(this.g[v]); this.vr[v] = performance.now(); this.send([...this.g]); }
     if (p.type === 'tjuv') { if (p.fel.includes(v)) return; this.svar(); this.send(v); }
     if (p.type === 'robot') {
-      if (v === 'klar') { if (!this.v.length) return; this.svar(); this.send(this.v, 1); return; }
+      if (v === 'klar') { if (!this.v.length || this.vakt > performance.now()) return; this.svar(); this.send(this.v, 1); return; }
       if (v === 'bort') { if (!this.v.length) return; this.v.pop(); } else if (v >= 10) { if (v - 10 >= this.v.length) return; this.v.splice(v - 10, 1); } else { if (this.v.length >= p.max) return; this.v.push(v); } this.svar(); this.send([...this.v]);
     }
     if (p.type === 'kod') {
@@ -43,7 +48,7 @@ export class Klur {
   }
   ror(c, B0, H0) { // hålls mobilen på bredden vrids hela banan, så att rören blir lika stora: kranen till vänster och poolen till höger
     const bred = B0 > H0 * 1.15, B = bred ? H0 : B0, H = bred ? B0 : H0, { c: C, a, b } = this.p, R = this.g.length / C, z = Math.min(B / (C + 0.15), H / (R + 1.3), 120), x = (B - C * z) / 2, y = (H - (R + 1.2) * z) / 2 + 0.6 * z, nu = performance.now(); let ror = false;
-    c.save(); if (bred) { c.translate(0, H0); c.rotate(-Math.PI / 2); } rorbana(c, this.g, C, a, b, x, y, z, (k) => { const v = this.vr[k] ? Math.max(0, 1 - (nu - this.vr[k]) / 110) : 0; if (v) ror = true; return v; }); c.restore(); this.g.forEach((_, k) => { const u = x + (k % C) * z, w = y + Math.floor(k / C) * z; if (bred) this.yta(w, H0 - u - z, z, z, k); else this.yta(u, w, z, z, k); }); if (ror) this.igen();
+    c.save(); if (bred) { c.translate(0, H0); c.rotate(-Math.PI / 2); } rorbana(c, this.g, C, a, b, x, y, z, (k) => { const v = this.vr[k] ? Math.max(0, 1 - (nu - this.vr[k]) / 110) : 0; if (v) ror = true; return v; }); this.g.forEach((_, k) => this.blink(c, k, x + (k % C) * z, y + Math.floor(k / C) * z, z)); c.restore(); this.g.forEach((_, k) => { const u = x + (k % C) * z, w = y + Math.floor(k / C) * z; if (bred) this.yta(w, H0 - u - z, z, z, k); else this.yta(u, w, z, z, k); }); if (ror) this.igen();
   }
   tjuv(c, B, H) {
     const { L, c: C, l, n, fel } = this.p, R = L.length / C, bred = B > H * 1.15, tb = bred ? B * 0.46 : B, z0 = bred ? Math.min((B - tb) / C, H / R) : Math.min(B / C, H * 0.66 / R), z = Math.min(z0, 170), th = bred ? H : H - z * R - 4, gx = bred ? tb + (B - tb - z * C) / 2 : (B - z * C) / 2, gy = bred ? (H - z * R) / 2 : H - z * R, rad = Math.min(th / n, bred ? 74 : 88);
@@ -53,7 +58,7 @@ export class Klur {
   robot(c, B, H) {
     const p = this.p, C = p.c, R = p.r, bred = B > H * 1.15, bb = bred ? B * 0.56 : B, z = Math.min((bb - 8) / (C + 0.2), (bred ? H - 6 : H * 0.44) / (R + 0.2)), gx = (bb - C * z) / 2, gy = bred ? (H - R * z) / 2 : z * 0.12; golv(c, p, C, R, gx, gy, z);
     const x0 = bred ? bb + 6 : 0, kb = B - x0, y0 = bred ? 0 : (R + 0.35) * z, kh = H - y0, s = Math.min(kb / p.max, kh * 0.2, 62), sx = x0 + (kb - s * p.max) / 2; // pilarna man lagt, i en rad
-    for (let k = 0; k < p.max; k++) { box(c, sx + k * s + 2, y0 + 2, s - 4, s - 4, s * 0.18, this.v[k] === undefined ? 'rgba(255,255,255,.14)' : MUSTARD, INK, 3); if (this.v[k] !== undefined) pil(c, this.v[k], sx + (k + 0.5) * s, y0 + s / 2, s * 0.28); this.yta(sx + k * s, y0, s, s, 10 + k); }
+    for (let k = 0; k < p.max; k++) { box(c, sx + k * s + 2, y0 + 2, s - 4, s - 4, s * 0.18, this.v[k] === undefined ? 'rgba(255,255,255,.14)' : MUSTARD, INK, 3); if (this.v[k] !== undefined) pil(c, this.v[k], sx + (k + 0.5) * s, y0 + s / 2, s * 0.28); this.blink(c, k, sx + k * s, y0, s); this.yta(sx + k * s, y0, s, s, 10 + k); }
     const y1 = y0 + s + 6, h = H - y1 - 4, w = Math.min(kb - 6, h * 1.9, 460), kx = x0 + (kb - w) / 2, u = w * 0.62 / 3, uh = h / 3, full = this.v.length >= p.max; // styrkors till vänster, ångra och kör till höger
     [[1, 0, 0], [2, 1, 1], [1, 2, 2], [0, 1, 3]].forEach(([i, j, q]) => { const x = kx + i * u, y = y1 + j * uh; knapp(c, '', x + 2, y + 2, u - 4, uh - 6, CREAM, full); pil(c, q, x + u / 2, y + uh / 2 - 1, Math.min(u, uh) * 0.3, '#3d8bff'); this.yta(x, y, u, uh, q); });
     const hx = kx + w * 0.65, hw = w * 0.35; knapp(c, 'Ångra', hx, y1 + 2, hw, h * 0.36 - 4, '#ffb1a5', !this.v.length); this.yta(hx, y1, hw, h * 0.38, 'bort'); knapp(c, 'Klar!', hx, y1 + h * 0.42, hw, h * 0.58 - 4, '#7be09c', !this.v.length); this.yta(hx, y1 + h * 0.4, hw, h * 0.6, 'klar');

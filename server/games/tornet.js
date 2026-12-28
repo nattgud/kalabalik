@@ -2,10 +2,10 @@
 import { Game, R, clamp, rnd } from './base.js';
 export default class Tornet extends Game {
   static meta = { id: 'tornet', name: 'Tornet', rule: 'Släpp klossen rakt ovanpå tornet. Det som sticker ut kapas. Högst torn vinner!', cat: 'tajming', pad: 'button', min: 2, near: true, rot: 'hojd', level: 2 };
-  constructor(s) { super(s); this.limit = 45; this.botRate = [0.012, 0.02]; this.p = s.map(() => ({ b: [[0, 1]], t0: 0.3, side: 1, perf: 0, aim: 0 })); this.best = s.map(() => 0); this.padAll({ type: 'button', label: 'Släpp', icon: 'drop' }); }
+  constructor(s) { super(s); this.limit = 45; this.botRate = [0.012, 0.02]; this.p = s.map(() => ({ b: [[0, 1]], t0: 0.3, side: 1, perf: 0, aim: 0, du: -9 })); this.best = s.map(() => 0); this.padAll({ type: 'button', label: 'Släpp', icon: 'drop' }); }
   init() { return { b: this.p.map((p) => p.b.map(([x, w]) => [R(x * 1000), R(w * 1000)])) }; }
   per(p) { return Math.max(0.95, 2.1 - p.b.length * 0.045); }
-  pos(p, t) { const k = ((t - p.t0) / this.per(p)) % 1, tri = k < 0.5 ? k * 4 - 1 : 3 - k * 4; return clamp(t < p.t0 ? -1 : tri, -1, 1) * p.side * 1.15; }
+  pos(p, t) { const k = ((t - p.t0) / this.per(p)) % 1, tri = k < 0.5 ? k * 4 - 1 : 3 - k * 4; return clamp(t < p.t0 ? -1 : tri, -1, 1) * p.side * 1.15 + (t >= p.du && t < p.du + 2 ? 0.2 * Math.sin((t - p.du) * 3 * Math.PI) : 0); } // du: då satte sig duvan på klossen och började gunga den (sabotage)
   btn(i, d) {
     // seen: tiden på spelarens bild. Trycket gäller klossen som syntes då, och räknas inte om nästa kloss inte hade kommit fram än.
     const p = this.p[i], seen = this.now - this.lag(i); if (!d || seen < p.t0 - 0.002) return;

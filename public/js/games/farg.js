@@ -9,7 +9,7 @@ function pool(c, x, y, r) {
   blob(r + 13, INK); blob(r + 7, OLJA); c.lineCap = 'round'; c.lineWidth = 6; for (const [q, f] of [[0.72, '#ff7ad9'], [0.54, '#59d7ff'], [0.36, '#ffe27a']]) { c.strokeStyle = f; c.globalAlpha = 0.6; c.beginPath(); c.arc(x, y, r * q, 3.4, 5.2); c.stroke(); } c.globalAlpha = 1;
   poly(c, [[x, y - 24], [x + 30, y + 27], [x - 30, y + 27]], '#ffc233', INK, 5); box(c, x - 3.5, y - 7, 7, 17, 3, INK); circle(c, x, y + 18, 4, INK);
 }
-function cell(S, k, t) { const { c: C, s, x0, y0 } = S.init, q = S.layer('paint').c; q.fillStyle = shade(TEAM[t], k * 7 % 5 / 5 * 0.12); q.fillRect(x0 + (k % C) * s, y0 + Math.floor(k / C) * s, s, s); }
+function cell(S, k, t) { const { c: C, s, x0, y0 } = S.init, q = S.layer('paint').c; q.fillStyle = t < 0 ? ((k % C + Math.floor(k / C)) % 2 ? '#f4e6c8' : '#fff8e8') : shade(TEAM[t], k * 7 % 5 / 5 * 0.12); q.fillRect(x0 + (k % C) * s, y0 + Math.floor(k / C) * s, s, s); }
 export default {
   bg: '#fff1d6', follow: true, aim: (S) => Object.values(S.s.w).map((w) => [w[0], w[1], '#ff8fb8']),
   start(S) { // golvet och färgen är samma bild

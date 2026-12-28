@@ -173,7 +173,7 @@ export class Arena extends Game {
     this.bounce = 0.6;
     this.dashV = 720;
     this.dashCd = 1.1;
-    this.b = seats.map(() => ({ x: W / 2, y: H / 2, vx: 0, vy: 0, mx: 0, my: 0, a: 90, r, on: true, stun: 0, cd: 0, dash: 0, z: 0, vz: 0, boost: 1, hitBy: -1 }));
+    this.b = seats.map(() => ({ x: W / 2, y: H / 2, vx: 0, vy: 0, mx: 0, my: 0, a: 90, r, on: true, stun: 0, cd: 0, dash: 0, z: 0, vz: 0, boost: 1, seg: 1, hitBy: -1 }));
   }
   // Banans storlek: k gånger grundytan. Överst lämnas plats för klocka och poäng.
   arena(k = grow(this.n)) { this.k = k; this.W = R(W * k); this.H = R(H * k); this.box = [30, 85, 1570, 880].map((v) => R(v * k)); this.mx = this.W / 2; this.my = R(483 * k); }
@@ -200,13 +200,13 @@ export class Arena extends Game {
   }
   jump(i, v = 430) { const b = this.b[i]; if (!b.on || b.z > 0 || b.stun > 0) return; b.vz = v; b.z = 0.1; this.ev('jump', { x: R(b.x), y: R(b.y), i }); }
   selfRules() { return { m: 'arena', grip: this.grip, dashV: this.dashV, dashCd: this.dashCd, r: this.r }; }
-  selfAt(i) { const b = this.b[i]; return b.on ? [R1(b.x), R1(b.y), R(b.vx), R(b.vy), b.a, R(b.z), R(b.vz), R2(b.stun), R2(b.dash), R2(b.cd), R(this.speed * b.boost), this.box] : null; }
+  selfAt(i) { const b = this.b[i]; return b.on ? [R1(b.x), R1(b.y), R(b.vx), R(b.vy), b.a, R(b.z), R(b.vz), R2(b.stun), R2(b.dash), R2(b.cd), R(this.speed * b.boost * b.seg), this.box] : null; }
   physics(dt) {
     const bs = this.b;
     for (const b of bs) {
       if (!b.on) continue;
       b.cd -= dt; b.stun -= dt; b.dash -= dt;
-      const free = b.stun <= 0, sp = this.speed * b.boost;
+      const free = b.stun <= 0, sp = this.speed * b.boost * b.seg; /* seg: står i lera, slem eller snö (sabotage) */
       const k = Math.min(1, this.grip * dt * (b.dash > 0 ? 0.25 : 1));
       b.vx += ((free ? b.mx * sp : 0) - b.vx) * k;
       b.vy += ((free ? b.my * sp : 0) - b.vy) * k;

@@ -35,7 +35,7 @@ export default class Hinderbana extends Game {
     const p = this.p[i], miss = () => { this.skillErr[i] = rnd(-34, 26) * (1.15 - skill); }; if (p.done) return;
     if (p.st) { miss(); p.wall = 0; return; } // nytt försök, ny tajming: annars görs samma miss om och om igen
     let want = false, wall = false;
-    for (const o of this.obs) {
+    for (const o of this.skal ? [...this.obs, ...this.skal] : this.obs) { // skal: bananskal från sabotage
       if (o.f !== p.f) continue;
       const [s, h] = this.pos(o), d = s - o.w / 2 - p.s;
       if (o.type === 'såg' && h > 92) continue;

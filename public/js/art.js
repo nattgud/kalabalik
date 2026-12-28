@@ -157,12 +157,12 @@ export class Fx {
   constructor() { this.a = []; }
   burst(x, y, col, n = 12, v = 260, o = {}) { if (this.a.length > 260) n = Math.min(n, 3); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, q = v * (0.35 + Math.random() * 0.65); this.a.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, g: o.g || 0, t: 0, l: (o.l || 0.55) * (0.6 + Math.random() * 0.6), r: (o.r || 9) * (0.5 + Math.random() * 0.7), col: Array.isArray(col) ? col[i % col.length] : col, k: o.k || 'dot', s: Math.random() * 6 }); } }
   ring(x, y, col, r = 90, l = 0.4) { this.a.push({ k: 'ring', x, y, vx: 0, vy: 0, g: 0, t: 0, l, r, col }); }
-  text(x, y, s, col = '#fff', size = 38) { this.a.push({ k: 'text', x, y, vx: 0, vy: -90, g: 0, t: 0, l: 0.9, r: size, s, col }); }
+  text(x, y, s, col = '#fff', size = 38, rot = 0) { this.a.push({ k: 'text', rot, x, y, vx: -90 * Math.sin(rot), vy: -90 * Math.cos(rot), g: 0, t: 0, l: 0.9, r: size, s, col }); }
   draw(c, dt, px) {
     let n = 0;
     for (const p of this.a) {
       p.t += dt; if (p.t >= p.l) continue; this.a[n++] = p; const k = p.t / p.l; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.k !== 'text') { p.vx *= 1 - dt * 2.4; if (!p.g) p.vy *= 1 - dt * 2.4; }
-      if (p.k === 'ring') { c.globalAlpha = 1 - k; circle(c, p.x, p.y, p.r * (0.25 + 0.75 * Math.sqrt(k)), null, p.col, 12 * (1 - k) + 1); } else if (p.k === 'text') { c.globalAlpha = Math.min(1, 3 * (1 - k)); label(c, p.s, p.x, p.y, p.r, p.col, px); } else if (p.k === 'conf') { c.save(); c.translate(p.x, p.y); c.rotate(p.s + p.t * 7); c.fillStyle = p.col; c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); c.restore(); } else circle(c, p.x, p.y, p.r * (1 - k), p.col);
+      if (p.k === 'ring') { c.globalAlpha = 1 - k; circle(c, p.x, p.y, p.r * (0.25 + 0.75 * Math.sqrt(k)), null, p.col, 12 * (1 - k) + 1); } else if (p.k === 'text') { c.globalAlpha = Math.min(1, 3 * (1 - k)); if (p.rot) { c.save(); c.translate(p.x, p.y); c.rotate(-p.rot); label(c, p.s, 0, 0, p.r, p.col, px); c.restore(); } else label(c, p.s, p.x, p.y, p.r, p.col, px); } else if (p.k === 'conf') { c.save(); c.translate(p.x, p.y); c.rotate(p.s + p.t * 7); c.fillStyle = p.col; c.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); c.restore(); } else circle(c, p.x, p.y, p.r * (1 - k), p.col);
       c.globalAlpha = 1;
     }
     this.a.length = n;
