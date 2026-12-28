@@ -16,9 +16,10 @@ const BILD = {
 const SKOLD = '<path d="M32 6 54 14v16c0 14-9 23-22 28C19 53 10 44 10 30V14Z" fill="#8fd3ff"/>';
 const NAMN = { banan: 'Bananskal', kyckling: 'Kyckling', darr: 'Darrisen', ljus: 'Rampljus', tomat: 'Tomat', vind: 'Vindpust' };
 // Vad den drabbade får läsa
-const SAGT = { banan: 'Hoppsan, du halkade!', kyckling: 'Du blev påsprungen av en kyckling!', darr: 'Darrisen! Styrningen skakar', ljus: 'Rampljuset! Den som knuffar dig får poäng', tomat: 'Tomat!', vind: 'En vindpust tog tag i dig!' };
+const SAGT = { banan: 'Hoppsan, du halkade!', kyckling: 'Du blev påsprungen av en kyckling!', darr: 'Darrisen! Håll emot!', ljus: 'Rampljuset! Den som knuffar dig får poäng', tomat: 'Tomat!', vind: 'En vindpust tog tag i dig!' };
 export const DARRTID = 1.2; // samma som i server/sabotage.js
-export const skak = (d) => { if (!d) return 0; const t = (performance.now() - d.t0) / 1000; return t < 0 || t >= DARRTID ? 0 : d.sida * d.a * Math.sin(t / DARRTID * Math.PI * 6); };
+const TAPP = 1000; // ms, samma som i server/sabotage.js
+export const skak = (d) => { if (!d) return 0; const t = (performance.now() - d.t0) / 1000; return t < 0 || t >= DARRTID ? 0 : d.sida * d.a * (0.6 * Math.sin(t / DARRTID * Math.PI * 6) + 0.55 * Math.sin(t / DARRTID * Math.PI)); };
 
 const el = (cls, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
 export class Sabotage {
@@ -37,7 +38,7 @@ export class Sabotage {
   }
   // Meddelande från servern
   fran(d) {
-    if (d.m === 'ladda') { this.full = false; this.b.hidden = false; document.body.classList.toggle('sabq', d.typ === 'tomat'); this.b.className = 'sab'; this.b.querySelector('i').innerHTML = svg(BILD[d.typ]); this.b.setAttribute('aria-label', `Sabotage: ${NAMN[d.typ]}`); const kvar = d.kvar ?? d.s; this.matare(1 - kvar / d.s, kvar); }
+    if (d.m === 'borta') { this.b.hidden = this.s.hidden = true; this.full = false; } else if (d.m === 'ladda') { this.full = false; this.b.hidden = false; document.body.classList.toggle('sabq', d.typ === 'tomat'); this.b.className = 'sab'; this.b.querySelector('i').innerHTML = svg(BILD[d.typ]); this.b.setAttribute('aria-label', `Sabotage: ${NAMN[d.typ]}`); const kvar = d.kvar ?? d.s; this.matare(1 - kvar / d.s, kvar); }
     else if (d.m === 'full') { const ny = !this.full; this.full = true; this.b.hidden = false; this.b.className = 'sab full'; this.matare(1, 0); if (ny) buzz([45, 50, 45]); }
     else if (d.m === 'skydd') this.s.hidden = !d.pa; else if (d.m === 'bonus') { this.text(`Rätt knuffat! ${d.text}`, true); buzz(40); }
     else if (d.m === 'traff') { this.text(d.av >= 0 ? `${SAGT[d.typ]} (${this.vem(d.av)})` : SAGT[d.typ]); buzz([70, 40, 90]); if (d.typ === 'darr') this.pads.skak = { t0: performance.now(), a: d.a, sida: d.sida }; if (d.typ === 'tomat') this.tomat(d.id, d.d); }
@@ -61,7 +62,7 @@ export class Sabotage {
     k.tid = setTimeout(() => this.nastan(k), Math.max(300, max - 350));
   }
   nastan(k) { if (k.klar || this.klet !== k) return; k.klar = 1; clearTimeout(k.tid); k.d.classList.add('borta'); buzz(25); this.slapp(k); }
-  slapp(k) { clearTimeout(k.sl); if (!k.nere.size) k.sl = setTimeout(() => { if (this.klet !== k) return; this.pads.nyss += performance.now() - k.t0; this.skicka({ ren: k.id }); this.torrt(); }, 250); } // tiden man torkade räknas inte som tänketid
+  slapp(k) { clearTimeout(k.sl); if (!k.nere.size) k.sl = setTimeout(() => { if (this.klet !== k) return; this.pads.nyss += Math.max(0, performance.now() - k.t0 - TAPP); this.skicka({ ren: k.id }); this.torrt(); }, 250); } // tomaten kostar högst en sekund, resten räknas inte som tänketid
   torrt() { const k = this.klet; if (!k) return; clearTimeout(k.tid); clearTimeout(k.sl); k.d.remove(); this.klet = null; this.pads.sparr = false; }
   // Kommer en ny fråga eller ett besked är tomaten borta. Ritas samma fråga om läggs den tillbaka överst.
   nyPad(p) { const k = this.klet; if (!k) return; if (!p || p.type !== k.typ || p.key !== k.key) this.torrt(); else if (!k.d.isConnected) this.pad.append(k.d); }
