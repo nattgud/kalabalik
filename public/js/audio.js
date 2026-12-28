@@ -22,6 +22,8 @@ const silly = (k, n, d, at = 0) => { if (ac && ac.state === 'running') INST[k](a
 const last = {};
 const S = {
   prov: () => { tone(1500, 0.05, { type: 'triangle', v: 0.5 }); noise(0.02, { f: 3000, v: 0.3 }); }, tick: () => tone(660, 0.09, { type: 'triangle', v: 0.3 }), go: () => { tone(880, 0.35, { type: 'triangle', v: 0.35 }); tone(1320, 0.35, { type: 'triangle', v: 0.2 }); },
+  pew: () => tone(1500, 0.13, { to: 190, v: 0.055 }), smula: () => noise(0.16, { f: 1500, to: 500, v: 0.22 }), sten: () => noise(0.28, { f: 700, to: 180, q: 0.6, v: 0.4 }), bumling: () => noise(0.5, { f: 320, to: 60, q: 0.5, v: 0.7 }),
+  halk: () => tone(900, 0.32, { type: 'sine', to: 240, v: 0.3 }), kluck: () => { [0, 0.09, 0.19].forEach((at, i) => tone(i === 2 ? 780 : 520, i === 2 ? 0.16 : 0.05, { to: i === 2 ? 1150 : 700, v: 0.09, at })); }, brr: () => { for (let i = 0; i < 7; i++) tone(i % 2 ? 190 : 260, 0.05, { v: 0.07, at: i * 0.055 }); }, splatt: () => { noise(0.22, { f: 900, to: 200, v: 0.45 }); tone(170, 0.14, { type: 'sine', to: 70, v: 0.4 }); },
   jump: () => tone(300, 0.13, { to: 620, v: 0.07 }), flap: () => noise(0.09, { f: 700, to: 300, v: 0.12 }), dash: () => noise(0.18, { f: 500, to: 1800, v: 0.16 }), bump: () => silly('boing', -10, 0.2),
   hit: () => { tone(220, 0.22, { to: 80, v: 0.16 }); noise(0.12, { f: 900, v: 0.2 }); }, fall: () => tone(1250, 0.6, { type: 'sine', to: 160, v: 0.3 }), splash: () => noise(0.5, { f: 1500, to: 300, v: 0.4 }),
   boom: () => { noise(0.8, { f: 300, to: 60, q: 0.4, v: 1 }); tone(120, 0.6, { type: 'sine', to: 35, v: 0.7 }); }, coin: () => { tone(988, 0.07, { v: 0.09 }); tone(1319, 0.2, { v: 0.09, at: 0.07 }); }, throw: () => noise(0.12, { f: 900, to: 2200, v: 0.1 }), puff: () => noise(0.1, { f: 2500, v: 0.08 }),

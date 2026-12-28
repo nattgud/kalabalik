@@ -88,7 +88,9 @@ export class Game {
   padAll(p) { for (let i = 0; i < this.n; i++) this.pad(i, typeof p === 'function' ? p(i) : p); }
   // Hur gammal bilden var när spelaren tryckte. Gör tajming rättvis även med långsammare nät.
   // Mobilen skickar med vilken tid dess bild visade (age räknas ut i rooms.js). Annars: vägen dit och tillbaka plus fördröjningen.
-  lag(i) { const s = this.seats[i]; return s.bot ? 0 : (s.age ?? clamp(s.rtt() / 1000, 0, 0.35) + VIEW_DELAY) + (s.sen || 0); }
+  lag(i) { const s = this.seats[i]; return s.bot ? 0 : (s.age ?? clamp(s.rtt() / 1000, 0, 0.35) + VIEW_DELAY) + (s.sen || 0) + this.kladd(i); }
+  // Så länge har en tomat (server/sabotage.js) täckt frågan för spelaren. Den tiden räknas inte
+  kladd(i) { const k = this.klet; return k && k.st === this.stStart ? k.s[i] : 0; }
   // Lutningsspelen: mobilen mäter sitt nolläge medan man räknar ner och låser det när go kommer
   tilt(go) { this.zeroed = go; for (let i = 0; i < this.n; i++) if (!go || this.pads[i]?.type === 'luta') this.pad(i, { type: 'luta', key: 'luta', go }); }
 
@@ -102,7 +104,7 @@ export class Game {
   // mätt av mobilen själv på den gemensamma klockan. Då spelar nätet ingen roll. undefined = mobilen har ingen klocka, gå efter lag() i stället
   sedan(i) { const h = this.seats[i].hit; return h === undefined || !(this.a > 0) ? undefined : (h - this.a) / 1000 * (this.fart || 1); }
   // Så länge har spelaren haft frågan framför sig, enligt mobilen. raw är serverns egen mätning, där nätets väg fram och tillbaka ingår
-  tagit(i, raw) { const u = this.seats[i].sett; return u === undefined ? raw : clamp(u / 1000 * (this.fart || 1), Math.max(0, raw - 0.6), raw); }
+  tagit(i, raw) { raw = Math.max(0, raw - this.kladd(i)); const u = this.seats[i].sett; return u === undefined ? raw : clamp(u / 1000 * (this.fart || 1), Math.max(0, raw - 0.6), raw); }
 
   step(dt) {
     if (this.over) return;

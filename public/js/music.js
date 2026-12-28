@@ -14,6 +14,8 @@ const dor = (g, t, d, v) => { g.setValueAtTime(0.0001, t); g.exponentialRampToVa
 const glid = (o, f, t, d) => o.frequency.exponentialRampToValueAtTime(f, t + d);
 
 export const INST = {
+  // Ljudkretsen i ett gammalt arkadspel: fyrkantsvåg som hoppar rakt till tonen
+  blip(ac, bus, s, t, d) { const f = hz(s), g = amp(ac, bus), top = filt(ac, 'lowpass', 5200, 0.5); top.connect(g); for (const [k, v] of [[1, 0.15], [2, 0.04]]) osc(ac, 'square', f * k, t, d).connect(del(ac, v, top)); dor(g.gain, t, d, 1); },
   // Kazoo: två surrande röster som glider upp i tonen, genom ett litet plaströr
   kazoo(ac, bus, s, t, d) {
     const f = hz(s), g = amp(ac, bus), top = filt(ac, 'lowpass', 7000, 0.5), a = filt(ac, 'peaking', 1350, 1.1), low = filt(ac, 'highpass', 260, 0.6); a.gain.value = 9; low.connect(a); a.connect(top); top.connect(g);
@@ -86,6 +88,8 @@ export async function prepare(ac, s, len) {
 const M = [0, 4, 7], m = [0, 3, 7], D7 = [0, 4, 10], ch = (r, k = M) => k.map((x) => x + r);
 // komp: t = bas på grundtonen, T = bas på kvinten, p = prutt, o = ackord ("pah"), c = koskälla, h = hatt, k = klapp
 export const SONGS = {
+  retro: { bpm: 138, lead: ['blip', 'blip'], comp: 't.t.t.tt', perc: 'k.h.k.hh', ch: [ch(-3, m), ch(-3, m), ch(-7), ch(-7), ch(0), ch(0), ch(-5), ch(-5), ch(-3, m), ch(-3, m), ch(-7), ch(-7), ch(2, m), ch(2, m), ch(-8, D7), ch(-3, m)],
+    mel: '9 . 12 . 16 . 12 . | 9 . 16 14 12 . . . | 5 . 9 . 12 . 9 . | 5 . 12 11 9 . . . | 7 . 12 . 16 . 12 . | 19 . 16 . 12 . . . | 7 . 11 . 14 . 11 . | 14 12 11 9 7 . . . | 9 9 . 9 12 . 16 . | 17 16 14 12 9 . . . | 9 9 . 9 12 . 17 . | 16 14 12 11 9 . . . | 14 . 9 . 17 . 14 . | 12 . 9 . 5 . . . | 8 . 11 . 14 . 16 . | 9 . . 9 9 . . .' },
   lobby: { bpm: 122, lead: ['kazoo', 'voice'], comp: 'to.oTo.o', perc: 'h.k.h.kc', ch: [ch(0), ch(0), ch(-5, D7), ch(-5, D7), ch(-5, D7), ch(-5, D7), ch(0), ch(0), ch(5), ch(5), ch(0), ch(0), ch(2, D7), ch(-5, D7), ch(0), ch(0)],
     mel: '4 . 7 . 12 . 7 . | 9 7 4 7 4 . . . | 5 . 7 . 11 . 7 . | 9 7 5 7 2 . . . | 2 2 5 5 7 . 11 . | 14 - 11 . 7 . . . | 12 . 7 . 4 5 6 7 | 0 . 12 . . . . . | 9 - 5 . 9 . 12 . | 14 12 9 5 9 . . . | 7 - 4 . 7 . 12 . | 13 12 7 4 7 . . . | 6 . 9 . 12 . 9 . | 11 9 7 5 2 . 1 . | 0 4 7 4 12 . 11 . | 12 . . 0 0 . . .' },
   fart: { bpm: 164, lead: ['whistle', 'kazoo'], comp: 'tooTootT', perc: 'hhkhhhkc', ch: [ch(-3, m), ch(-3, m), ch(-4), ch(-5, D7), ch(-3, m), ch(-3, m), ch(-1, D7), ch(-8, D7), ch(0), ch(-5), ch(-3, m), ch(-8, D7), ch(0), ch(-5), ch(-8, D7), ch(-3, m)],

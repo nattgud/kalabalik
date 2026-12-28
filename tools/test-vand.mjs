@@ -1,7 +1,7 @@
 // Vändknappen i lutningsspelen: bilden ska ligga kvar när mobilen vrider sig själv, se likadan ut i alla fyra lägen, och lutningen ska styra åt rätt håll.
 // Kräver Chrome och att servern körs.   URL=http://localhost:3100/ node tools/test-vand.mjs [spel ...]   BILDER=mapp sparar bilder
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path';
-const URL0 = process.env.URL || 'http://localhost:3100/', SPEL = process.argv.slice(2).length ? process.argv.slice(2) : ['kulan', 'lindansaren', 'kanoten'], PORT = 20000 + (process.pid % 20000), wait = (ms) => new Promise((r) => setTimeout(r, ms)), UT = process.env.BILDER; let fel = 0; const ok = (v, t) => { console.log(v ? 'ok ' : 'FEL', t); if (!v) fel++; };
+const URL0 = process.env.URL || 'http://localhost:3100/', SPEL = process.argv.slice(2).length ? process.argv.slice(2) : ['kulan', 'lindansaren', 'hebi'], PORT = 20000 + (process.pid % 20000), wait = (ms) => new Promise((r) => setTimeout(r, ms)), UT = process.env.BILDER; let fel = 0; const ok = (v, t) => { console.log(v ? 'ok ' : 'FEL', t); if (!v) fel++; };
 const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find((p) => p && fs.existsSync(p)), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kalabalik-vand-'));
 const ch = spawn(exe, ['--headless=new', `--remote-debugging-port=${PORT}`, '--user-data-dir=' + dir, '--mute-audio', '--no-first-run', '--disable-background-timer-throttling', 'about:blank']);
 for (let i = 0; i < 50; i++) { await wait(200); if (await fetch(`http://127.0.0.1:${PORT}/json`).catch(() => null)) break; }
@@ -18,7 +18,7 @@ try {
   await cdp('Page.navigate', { url: URL0 + '?slot=vand' }); for (let i = 0; i < 40; i++) { await wait(250); if (await run('[...document.querySelectorAll(".screen")].some((e) => !e.hidden)')) break; }
   await run(`document.querySelector('#m-name').value = 'Vand'`); await klick('#m-create'); await wait(900); await klick('[data-bot="1"]'); await wait(300);
   await run(`Promise.all([import('/js/vand.js'), import('/js/rorelse.js')]).then(([a, b]) => { window.V = a.vand; window.S = b.sens; })`);
-  const lista = () => run(`[...document.querySelectorAll('#cv, #pad, #pad *:not(svg *):not(.hjalp):not(.hjalp *):not(.knob):not(.kanot):not(.kanot *), #menubtn, #vandbtn, #h-time')].filter((e) => e.offsetWidth && !e.closest('.msg')).map((e) => [e.id || e.className, ...V.horn(e).map(Math.round), e.offsetWidth, e.offsetHeight])`);
+  const lista = () => run(`[...document.querySelectorAll('#cv, #pad, #pad *:not(svg *):not(.hjalp):not(.hjalp *):not(.knob):not(.orm):not(.orm *), #menubtn, #vandbtn, #h-time')].filter((e) => e.offsetWidth && !e.closest('.msg')).map((e) => [e.id || e.className, ...V.horn(e).map(Math.round), e.offsetWidth, e.offsetHeight])`);
   const ute = () => run(`[...document.querySelectorAll('#cv, #pad button, #menubtn, #vandbtn')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -2 || r.top < -2 || r.right > innerWidth + 2 || r.bottom > innerHeight + 2); }).map((e) => e.id || e.className)`);
   const lika = (a, b) => { const d = a.filter((x, i) => !b[i] || x.some((v, k) => (k ? Math.abs(v - b[i][k]) > 2 : v !== b[i][k]))); return a.length === b.length && !d.length ? '' : `${a.length}/${b.length} delar, ` + JSON.stringify(d.slice(0, 2)) + ' ' + JSON.stringify(b.slice(0, 2)); };
   for (const g of SPEL) {

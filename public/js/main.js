@@ -4,6 +4,7 @@ import { SOCKET_URL, SOCKET_PATH, VERSION } from './config.js';
 import { faceURL, Fx, COLORS, ord } from './art.js';
 import { Stage, Demo, thumb } from './stage.js';
 import { Pads, padPicture } from './pads.js';
+import { Sabotage } from './sabotage.js';
 import { buzzAll } from './buzz.js';
 import { sens } from './rorelse.js';
 import { vand } from './vand.js';
@@ -29,7 +30,7 @@ const call = (ev, d = {}) => new Promise((res) => sock.timeout(8000).emit(ev, d,
 const stage = new Stage($('#cv'), { maxPx: TV ? 1 : 2 });
 // Styr figuren direkt på den egna skärmen (predict.js)
 const pads = new Pads($('#pad'), (ev, d) => { if ((ev === 'b' || ev === 'a') && stage.S) { d.T = Math.round(stage.S.t * 1000); } if (ev === 'a' || ev === 'b') { const nu = performance.now(), e = nu - window.event?.timeStamp, sen = e > 0 && e < 250 ? e : 0; /* webbläsaren kan ha varit upptagen */ if (d.s === undefined && synk.ok) d.s = Math.round((synk.now() - (d.e || sen)) * 10) / 10; if (ev === 'a') d.u = Math.round(nu - sen - pads.nyss); } if ((ev === 'b' || ev === 'a') && stage.S) { if (ev === 'b') { d.q = pads.seq = (pads.seq || 0) + 1; stage.input({ q: d.q, d: d.d, icon: pads.p?.icon }); } } sock.emit(ev, d); }, () => { const m = me(); return !watching() && m ? `<img src="${faceURL(m.c, m.h)}" alt=""><b>${esc(m.name)}<small>Var är jag?</small></b>` : ''; });
-stage.steer = () => pads.axis[0]; stage.sikt = () => (pads.p?.type === 'bowla' ? pads.sikt : null); stage.hall = () => (pads.p?.type === 'halla' ? pads.hall : null); pads.onPaddel = (s) => { if (stage.S) stage.g.paddel?.(stage.S, s); }; pads.onSteer = (q) => { if (stage.S) stage.g.styr?.(stage.S, pads.axis[0]); stage.input({ q, x: pads.axis[0], y: pads.axis[1] }); const m = stage.pre?.sent; if (m) { m.set(q, performance.now()); if (m.size > 60) m.delete(m.keys().next().value); } };
+stage.steer = () => pads.ut[0]; stage.sikt = () => (pads.p?.type === 'bowla' ? pads.sikt : null); stage.hall = () => (pads.p?.type === 'halla' ? pads.hall : null); pads.onSling = (s) => { if (stage.S) stage.g.sling?.(stage.S, s); }; pads.onSteer = (q) => { if (stage.S) stage.g.styr?.(stage.S, pads.ut[0]); stage.input({ q, x: pads.ut[0], y: pads.ut[1] }); const m = stage.pre?.sent; if (m) { m.set(q, performance.now()); if (m.size > 60) m.delete(m.keys().next().value); } };
 const player = (id) => app.room?.players.find((p) => p.id === id), me = () => player(app.me), isHost = () => !!app.me && app.room?.host === app.me;
 const watching = () => TV || !!app.scene?.watch;
 const screen_ = window.screen; // screen() är vår egen funktion för att byta skärm
@@ -77,9 +78,11 @@ sock.on('scene', (s) => onScene(s));
 // s = läget. I samma meddelande kan det ligga saker som hänt (ev) och den egna figurens exakta läge (me).
 sock.on('s', ({ me: own, ev, ...s }) => { if (app.scr === 'play') { stage.push(s); if (own) stage.mine({ ...own, T: s.T }); } if (ev) stage.events(ev); });
 sock.on('ev', (l) => stage.events(l));
-sock.on('pad', (p) => { if (app.scr === 'play') pads.show(p); else app.latePad = p; });
+sock.on('pad', (p) => { if (app.scr === 'play') { pads.show(p); sab.nyPad(p); } else app.latePad = p; });
+const sab = new Sabotage({ rot: $('#s-play'), pad: $('#pad'), pads, skicka: (d, cb) => sock.emit('sab', d, cb), vem: (i) => app.scene?.seats?.[i]?.name || 'någon' });
+let sabKo = []; sock.on('sab', (d) => { if (TV) return; if (app.scr === 'play') sab.fran(d); else sabKo.push(d); }); // den första laddningen hinner fram före spelskärmen
 sock.on('ping', (i) => { if (app.scr === 'play') stage.ping(i); });
-sock.on('over', () => { if (!TV) pads.show({ type: 'msg', big: 'Slut!', text: 'Räknar poäng …' }); if (watching()) { banner('SLUT!'); if (loud()) sfx('over'); } });
+sock.on('over', () => { sab.stang(); if (!TV) pads.show({ type: 'msg', big: 'Slut!', text: 'Räknar poäng …' }); if (watching()) { banner('SLUT!'); if (loud()) sfx('over'); } });
 // Paus när TV:n hänger sig. Mobiler som visar spelet har redan nedräkningen i bilden.
 let pt = 0; const paus = (t, n = '') => { clearTimeout(pt); $('#paus').hidden = !t; $('#paus p').textContent = t || ''; $('#paus b').textContent = n; };
 sock.on('paus', (d) => { if (!d.on) cnt = -1; /* visa trean igen */ if (TV || app.scr !== 'play') return; if (d.on) return paus('Paus! Vi väntar på TV:n …'); if (watching()) return paus(); const f = (n) => { if (!n) return paus(); paus(d.again ? 'Omgången börjar om!' : 'Vi fortsätter!', n); pt = setTimeout(() => f(n - 1), 1000); }; f(3); });
@@ -87,6 +90,7 @@ sock.on('ready', (d) => { $('#i-count').textContent = `${d.r} av ${d.n} är redo
 sock.on('votes', (d) => $$('#v-opts button').forEach((b, i) => { b.querySelector('.n').textContent = d.c[i] || ''; }));
 
 function onScene(s) {
+  sab.stang();
   synkSlut();
   if (s.ph !== 'play') paus();
   app.scene = s; document.body.classList.toggle('ctrl', !TV && !s.watch && !!app.room?.tv); if (!TV && !app.me) return;
@@ -105,6 +109,7 @@ function lobby() {
   $('#l-wait').textContent = isHost() ? (on < 2 ? 'Bjud in någon, eller lägg till en bot.' : !valda && app.list.length ? 'Välj minst ett minispel längre ner.' : `${on} spelare är med.`) : `Väntar på att ${player(r.host)?.name || 'värden'} startar.`;
   for (const b of $$('#l-rounds button')) b.classList.toggle('sel', +b.dataset.r === st.rounds); for (const b of $$('#l-mode button')) b.classList.toggle('sel', b.dataset.m === st.mode);
   spel.rita();
+  for (const b of $$('#l-sab button')) b.classList.toggle('sel', !!b.dataset.s === st.sabotage); $('#l-sab-t').textContent = st.sabotage ? 'I många spel laddas en knapp upp. Tryck på den, så drabbas en slumpad motspelare av något litet: en tomat, ett bananskal eller en kyckling. Den som ligger sist går alltid fri.' : 'Ingen kan sabotera för någon annan.';
   tvBox(); sensBox();
 }
 const spel = spellista({ list: () => app.list, st: () => app.room?.settings, hinder: () => app.room?.hinder || {}, host: isHost, spela: (id) => begin(id), bild: thumb, valj: (ids, med) => { Object.assign(app.room.settings, valjSpel(app.list, app.room.settings, ids, med)); lobby(); sock.emit('set', { spel: ids, med }); } }); // syns direkt, servern svarar strax
@@ -127,6 +132,7 @@ function sensBox() {
   $('#l-aktiv').hidden = !isHost() && !st.aktiva; $('#l-akt-t').textContent = st.aktiva ? `Spel där man lutar, skakar och svingar mobilen. ${sensText()}` : 'Spelen där man rör på mobilen är inte med.'; $('#l-kam-t').hidden = !st.aktiva; $('#l-kam').hidden = !st.aktiva || ['dator', 'http', 'saknas'].includes(kam.kod); $('#l-kam-t').textContent = `Kameraspelen: ${kam.kod === 'ok' ? 'din kamera fungerar.' : kam.kod ? KOD[kam.kod] : 'letar färger och känner av din hand. Bilden stannar i mobilen.'}`; $('#l-kam').textContent = kam.spelar ? 'Visa kameran' : kam.kod ? 'Försök igen' : 'Testa kameran'; $('#l-sens').hidden = !st.aktiva || !sens.asks || sens.thumb; $('#l-sens').textContent = 'Tillåt rörelse';
 }
 function introSens() { const e = $('#i-sens'); e.hidden = TV || !aktivt(); if (!e.hidden) e.textContent = kamspel() && !kam.spelar ? (kam.kod ? KOD[kam.kod] : 'Tryck Redo och tillåt kameran. Bilden stannar i mobilen.') : kamspel() ? 'Din kamera är redo.' : sens.asks && !sens.thumb ? 'Tryck Redo och svara Tillåt, så känner mobilen av rörelse.' : sensText(); }
+$('#l-sab').onclick = (e) => { if (e.target.dataset.s !== undefined) sock.emit('set', { sabotage: !!e.target.dataset.s }); };
 $('#l-akt').onclick = (e) => { if (e.target.dataset.a !== undefined) sock.emit('set', { aktiva: !!e.target.dataset.a }); };
 // Kameran: på bara i kameraspelen. Servern får veta om den fungerar, så att spelen kan stängas av med en förklaring
 const kamspel = () => ['intro', 'play'].includes(app.scene?.ph) && !!app.cat[app.scene.id]?.kamera;
@@ -186,7 +192,7 @@ $('#v-opts').onclick = (e) => { const b = e.target.closest('button'); if (!b || 
 
 function intro(s) {
   // Tidskänslan är tyst: där räknar man sekunder i huvudet, och musiken stör takten
-  screen('intro'); synk.tata(); const g = app.cat[s.id], w = watching(); music(loud() && !['tiosek', 'dirigenten'].includes(s.id) ? s.id === 'stromavbrott' ? 'tank' : ({ quiz: 'tank', klurigt: 'tank', minne: 'tank', tajming: 'tank', fart: 'fart', bana: 'bana' }[g.cat] || 'arena') : null, lat);
+  screen('intro'); synk.tata(); const g = app.cat[s.id], w = watching(); music(loud() && !['tiosek', 'dirigenten'].includes(s.id) ? s.id === 'stromavbrott' ? 'tank' : s.id === 'retromania' ? 'retro' : ({ quiz: 'tank', klurigt: 'tank', minne: 'tank', tajming: 'tank', fart: 'fart', bana: 'bana' }[g.cat] || 'arena') : null, lat);
   const m = me(); $('#i-you').innerHTML = m && !TV ? `${face(m, 'happy')}<b>Det här är du</b>` : '';
   $('#i-round').textContent = roundText(s); $('#i-name').textContent = g.name; $('#i-rule').textContent = g.rule; $('#i-pad').innerHTML = padPicture(g.pad === 'stick' && g.id === 'symbolgolv' ? 'stick0' : g.pad); introSens(); $('#i-ready').hidden = TV; $('#i-ready').disabled = false; $('#i-ready').textContent = 'Redo!'; $('#i-count').textContent = TV ? 'Tryck Redo på mobilen' : '';
   const still = s.id === 'quiz'; $('#i-demo').hidden = still; $('#i-img').hidden = !still; stopDemo(); if (still) thumb(s.id).then((u) => { $('#i-img').src = u; }); else if (w) runDemo($('#i-demo'), s.id); if (loud()) sfx('go');
@@ -220,6 +226,7 @@ function showRot() {
 addEventListener('resize', showRot); for (const q of ['#i-ready', '#m-create', '#m-join button', '#l-start']) $(q).addEventListener('click', fullscreen);
 
 function play(s) {
+  const ko = sabKo; sabKo = []; setTimeout(() => { if (app.scene === s) ko.forEach((d) => sab.fran(d)); });
   app.seen = 0;
   screen('play'); if (s.duel) synk.tata(); if (s.duel) music(loud() ? 'fart' : null, lat); const seat = s.seats.findIndex((p) => p.id === app.me); document.body.classList.toggle('nostage', !watching()); document.body.classList.toggle('klar', watching() && ['inkognito', 'stromavbrott', 'symbolgolv'].includes(s.id)); /* genomskinliga knappar: hela planen måste synas */ $('#h-banner').hidden = true; lead = 99;
   stage.near = !TV && app.room?.tv > 0; stage.mute = !loud(); if (watching()) stage.open(s, seat); else stage.close(); pads.show(app.latePad && seat >= 0 ? app.latePad : seat < 0 && !TV ? s.duel ? { type: 'msg', big: 'Avgörande!', text: `${s.seats.length} ligger lika. Först att trycka vinner.` } : { type: 'msg', big: 'Du är med snart', text: 'Du får vara med i nästa minispel.' } : null); app.latePad = null; if (TV) pads.show(null); requestAnimationFrame(() => stage.S && stage.resize());

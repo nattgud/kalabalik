@@ -1,4 +1,4 @@
-// Telefonens rörelsesensorer: lutning (Kulan, Servitören, Lindansaren), hur mycket mobilen rör sig (Frys!), när den dras (Vilda västern) i vilken takt den slår (Dirigenten), paddeltag (Kanoten) och kast (Bowlingen).
+// Telefonens rörelsesensorer: lutning (Kulan, Servitören, Lindansaren), hur mycket mobilen rör sig (Frys!), när den dras (Vilda västern) i vilken takt den slår (Dirigenten), när den byter sida (Hebi) och kast (Bowlingen).
 // Allt mäts i riktiga enheter (grader, m/s²) mot mobilens eget nolläge, så att ingen telefon är bättre än en annan.
 const O = window.DeviceOrientationEvent, M = window.DeviceMotionEvent, IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const KEY = 'kalabalik.tumme', FULL = 20, DEAD = 1.8; // grader: fullt utslag, och hur mycket man får darra utan att något händer
@@ -114,10 +114,10 @@ export function tryckTakt(t) {
   if (P.length < 4) return 0; const a = P.reduce((s, p) => s + p[0], 0) / P.length, b = P.reduce((s, p) => s + p[1], 0) / P.length; return P.reduce((s, p) => s + (p[0] - a) * (p[1] - b), 0) / P.reduce((s, p) => s + (p[0] - a) ** 2, 0);
 }
 
-// Kanoten: vickar man mobilen åt sidorna paddlar man, och dit man lutar svänger kanoten. say(1 = höger, -1 = vänster) för varje tag, lut = -1 till 1
-// Ett tag är varje gång mobilen vänder och vrids minst VICK grader åt andra hållet, var den än lutar just då. Då kan man paddla samtidigt som man svänger, och ingen arm är bättre än någon annan.
-const VICK = 9, LUT = 22;
-export class Paddel {
+// Hebi: vaggar man mobilen åt sidorna får ormen fart, och dit man lutar svänger den. say(1 = höger, -1 = vänster) för varje tag, lut = -1 till 1
+// Ett tag är varje gång mobilen vänder och vrids minst VICK grader åt andra hållet, var den än lutar just då. Då kan man få fart samtidigt som man svänger, och ingen arm är bättre än någon annan.
+const VICK = 6.5, LUT = 22;
+export class Sling {
   constructor(say) { this.say = say; this.nolla(); }
   nolla() { this.zero = null; this.t0 = this.o = this.x = this.hall = this.ut = this.lut = 0; }
   step(t) {
@@ -126,6 +126,16 @@ export class Paddel {
     const l = x - this.o; this.lut = Math.abs(l) < 3 ? 0 : Math.max(-1, Math.min(1, (l - Math.sign(l) * 3) / (LUT - 3)));
     if (this.hall ? (x - this.ut) * this.hall > 0 : Math.abs(x) < Math.abs(this.ut)) this.ut = x; // så långt man har vickat åt det här hållet
     if (Math.abs(x - this.ut) >= VICK) { const s = Math.sign(x - this.ut); this.hall = s; this.ut = x; this.say(s); }
+  }
+}
+// Retromania: siktet följer lutningen direkt. Rakt fram är så som man höll mobilen när spelet började, och mitten följer mycket sakta med om man byter grepp
+export class Sikte {
+  constructor() { this.nolla(); }
+  nolla() { this.zero = null; this.t0 = 0; this.o = 0; this.v = 0; }
+  step(t) {
+    this.t0 ||= t; if (!this.zero) { this.v = 0; if (t - this.t0 > 250 && (sens.still || t - this.t0 > 1500)) { this.zero = sens.mean(); this.at = t; } return; }
+    const x = sens.sida(this.zero), dt = Math.min(200, t - this.at); this.at = t; if (Math.abs(x - this.o) > 32) this.o += (x - this.o - Math.sign(x - this.o) * 32) * dt / 900; // långt utanför har man vänt på handen: flytta med mitten
+    const m = Math.max(-1, Math.min(1, (x - this.o) / 26)); this.v += (m - this.v) * (1 - Math.exp(-dt / (25 + 70 * Math.max(0, 1 - Math.abs(m - this.v) * 8)))); // små darrningar jämnas ut, stora rörelser går rakt igenom
   }
 }
 // Bowlingen: sikta lugnt genom att luta, lås siktet, svinga och släpp. Siktet tas från strax innan man tryckte, så att varken trycket eller svingen flyttar det.

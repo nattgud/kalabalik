@@ -6,6 +6,7 @@ import { Own } from './own.js';
 import { DRAW } from './games/index.js';
 import { sfx, sfxVid, sikta, tystna, hush, groove } from './audio.js';
 import { synk } from './synk.js';
+import { ritaSabotage, sabotageHandelse } from './sabotage.js';
 import { VERSION } from './config.js';
 export const W = 1600, H = 900;
 const TVMODE = new URLSearchParams(location.search).has('tv');
@@ -72,10 +73,10 @@ export class Stage {
     if (this.g.follow && !this.g.wide?.(S) && !TVMODE && S.me >= 0 && mine?.[3] !== 1 && (this.near || chase || fit < 0.6)) {
       const f = this.g.focus ? this.g.focus(S) : mine, [ww, wh] = (typeof this.g.near === 'function' ? this.g.near(S) : this.g.near) || (S.n > 12 ? [760, 640] : [840, 700]); z = Math.max(chase ? 0 : fit, Math.min(this.g.tight || 0.85, this.vw / ww, this.vh / wh));
       // cl låser bilden till banan. m är hur långt utanför den får gå, så att knapparna i hörnen inte täcker figuren.
-      if (f && chase) { // kameran sitter på bilen: banan vrids när man svänger, och bilen pekar alltid uppåt med vägen framför sig
-        S.zoom = true; const a = f[2] / 57.3, o = this.turn ?? a; this.turn = o + Math.atan2(Math.sin(a - o), Math.cos(a - o)) * Math.min(1, S.dt * 9); const ahead = this.vh / 2 / z * (this.vw > this.vh * 1.25 ? 0.3 : 0.45);
+      if (f && chase) { // kameran sitter på bilen: banan vrids när man svänger, med vägen framför sig. chase är hur snabbt bilden vrids efter: lägre är mjukare
+        S.zoom = true; const a = f[2] / 57.3, o = this.turn ?? a; this.turn = o + Math.atan2(Math.sin(a - o), Math.cos(a - o)) * (1 - Math.exp(-S.dt * chase)); const ahead = this.vh / 2 / z * (this.vw > this.vh * 1.25 ? 0.3 : 0.45);
         x = f[0] + Math.cos(this.turn) * ahead; y = f[1] + Math.sin(this.turn) * ahead; S.rot = -this.turn - Math.PI / 2;
-      } else if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, wide = this.vw > this.vh * 1.25, cl = (v, a, s, m) => { const lo = a - m, hi = s - a + m; return lo >= hi ? s / 2 : Math.max(lo, Math.min(hi, v)); }; if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * (this.g.quick || 7)); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W, hw * (wide ? 0.5 : 0.3)); y = cl(this.cam[1], hh, H, wide ? hh * 0.5 : 0); } else z = fit;
+      } else if (f && z > fit * 1.05) { S.zoom = true; const hw = this.vw / 2 / z, hh = this.vh / 2 / z, wide = this.vw > this.vh * 1.25, cl = (v, a, s, m) => { const lo = a - m, hi = s - a + m; return lo >= hi ? s / 2 : Math.max(lo, Math.min(hi, v)); }; if (!this.cam) this.cam = [f[0], f[1]]; const q = Math.min(1, S.dt * (this.g.quick || 7)); this.cam[0] += (f[0] - this.cam[0]) * q; this.cam[1] += (f[1] - this.cam[1]) * q; x = cl(this.cam[0], hw, W, hw * (wide ? 0.5 : 0.3)); y = cl(this.cam[1], hh, H, wide ? hh * 0.5 : 0); if (this.g.upp && hh * 2 > H) y = hh; /* banan överst, knapparna under */ } else z = fit;
     }
     S.nk = S.zoom ? Math.max(1, Math.min(1.5, 13 / (nameSize(S.n) * z))) : S.u; S.big = S.zoom ? 1 : Math.min(1.5, 1 + (S.u - 1) * 0.45);
     S.px = perf.px = z * this.k; S.view = [x, y, z]; S.vh2 = this.vh / 2 / z;
@@ -116,12 +117,12 @@ export class Stage {
     if (!this.vw) this.resize(); if (!S.s || !this.vw) return; // en dold skärm har ingen storlek än
     this.camera();
     const T = this.clock.T || 0;
-    while (this.evq.length && this.evq[0][0] <= T) { const e = this.evq.shift()[1]; if (e.k === 'round') { if (e.r > 1) this.onBanner?.(`Omgång ${e.r}`); } else if (e.k === 'say') this.onBanner?.(e.t); else if (e.k === 'win' && S.seats[e.i]) this.onBanner?.(`${S.seats[e.i].name} vann!`, S.seats[e.i]); this.g.ev?.(e, S); }
+    while (this.evq.length && this.evq[0][0] <= T) { const e = this.evq.shift()[1]; if (e.k === 'sab') { sabotageHandelse(e, S); continue; } if (e.k === 'round') { if (e.r > 1) this.onBanner?.(`Omgång ${e.r}`); } else if (e.k === 'say') this.onBanner?.(e.t); else if (e.k === 'win' && S.seats[e.i]) this.onBanner?.(`${S.seats[e.i].name} vann!`, S.seats[e.i]); this.g.ev?.(e, S); }
     drawn.on = true; drawn.at.clear();
     // ghost i ett spel: hur tydliga motspelarna är på mobilen (1 = helt)
     ghost.me = S.seats[S.me]; ghost.a = !TVMODE && !this.quiet && ghost.me && (this.g.noOut || S.s.p?.[S.me]?.[3] !== 1) ? this.g.ghost ?? 0.5 : 1; // den som åkt ut ser alla lika tydligt
     ghost.mates = this.g.mates && ghost.a < 1 ? S.seats.filter((_, i) => S.init.team[i] === S.init.team[S.me]) : null;
-    perf.soft = !!this.g.soft; this.g.draw(c, S); perf.soft = false; ghost.a = 1; drawn.on = false; this.aim(c); this.point(c);
+    perf.soft = !!this.g.soft; this.g.draw(c, S); perf.soft = false; ghost.a = 1; drawn.on = false; ritaSabotage(c, S); this.aim(c); this.point(c);
     S.fx.draw(c, S.dt, S.px);
     // Svag TV: sänk upplösningen hellre än att hacka
     if (!this.fixed && !this.quiet && S.run) { this.slow = dt > (this.lv ? 0.038 : 0.026) ? this.slow + 1 : Math.max(0, this.slow - 0.5); if (this.slow > 40 && this.lv < 4) { this.slow = 0; this.level(this.lv + 1); this.resize(); } }

@@ -8,7 +8,7 @@ const GUIDE = '#7dff5a', STEP = 9;
 // Var på banan bilen är: sök nära förra stället, så att den inte hoppar till en annan del av banan
 function where(S, t, i, x, y) { const n = t.length, key = 'k' + i, o = S.v[key]; let b = 0, d = 1e9; for (let j = o === undefined ? 0 : -14; j < (o === undefined ? n : 15); j++) { const k = ((o ?? 0) + j + n) % n, e = Math.hypot(t[k][0] - x, t[k][1] - y); if (e < d) { d = e; b = k; } } if (d > S.init.half + 150) { delete S.v[key]; } else S.v[key] = b; return b; }
 export default {
-  bg: '#79c267', follow: true, chase: true, near: [900, 760],
+  bg: '#79c267', follow: true, chase: 5.5, near: [900, 760],
   ev(e, S) { if (e.k === 'boost') { S.sfx('dash'); S.fx.ring(e.x, e.y, MUSTARD, 70); } if (e.k === 'pop') S.fx.burst(e.x, e.y, '#fff', 8); if (e.k === 'goal') { S.sfx('goal'); S.fx.burst(e.x, e.y, [TOMATO, MUSTARD, '#fff', '#3d8bff'], 24, 380, { k: 'conf', l: 1 }); } },
   draw(c, S) {
     const { track: t, half, boosts, laps } = S.init, P = S.s.p, big = S.big;

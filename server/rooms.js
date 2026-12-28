@@ -1,5 +1,6 @@
 // Rum, spelare och matchens gång: lobby → (omröstning) → intro → spel → resultat → … → final
 import { GAMES, CATALOG } from './games/index.js';
+import { Sabotage, PASSAR } from './sabotage.js';
 import { TICK, shuffle, pick, clamp, int, valjSpel } from './games/base.js';
 
 export const MAX = 32;
@@ -32,10 +33,10 @@ class Room {
     this.tvs = new Set();
     this.host = null;
     this.sen = 0; // TV:ns fördröjning i ms, uppmätt i lobbyn (public/js/synktv.js)
-    this.settings = { tv: true, rounds: 6, mode: 'slump', off: [], aktiva: true }; // aktiva: spelen som styrs med telefonens rörelser
+    this.settings = { tv: true, rounds: 6, mode: 'slump', off: [], aktiva: true, sabotage: true }; // aktiva: spelen som styrs med telefonens rörelser
     this.scene = { ph: 'lobby', m: this.song() };
     this.history = [];
-    this.timer = null; this.loop = null; this.game = null;
+    this.timer = null; this.loop = null; this.game = null; this.sab = null;
     this.emptyAt = Date.now();
   }
   get tv() { return this.settings.tv ? [...this.tvs].filter((t) => !t.data.stuck).length : 0; } // värden har valt att spela utan TV: då visar alla mobiler spelet
@@ -116,7 +117,7 @@ class Room {
     this.host = this.humans[0] || null;
     this.sendRoom();
   }
-  sendPad(p) { const i = this.game?.seats.findIndex((s) => s.p === p) ?? -1; if (i >= 0 && this.game.pads[i]) p.sock.emit('pad', this.game.pads[i]); }
+  sendPad(p) { const i = this.game?.seats.findIndex((s) => s.p === p) ?? -1; if (i >= 0 && this.game.pads[i]) p.sock.emit('pad', this.game.pads[i]); if (i >= 0) this.sab?.om(i); }
   // En TV som kommer mitt i ett spel tar över först i nästa skärm, så att mobilerna inte blir svarta mitt i
   addTv(sock, sen) { if (!this.tvs.size) this.sen = clamp(Math.round(fin(sen)), 0, 500); /* TV:n minns sin egen inställning. En ny TV ska inte ärva den förras */ sock.data.stuck = this.scene.ph === 'play'; sock.data.seen = null; this.tvs.add(sock); sock.data.tv = this; sock.join(this.code); sock.join(this.code + ':v'); this.sendRoom(); this.syncViewers(); this.sendScene(sock); }
   removeTv(sock) {
@@ -199,7 +200,7 @@ class Room {
   // Ett fel här får aldrig stoppa servern, för där spelar även andra rum
   after(ms, f) { clearTimeout(this.timer); this.timer = setTimeout(() => { try { f(); } catch (e) { console.error(`Fel i rum ${this.code}:`, e); if (this.lobby.strict) throw e; this.toLobby(); } }, ms / this.lobby.speed); }
   stop() {
-    this.duel = null; clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.halt = this.halts = 0; this.freeTvs(); }
+    this.duel = null; clearTimeout(this.timer); clearInterval(this.loop); this.loop = null; this.game = null; this.sab = null; this.halt = this.halts = 0; this.freeTvs(); }
 
   // ---------- Matchen ----------
   usable() { return CATALOG.filter((g) => this.active.length >= g.min && (this.settings.aktiva || !g.aktiv) && !this.hinder(g)); }
@@ -284,7 +285,8 @@ class Room {
     try { this.game = new G(seats); } catch (e) { return this.crash(id, e); }
     const g = this.game; g.fart = this.lobby.speed;
     let count = G.meta.count ?? (roster.length > 12 ? 4.6 : 3.4), ending = 0, last = performance.now(), acc = 0, clock = 0;
-    this.clock = () => clock;
+    this.clock = () => clock; this.sab = null;
+    if (this.settings.sabotage && !duel && PASSAR[id]) this.sab = new Sabotage(g, id, (i, d) => g.seats[i].p.sock?.emit('sab', d), this.clock);
     this.seat = new Map(roster.map((p, i) => [p, i])); this.sig = null;
     try {
       this.setScene({ ph: 'play', id, duel: duel ? 1 : 0, seats: roster.map((p) => ({ id: p.id, name: p.name, c: p.c, h: p.h })), count, round: this.round, rounds: this.rounds });
@@ -301,7 +303,7 @@ class Room {
         while (acc >= TICK - 0.001) {
           acc -= TICK; clock += TICK; ran = true;
           if (count > 0) { count -= TICK; continue; }
-          if (!g.over) { g.step(TICK); this.rush(g); if (g.over) { ending = 2.4; this.io.to(this.code).emit('over'); } } else ending -= TICK;
+          if (!g.over) { g.step(TICK); this.sab?.step(TICK); this.rush(g); if (g.over) { ending = 2.4; this.io.to(this.code).emit('over'); } } else ending -= TICK;
         }
         if (!ran) return;
         // Sparläge: varannan bild. Mobilerna fyller i mellan dem, och det som hänt följer med nästa.
@@ -314,7 +316,7 @@ class Room {
   }
   // Sista tio sekunderna går musiken fortare. h är när, på den gemensamma klockan, så att alla mobiler byter samtidigt
   rush(g) { const l = Math.round(g.left * 10) / 10; if (l > (g.l0 || 0) + 0.5) g.span = l; g.l0 = l; if (l > 10 || l <= 0) g.rushAt = 0; else if (!g.rushAt && g.span > 20) g.rushAt = Math.round(performance.now() + 700); }
-  fullSnap(snap = this.game.snap()) { const g = this.game; return { ...snap, T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10, W: g.hold > 0 ? Math.ceil(g.hold) : 0, ...(g.rushAt && { h: g.rushAt }) }; }
+  fullSnap(snap = this.game.snap()) { const g = this.game; return { ...snap, T: Math.round((this.clock?.() || 0) * 1000), l: Math.round(g.left * 10) / 10, W: g.hold > 0 ? Math.ceil(g.hold) : 0, ...(g.rushAt && { h: g.rushAt }), ...(this.sab && { X: this.sab.bild() }) }; }
   // Bilden till alla som ser spelet. Att skriva till nätet är det dyraste servern gör, så allt går i ett enda meddelande per skärm:
   // läget, det som hänt (ev) och på mobilen den egna figurens exakta läge (me), för direkt styrning.
   // Är ledningen upptagen kastas bilden, men aldrig det som hänt.
@@ -422,6 +424,7 @@ export class Lobby {
       if (['slump', 'rosta'].includes(d.mode)) r.settings.mode = d.mode;
       if (typeof d.tv === 'boolean') { r.settings.tv = d.tv; r.syncViewers(); }
       if (typeof d.aktiva === 'boolean') r.settings.aktiva = d.aktiva;
+      if (typeof d.sabotage === 'boolean') r.settings.sabotage = d.sabotage;
       if (Array.isArray(d.spel)) Object.assign(r.settings, valjSpel(CATALOG, r.settings, d.spel.filter((id) => CATALOG.some((g) => g.id === id)), !!d.med));
       if (Array.isArray(d.off)) { const off = d.off.filter((id) => GAMES[id]); if (off.length < CATALOG.length) r.settings.off = [...new Set(off)]; }
       r.sendRoom();
@@ -468,6 +471,8 @@ export class Lobby {
     const mv = (g, i, d) => g.move(i, clamp(fin(d.x), -1, 1), clamp(fin(d.y), -1, 1));
     s.on('m', (d) => { if (d && typeof d === 'object') { const { room, p } = s.data, g = room?.game; if (!p || !g || g.over) return; const i = g.seats.findIndex((x) => x.p === p); if (i >= 0) try { g.seats[i].q = d.q | 0; mv(g, i, d); } catch (e) { console.error('Inmatning:', e); } } });
     const btn = aged((g, i, d) => g.btn(i, !!d.d)), mark = seat((g, i, d) => { if (Number.isInteger(d.q)) g.seats[i].q = d.q; }); on('b', (d) => { mark(d); btn(d); });
-    on('a', aged((g, i, d) => g.answer(i, d.v, d.k)));
+    on('a', aged((g, i, d) => { if (!s.data.room.sab?.blockar(i)) g.answer(i, d.v, d.k); }));
+    // Sabotage: { ren } = tomaten är borttorkad, annars tryckte man på knappen
+    on('sab', (d) => { const { room, p } = s.data, g = room?.game, i = g && !g.over ? g.seats.findIndex((x) => x.p === p) : -1; if (i < 0 || !room.sab) return { ok: false }; if (d.ren !== undefined) return room.sab.ren(i, d.ren); return room.sab.tryck(i); });
   }
 }
