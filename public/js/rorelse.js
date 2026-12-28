@@ -154,15 +154,21 @@ export class Kast {
 }
 const SIKTE = 24; // graders lutning till siktets ytterkant
 
-// Häll saften: hur mycket mobilen lutar jämfört med hur den hölls från början bestämmer hur fort det rinner, åt vilket håll man än lutar.
+// Häll saften: hur mycket mobilen lutar jämfört med hur den hölls från början bestämmer hur fort det rinner. Framåt och åt sidorna häller man, bakåt mot sig själv rinner ingenting.
 export const FLODE = 0.36; // glas i sekunden på full lutning (samma som i server/games/saft.js)
+export const RINN = 12, FULLT = 48; // grader: där det börjar rinna, och där det rinner som fortast
 export class Hall {
   constructor(key) { this.key = key; this.zero = this.fore = null; this.foreT = this.vill = 0; this.t = 0; this.v = 0; this.q = 0; this.fas = 0; this.max = 0; }
+  // Grader från nolläget. Bakåt (överkanten mot en själv) blir minus
+  lutning() {
+    const u = sens.up || this.zero, z = this.zero, g = sens.grip(z), [a, b] = sens.angles(u, g), [c, d] = sens.angles(z, g), sida = wrap(a - c), fram = wrap(d - b), k = fram / (Math.hypot(sida, fram) || 1); // k: 1 rakt fram, 0 rakt åt sidan, -1 rakt bakåt
+    return turned(u, z) * Math.max(-1, Math.min(1, (k + 0.62) / 0.2));
+  }
   // Före start: kom ihåg hur mobilen hålls, så att det rinner direkt när man lutar den
   vila(t) { if (sens.up && sens.still) { this.fore = sens.mean(); this.foreT = t; } }
   // vill: 0–1 från knappen, annars läses lutningen
   step(t, vill) {
-    const dt = Math.min(0.1, (t - (this.t || t)) / 1000); this.t = t; if (vill === undefined) { if (!this.zero) { if (!sens.up) return; this.zero = this.fore && t - this.foreT < 1500 ? this.fore : sens.mean(); } this.grad = turned(sens.up || this.zero, this.zero); vill = Math.max(0, Math.min(1, (this.grad - 12) / 36)); }
+    const dt = Math.min(0.1, (t - (this.t || t)) / 1000); this.t = t; if (vill === undefined) { if (!this.zero) { if (!sens.up) return; this.zero = this.fore && t - this.foreT < 1500 ? this.fore : sens.mean(); } this.grad = this.lutning(); vill = Math.max(0, Math.min(1, (this.grad - RINN) / (FULLT - RINN))); }
     this.vill = vill; this.q += (vill - this.q) * (1 - Math.exp(-dt / 0.11)); if (this.q < 0.015) this.q = 0; this.max = Math.max(this.max, vill); this.fas += dt * 11; this.v = Math.min(1.1, this.v + this.q * FLODE * (1 + 0.28 * Math.sin(this.fas)) * dt); // det kluckar lite, precis som ur en riktig kanna
   }
 }

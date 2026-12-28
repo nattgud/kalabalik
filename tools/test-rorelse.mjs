@@ -113,12 +113,14 @@ for (const [name, o] of [PHONES[+process.argv[2]]]) {
     }
     ok(!fel.length && Math.max(...tid) < (o.noori ? 260 : 170), `Retromania: siktet följer lutningen i alla grepp, efter ${Math.round(Math.max(...tid))} ms som mest, och en hand som darrar 0,7° flyttar det ${darr.toFixed(1)}°${fel.length ? ': ' + fel.slice(0, 5).join('; ') : ''}`);
   }
-  { // Häll saften: lika mycket i glaset på alla mobiler och i alla grepp, åt vilket håll man än lutar
-    const vol = [], efter = []; let vila = 0; for (const b of [5, 40, 80]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const f of [1, 2, 3]) {
+  { // Häll saften: lika mycket i glaset på alla mobiler och i alla grepp, framåt och åt sidorna. Bakåt rinner ingenting
+    const vol = [], efter = []; let vila = 0; for (const b of [5, 40, 80]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0.7, -0.7], [-0.7, -0.7]]) for (const f of [1, 2, 3]) {
       const p = await phone(o), h = new p.Hall(), darr = () => [Math.sin(T / 130) * 0.8, Math.cos(T / 170) * 0.8], g = (a) => { const [x, y] = darr(); return [flat(x + dx * a, y + dy * a, b)]; }; p.run(1200, () => g(0), (t) => h.step(t)); if (h.v > 0.002) vila++;
       p.run(200, (t) => g(t / 0.2 * 32), (t) => h.step(t)); p.run(1200, () => g(32), (t) => h.step(t)); const v0 = h.v; p.run(150, (t) => g((1 - t / 0.15) * 32), (t) => h.step(t)); p.run(900, () => g(0), (t) => h.step(t)); vol.push(h.v); efter.push(h.v - v0); if (h.q) vila++; void f;
     }
     const lo = Math.min(...vol), hi = Math.max(...vol); ok(!vila && lo > 0.24 && hi < 0.33 && Math.max(...efter) < 0.05, `Saften: samma rörelse ger ${lo.toFixed(3)}–${hi.toFixed(3)} glas, ${Math.max(...efter).toFixed(3)} rinner efter att man rätat upp, droppar i vila: ${vila}`);
+    let bak = 0, minus = 0; for (const b of [5, 40, 80]) for (const a of [20, 35, 60]) for (const x of [-0.3, 0, 0.3]) { const p = await phone(o), h = new p.Hall(); p.run(1200, () => [flat(0, 0, b)], (t) => h.vila(t)); p.run(300, (t) => [flat(x * t / 0.3 * a, t / 0.3 * a, b)], (t) => h.step(t)); p.run(1500, () => [flat(x * a, a, b)], (t) => h.step(t)); bak = Math.max(bak, h.v); if (h.grad > -a * 0.8) minus++; }
+    ok(bak === 0 && !minus, `Saften: bakåt rinner ingenting (${bak.toFixed(3)} glas), och visaren går åt minus (${minus} fel)`);
     let sen = 0; for (const lugn of [true, false]) for (const b of [5, 40, 80]) { // hur snart rinner det om man lutar direkt när rundan börjar? Även när handen aldrig är stilla
       const p = await phone(o), h = new p.Hall(), sk = (t) => flat(Math.sin(t * 9) * (lugn ? 0.8 : 9), 0, b); p.run(2500, (t) => [sk(t)], (t) => h.vila(t)); let t0 = null, borjan = null; p.run(700, (t) => [flat(Math.min(1, t / 0.2) * 40, 0, b)], (t) => { t0 ??= t; h.step(t); if (h.v > 0.004) borjan ??= t - t0; }); sen = Math.max(sen, borjan ?? 9999);
     }

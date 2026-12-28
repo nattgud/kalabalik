@@ -5,7 +5,7 @@ Ett partyspel i webbläsaren för 2–32 spelare. 56 korta minispel, från hinde
 ## Spela
 
 - **Utan TV:** välj "Utan TV" i lobbyn. Alla ser spelet på sin egen mobil.
-- **Sabotage:** i 30 av spelen laddas en knapp upp på 12 sekunder. Trycker man drabbas en slumpad motspelare av något litet. Ledaren drabbas lite oftare, den som ligger sist aldrig, och den som drabbats får en sköld en stund. Välj "Utan" i lobbyn för att stänga av. Reglerna finns i `server/sabotage.js`.
+- **Sabotage:** i 48 av spelen laddas en knapp upp på 12 sekunder. Trycker man drabbas en slumpad motspelare av något litet. Ledaren drabbas lite oftare, den som ligger sist aldrig (utom i lagspelen, där bara motståndare drabbas), och den som drabbats får en sköld en stund. Välj "Utan" i lobbyn för att stänga av. Reglerna finns i `server/sabotage.js`.
 - **På TV:n:** öppna spelet på TV:n eller casta till en Chromecast. TV:n visar översikten. Mobilerna är handkontroller och visar en närbild på den egna figuren i de spel där det hjälper.
 - **På varsin skärm:** alla ser spelet på sin egen mobil, platta eller dator.
 - Ett rum har en kod på fyra bokstäver. Botar kan fylla ut om ni är få.
@@ -64,6 +64,7 @@ node tools/test-synktv.mjs    # "Synka TV:n": mätningen i ett stökigt rum
 node tools/test-synktv-webb.mjs  # hela "Synka TV:n" i Chrome (kräver igång server)
 node tools/test-spellista.mjs     # lobbyns spellista i Chrome (kräver igång server)
 node tools/test-kamera.mjs    # färger, täckt kamera och felorsaker
+node tools/test-sabotage.mjs # sabotage i alla spel som har det: rätt spelare drabbas, och spelen tar slut
 node tools/test-hinder.mjs    # kameraspel stängs av med rätt orsak, även mitt i en match
 node tools/test-bottar.mjs    # hur bra botarna är i de aktiva spelen
 node tools/fel.mjs            # visar felen som spelarnas mobiler och TV har rapporterat

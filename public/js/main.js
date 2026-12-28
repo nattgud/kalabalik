@@ -109,7 +109,7 @@ function lobby() {
   $('#l-wait').textContent = isHost() ? (on < 2 ? 'Bjud in någon, eller lägg till en bot.' : !valda && app.list.length ? 'Välj minst ett minispel längre ner.' : `${on} spelare är med.`) : `Väntar på att ${player(r.host)?.name || 'värden'} startar.`;
   for (const b of $$('#l-rounds button')) b.classList.toggle('sel', +b.dataset.r === st.rounds); for (const b of $$('#l-mode button')) b.classList.toggle('sel', b.dataset.m === st.mode);
   spel.rita();
-  for (const b of $$('#l-sab button')) b.classList.toggle('sel', !!b.dataset.s === st.sabotage); $('#l-sab-t').textContent = st.sabotage ? 'I många spel laddas en knapp upp. Tryck på den, så drabbas en slumpad motspelare av något litet: en tomat, ett bananskal eller en kyckling. Den som ligger sist går alltid fri.' : 'Ingen kan sabotera för någon annan.';
+  for (const b of $$('#l-sab button')) b.classList.toggle('sel', !!b.dataset.s === st.sabotage); $('#l-sab-t').textContent = st.sabotage ? 'I nästan alla spel laddas en knapp upp. Tryck på den, så drabbas en slumpad motspelare av något litet: en tomat, ett bananskal, en vindpust eller en kyckling. Den som ligger sist går fri, utom i lagspelen.' : 'Ingen kan sabotera för någon annan.';
   tvBox(); sensBox();
 }
 const spel = spellista({ list: () => app.list, st: () => app.room?.settings, hinder: () => app.room?.hinder || {}, host: isHost, spela: (id) => begin(id), bild: thumb, valj: (ids, med) => { Object.assign(app.room.settings, valjSpel(app.list, app.room.settings, ids, med)); lobby(); sock.emit('set', { spel: ids, med }); } }); // syns direkt, servern svarar strax

@@ -2,7 +2,7 @@
 // Kräver Chrome och att servern körs.   URL=http://localhost:3100/ node tools/test-spellista.mjs   (BILDER=mapp sparar skärmbilder)
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path';
 const URL0 = process.env.URL || 'http://localhost:3100/', PORT = 20000 + (process.pid % 20000), wait = (ms) => new Promise((r) => setTimeout(r, ms)), UT = process.env.BILDER; let fel = 0; const ok = (v, t) => { console.log(v ? 'ok ' : 'FEL', t); if (!v) fel++; };
-const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find((p) => p && fs.existsSync(p)), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kalabalik-lista-'));
+const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find((p) => p && fs.existsSync(p)), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kalabalik-lista-'));
 const ch = spawn(exe, ['--headless=new', `--remote-debugging-port=${PORT}`, '--user-data-dir=' + dir, '--mute-audio', '--no-first-run', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', 'about:blank']);
 for (let i = 0; i < 50; i++) { await wait(200); if (await fetch(`http://127.0.0.1:${PORT}/json`).catch(() => null)) break; }
 const errs = [], bws = new WebSocket((await fetch(`http://127.0.0.1:${PORT}/json/version`).then((r) => r.json())).webSocketDebuggerUrl); await new Promise((r) => (bws.onopen = r)); let bid = 0;

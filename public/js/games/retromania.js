@@ -15,17 +15,16 @@ export default {
   bg: '#04060c', ghost: 0.7, follow: true, quick: 12, tight: 1.1, upp: true, lerp: ['p', 'a', 's'], near: () => (bred() ? [1150, 1330] : [600, 920]), focus: (S) => { const p = S.s.p[S.me]; return [p[0], S.H / 2]; },
   styr(S, x) { S.v.sikt = x * S.init.vrid; }, // det egna skeppet vrids direkt, utan att vänta på servern
   press(S) { // det egna skottet syns direkt
-    const p = S.s?.p?.[S.me], v = S.v; if (!p || p[3] === 2) return; v.egna ||= []; if (v.egna.length >= S.init.skott || S.t - (v.sen ?? -9) < 0.12) return; const a = (v.sikt ?? p[2]) / 57.2958; v.sen = S.t; v.egna.push([p[0] + Math.sin(a) * S.init.r, p[1] - Math.cos(a) * S.init.r, a]); S.sfx('pew');
+    const p = S.s?.p?.[S.me], v = S.v; if (!p || p[3] === 1 || p[3] === 2) return; v.egna ||= []; if (v.egna.length >= S.init.skott || S.t - (v.sen ?? -9) < 0.12) return; const a = (v.sikt ?? p[2]) / 57.2958; v.sen = S.t; v.egna.push([p[0] + Math.sin(a) * S.init.r, p[1] - Math.cos(a) * S.init.r, a]); S.sfx('pew');
   },
   ev(e, S) {
     const v = S.v, bit = (x, y, n, col, f, l) => { v.bit ||= []; for (let i = 0; i < (perf.lite ? n / 2 : n); i++) { const a = Math.random() * 6.28, q = f * (0.3 + Math.random()); v.bit.push([x, y, Math.cos(a) * q, Math.sin(a) * q, Math.random() * 3, (Math.random() - 0.5) * 9, l * (0.5 + Math.random()), S.t, col]); } if (v.bit.length > 160) v.bit.splice(0, v.bit.length - 160); };
     if (e.k === 'pew' && e.i !== S.me) S.sfx('pew');
     if (e.k === 'sten') {
-      (v.borta ||= {})[e.id] = S.t; const col = e.i < 0 ? VIT : farg(S.seats[e.i].c); bit(e.x, e.y, 6 + e.s * 3, VIT, 120 + e.s * 50, 10 + e.s * 5); S.sfx(['smula', 'sten', 'bumling'][e.s]);
-      if (e.i >= 0) { (v.pop ||= []).push([e.x, e.y, '+' + e.v, col, S.t]); if (v.pop.length > 24) v.pop.shift(); }
+      (v.borta ||= {})[e.id] = S.t; bit(e.x, e.y, 6 + e.s * 3, VIT, 120 + e.s * 50, 10 + e.s * 5); S.sfx(['smula', 'sten', 'bumling'][e.s]);
       if (e.i === S.me && v.egna?.length) { let b = 0, d = 1e9; v.egna.forEach((s, i) => { const q = Math.hypot(s[0] - e.x, s[1] - e.y); if (q < d) { d = q; b = i; } }); v.egna.splice(b, 1); }
     }
-    if (e.k === 'smäll') { bit(e.x, e.y, 14, farg(S.seats[e.i].c), 230, 24); S.sfx('bumling'); S.sfx('off'); if (e.i === S.me) buzz([90, 50, 90]); }
+    if (e.k === 'smäll') { bit(e.x, e.y, e.liv ? 14 : 34, farg(S.seats[e.i].c), e.liv ? 230 : 380, 24); S.sfx('bumling'); S.sfx('off'); if (e.i === S.me) buzz(e.liv ? [90, 50, 90] : [300]); }
   },
   draw(c, S) {
     const { r, sten, fart } = S.init, { p: P, a: A, s: K } = S.s, v = S.v, T = S.t; v.borta ||= {}; for (const id in v.borta) if (T - v.borta[id] > 1) delete v.borta[id];
@@ -38,13 +37,12 @@ export default {
     const streck = (x, y, a, col) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x - Math.sin(a) * 30, y + Math.cos(a) * 30); glod(c, col, 7); }; const egen = S.me >= 0 && v.egna;
     for (const id in K) { const s = K[id]; if (s && !(egen && s[3] === S.me)) streck(s[0], s[1], s[2] / 57.2958, farg(S.seats[s[3]].c)); }
     if (egen) { const f = fart * S.dt; v.egna = v.egna.filter((s) => { s[0] += Math.sin(s[2]) * f; s[1] -= Math.cos(s[2]) * f; return s[1] > -30 && s[0] > -30 && s[0] < S.W + 30; }); for (const s of v.egna) streck(s[0], s[1], s[2], farg(S.seats[S.me].c)); }
-    const z = S.zoom ? 34 : S.n > 16 ? 21 : S.n > 10 ? 24 : 30, topp = Math.max(...P.map((p) => p[4]));
-    P.forEach(([x, y, vi, st, po], i) => {
-      const col = farg(S.seats[i].c), min = i === S.me, a = (min ? v.sikt ?? vi : vi) / 57.2958; drawn.at.set(S.seats[i], [x, y, r]); const ljus = min || S.me < 0 || !S.zoom ? 1 : 0.65; c.globalAlpha = ljus;
-      if (st !== 2 && !(st === 4 && Math.sin(T * 26) > 0.2)) { c.save(); c.translate(x, y); c.rotate(a); if (min) { c.beginPath(); for (let k = 0; k < 5; k++) { c.moveTo(0, -r * 1.5 - k * 34); c.lineTo(0, -r * 1.5 - k * 34 - 12); } c.globalAlpha = 0.45; c.lineWidth = 4; c.strokeStyle = col; c.stroke(); c.globalAlpha = 1; } skepp(c, r); c.globalAlpha = ljus * 0.32; c.fillStyle = col; c.fill(); c.globalAlpha = ljus; glod(c, col, min ? 7 : 5.5); c.restore(); }
-      const namn = (v.namn ||= {})[i] ??= rena(S.seats[i].name).slice(0, S.n > 10 ? 6 : 8), poang = String(po); stamp(c, `po${poang}|${z}|${col}`, x, y + r + z * 0.75, poang.length * z + 24, z * 2, (q) => skriv(q, poang, 0, 0, z, po === topp && po ? '#fff27a' : col)); if (namn.length > 1 && !(S.n > 16 && y < S.init.y - 50)) stamp(c, `na${namn}|${z}|${col}`, x, y + r + z * 1.95, namn.length * z * 0.7 + 24, z * 1.6, (q) => skriv(q, namn, 0, 0, z * 0.66, col)); else if (namn.length < 2) label(c, S.seats[i].name.slice(0, 8), x, y + r + z * 1.95, z, col, S.px); c.globalAlpha = 1;
+    const z = S.zoom ? 34 : S.n > 16 ? 21 : S.n > 10 ? 24 : 30, full = S.init.liv, lz = Math.min(z, r * 0.72);
+    P.forEach(([x, y, vi, st, liv], i) => {
+      const col = farg(S.seats[i].c), min = i === S.me, a = (min ? v.sikt ?? vi : vi) / 57.2958; drawn.at.set(S.seats[i], [x, y, r]); const ljus = min || S.me < 0 || !S.zoom ? 1 : 0.65; c.globalAlpha = st === 1 ? 0.4 : ljus;
+      if (st !== 1 && st !== 2 && !(st === 4 && Math.sin(T * 26) > 0.2)) { c.save(); c.translate(x, y); c.rotate(a); if (min) { c.beginPath(); for (let k = 0; k < 5; k++) { c.moveTo(0, -r * 1.5 - k * 34); c.lineTo(0, -r * 1.5 - k * 34 - 12); } c.globalAlpha = 0.45; c.lineWidth = 4; c.strokeStyle = col; c.stroke(); c.globalAlpha = 1; } skepp(c, r); c.globalAlpha = ljus * 0.32; c.fillStyle = col; c.fill(); c.globalAlpha = ljus; glod(c, col, min ? 7 : 5.5); c.restore(); }
+      const namn = (v.namn ||= {})[i] ??= rena(S.seats[i].name).slice(0, S.n > 10 ? 6 : 8); if (st === 1) stamp(c, `ute|${z}|${col}`, x, y + r + z * 0.75, 3 * z + 24, z * 2, (q) => skriv(q, 'UTE', 0, 0, z, col)); else stamp(c, `liv${liv}|${lz}|${col}`, x, y + r + z * 0.75, full * lz * 1.1 + 24, z * 2, (q) => { for (let k = 0; k < full; k++) { q.save(); q.translate((k - (full - 1) / 2) * lz * 1.1, 0); q.globalAlpha = k < liv ? 1 : 0.28; skepp(q, lz * 0.55); if (k < liv) { q.fillStyle = col; q.fill(); } q.lineWidth = 3; q.strokeStyle = col; q.stroke(); q.restore(); } }); /* liven: ett litet skepp för varje */ if (namn.length > 1 && !(S.n > 16 && y < S.init.y - 50)) stamp(c, `na${namn}|${z}|${col}`, x, y + r + z * 1.95, namn.length * z * 0.7 + 24, z * 1.6, (q) => skriv(q, namn, 0, 0, z * 0.66, col)); else if (namn.length < 2) label(c, S.seats[i].name.slice(0, 8), x, y + r + z * 1.95, z, col, S.px); c.globalAlpha = 1;
     });
     if (v.bit) { v.bit = v.bit.filter((b) => T - b[7] < 0.8 && T >= b[7]); for (const [x, y, vx, vy, a, w, l, t0, col] of v.bit) { const t = T - t0, X = x + vx * t, Y = y + vy * t, q = a + w * t, C = Math.cos(q) * l, D = Math.sin(q) * l; c.globalAlpha = 1 - t / 0.8; c.beginPath(); c.moveTo(X - C, Y - D); c.lineTo(X + C, Y + D); c.lineCap = 'round'; c.strokeStyle = col; c.lineWidth = 4; c.stroke(); } c.globalAlpha = 1; }
-    if (v.pop) { v.pop = v.pop.filter((b) => T - b[4] < 0.7 && T >= b[4]); for (const [x, y, s, col, t0] of v.pop) stamp(c, `pl${s}|${col}`, x, y - (T - t0) * 60, 130, 70, (q) => skriv(q, s, 0, 0, 34, col)); }
   },
 };

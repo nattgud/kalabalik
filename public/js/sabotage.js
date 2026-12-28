@@ -10,12 +10,13 @@ const BILD = {
   kyckling: '<path d="M12 34c0-10 8-10 12-6 4-14 24-14 24 4 0 14-8 20-18 20S12 46 12 34Z" fill="#fff"/><path d="M34 15c-2-8 6-8 7-3 4-5 10 0 5 6" fill="#ff5a45"/><path d="m48 28 9 4-9 4Z" fill="#ffb627"/><path d="M42 27v1M27 52v7M36 52v7"/>',
   darr: '<path d="M22 14h20v36H22Z" fill="#8fe3ff"/><path d="M12 20c-4 8-4 16 0 24M52 20c4 8 4 16 0 24"/>',
   ljus: '<path d="M24 26h16l14 32H10Z" fill="#ffe27a"/><path d="M20 8h24l-4 18H24Z" fill="#9aa3b8"/>',
+  vind: '<path d="M6 24h32c10 0 10-14 1-14-5 0-7 4-6 7M6 36h44c11 0 11 15 1 15-5 0-7-4-6-7M6 48h22" stroke-width="6"/>',
   tomat: '<circle cx="32" cy="37" r="21" fill="#ff5a45"/><path d="M32 18c-4-6-11-5-13-2 5 1 8 4 13 4s8-3 13-4c-2-3-9-4-13 2Zm0 0V8" fill="#3fae5a"/>',
 };
 const SKOLD = '<path d="M32 6 54 14v16c0 14-9 23-22 28C19 53 10 44 10 30V14Z" fill="#8fd3ff"/>';
-const NAMN = { banan: 'Bananskal', kyckling: 'Kyckling', darr: 'Darrisen', ljus: 'Rampljus', tomat: 'Tomat' };
+const NAMN = { banan: 'Bananskal', kyckling: 'Kyckling', darr: 'Darrisen', ljus: 'Rampljus', tomat: 'Tomat', vind: 'Vindpust' };
 // Vad den drabbade får läsa
-const SAGT = { banan: 'Hoppsan, du halkade!', kyckling: 'Du blev påsprungen av en kyckling!', darr: 'Darrisen! Styrningen skakar', ljus: 'Rampljuset! Den som knuffar dig får poäng', tomat: 'Tomat!' };
+const SAGT = { banan: 'Hoppsan, du halkade!', kyckling: 'Du blev påsprungen av en kyckling!', darr: 'Darrisen! Styrningen skakar', ljus: 'Rampljuset! Den som knuffar dig får poäng', tomat: 'Tomat!', vind: 'En vindpust tog tag i dig!' };
 export const DARRTID = 1.2; // samma som i server/sabotage.js
 export const skak = (d) => { if (!d) return 0; const t = (performance.now() - d.t0) / 1000; return t < 0 || t >= DARRTID ? 0 : d.sida * d.a * Math.sin(t / DARRTID * Math.PI * 6); };
 
@@ -83,8 +84,8 @@ export function ritaSabotage(c, S) {
   }
 }
 // En händelse från servern: { typ, i: den som drabbas (eller får bonus) }
-const ORD = { banan: 'Halk!', kyckling: 'Pock!', darr: 'Brrr!', tomat: 'Splatt!', ljus: '' }, FARG = { banan: '#ffd23f', kyckling: '#fff', darr: '#8fe3ff', tomat: '#ff5a45', ljus: '#ffe27a', bonus: '#7dffa8' };
+const ORD = { vind: 'Swisch!', banan: 'Halk!', kyckling: 'Pock!', darr: 'Brrr!', tomat: 'Splatt!', ljus: '' }, FARG = { vind: '#cfefff', banan: '#ffd23f', kyckling: '#fff', darr: '#8fe3ff', tomat: '#ff5a45', ljus: '#ffe27a', bonus: '#7dffa8' };
 export function sabotageHandelse(e, S) {
   if (e.typ === 'kluck') return S.sfx('kluck'); const o = drawn.at.get(S.seats[e.i]), [x, y, r] = o || [e.x ?? -999, e.y ?? -999, 40], z = Math.round(44 * (S.nk || 1)), t = e.typ === 'bonus' ? e.text : ORD[e.typ];
-  S.sfx({ banan: 'halk', kyckling: 'kluck', darr: 'brr', tomat: 'splatt', ljus: 'bell', bonus: 'good' }[e.typ]); S.fx.burst(x, y, FARG[e.typ], 14, 300); if (t) S.fx.text(x, y - r * 1.7, t, FARG[e.typ], z);
+  S.sfx({ vind: 'swish', banan: 'halk', kyckling: 'kluck', darr: 'brr', tomat: 'splatt', ljus: 'bell', bonus: 'good' }[e.typ]); S.fx.burst(x, y, FARG[e.typ], 14, 300); if (t) S.fx.text(x, y - r * 1.7, t, FARG[e.typ], z);
 }

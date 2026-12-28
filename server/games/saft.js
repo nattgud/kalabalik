@@ -3,7 +3,7 @@
 import { Game, R, rnd, clamp, gauss, shuffle, lineup } from './base.js';
 const TID = 12, SENT = 0.5, VANTA = 2.5, MAX = 1.1, FLODE = 0.36; // VANTA: så länge får ett segt nät på sig att lämna slutmängden. FLODE: glas per sekund på full lutning, samma som i rorelse.js
 export default class Saft extends Game {
-  static meta = { id: 'saft', name: 'Häll saften', rule: 'Luta mobilen som en kanna och häll precis till strecket. Närmast vinner, men spiller du får du noll!', cat: 'tajming', pad: 'halla', min: 2, near: true, rot: 'hojd', level: 1, aktiv: true };
+  static meta = { id: 'saft', name: 'Häll saften', rule: 'Luta mobilen framåt som en kanna och häll precis till strecket. Närmast vinner, men spiller du får du noll!', cat: 'tajming', pad: 'halla', min: 2, near: true, rot: 'hojd', level: 1, aktiv: true };
   constructor(s) {
     super(s); this.limit = 120; this.botRate = [0.05, 0.05]; const n = this.n, m = n <= 8 ? 1 : n <= 18 ? 2 : 3, l = lineup(n, ...[[680, 700], [440, 800], [352, 822]][m - 1]); this.r = l.r; this.at = l.at; this.gh = [330, 200, 128][m - 1]; // glasets höjd
     this.sort = [...shuffle([0, 1, 2]), 3]; this.round = 0; this.fel = s.map(() => 0); this.newRound();

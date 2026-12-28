@@ -9,7 +9,7 @@ import { synk } from './synk.js';
 import { buzz } from './buzz.js';
 import { Klur, KLUR } from './klurpad.js';
 import { kopp } from './games/kopparna.js';
-import { sens, Dance, Draw, Sling, Kast, Sikte, Hall, takt, tryckTakt } from './rorelse.js';
+import { sens, Dance, Draw, Sling, Kast, Sikte, Hall, RINN, FULLT, takt, tryckTakt } from './rorelse.js';
 import { kam, KOD, FARG, NOG, Skugga } from './kamera.js';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const svg = (d) => `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -32,7 +32,7 @@ export class Pads {
     addEventListener('blur', () => { this.keys.clear(); this.steer(); this.press(false); });
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     if (window.ResizeObserver) new ResizeObserver(() => this.place()).observe(root); addEventListener('resize', () => this.place());
-    setInterval(() => { if (this.kvar && this.keys.size) { const h = (...a) => a.some((k) => this.keys.has(k)), d = h('arrowright', 'd') - h('arrowleft', 'a'); this.axis = [Math.max(-1, Math.min(1, this.axis[0] + d * 0.055)), 0]; this.knob(); } this.flush(); if (this.p?.type === 'bowla' && !this.mode && this.p.go && !this.down && !this.kastat) { const x = this.axis[0]; if (x) this.sikt = Math.max(-1, Math.min(1, this.sikt + x * Math.abs(x) * 0.055)); this.sikta_(); } this.swap(); this.fast(); }, 40); sens.subs.add((t) => this.sense(t)); kam.subs.add((t) => this.kamera(t)); setInterval(() => this.puls(), 33);
+    setInterval(() => { if (this.kvar && this.keys.size) { const h = (...a) => a.some((k) => this.keys.has(k)), d = h('arrowright', 'd') - h('arrowleft', 'a'); this.axis = [Math.max(-1, Math.min(1, this.axis[0] + d * 0.055)), 0]; this.knob(); } this.flush(); if (this.p?.type === 'bowla' && !this.mode && this.p.go && !this.down && !this.kastat) { const x = this.axis[0]; if (x) this.sikt = Math.max(-1, Math.min(1, this.sikt + x * Math.abs(x) * 0.055)); const q = skak(this.skak); if (q || this.skakt) this.sikt = Math.max(-1, Math.min(1, this.sikt + q - (this.skakt || 0))); this.skakt = q; this.sikta_(); } this.swap(); this.fast(); }, 40); sens.subs.add((t) => this.sense(t)); kam.subs.add((t) => this.kamera(t)); setInterval(() => this.puls(), 33);
     const vriden = () => { this.zero = null; this.zeroAt = performance.now() + 450; this.orm?.nolla(); this.sikte?.nolla(); }; addEventListener('orientationchange', () => { if (!vand.last) vriden(); }); addEventListener('vand', vriden); // vrids bilden gäller inte nolläget längre
     setInterval(() => { const a = this.axis[0]; if (this.p?.soft && a && Math.abs(a) < 1) this.axis = [Math.sign(a) * Math.min(1, Math.abs(a) + 0.07), 0]; }, 16);
   }
@@ -95,7 +95,7 @@ export class Pads {
     const p = this.p; if (!p || !this.live || !this.mode) return;
     // Nolläget tas först när handen är still, annars blir det snett.
     if (p.type === 'luta') { if (!p.go) { this.zero = null; this.axis = [0, 0]; } else if (!this.zero) { this.zeroSen ||= t; if (t < (this.zeroAt || 0) || (!sens.still && t - this.zeroSen < 1200)) this.axis = [0, 0]; else { this.zero = sens.mean(); this.zeroSen = 0; } } if (this.zero) this.axis = sens.stick(this.zero); this.knob(); this.flush(); }
-    if (p.type === 'slingra' && this.orm) { this.orm.step(t); if (p.go) { this.axis = [this.orm.lut, 0]; this.flush(); this.vis.style.transform = `rotate(${Math.round(this.orm.lut * 45)}deg)`; } this.slingText(t); } if (p.type === 'bowla' && p.go && this.kast) { this.kast.step(t); if (!this.down) { this.sikt = this.kast.v; if (Math.abs(this.sikt) > 0.1) this.pil = true; this.sikta_(); } }
+    if (p.type === 'slingra' && this.orm) { this.orm.step(t); if (p.go) { this.axis = [this.orm.lut, 0]; this.flush(); this.vis.style.transform = `rotate(${Math.round(this.orm.lut * 45)}deg)`; } this.slingText(t); } if (p.type === 'bowla' && p.go && this.kast) { this.kast.step(t); if (!this.down) { this.sikt = Math.max(-1, Math.min(1, this.kast.v + skak(this.skak))); if (Math.abs(this.sikt) > 0.1) this.pil = true; this.sikta_(); } }
     if (p.type === 'sikta') { if (!p.go && !this.sikte.zero && t - (this.sikte.t0 || t) > 1500 && !sens.still) this.sikte.t0 = 0; this.sikte.step(t); this.axis = [this.sikte.v, 0]; if (p.go && Math.abs(this.sikte.v) > 0.25) this.vickat = true; this.flush(); }
     if (p.type === 'halla') { if (p.go) this.hall?.step(t); else this.hall?.vila(t); }
     if (p.type === 'frys') this.dance.step(t); if (p.type === 'dra') { this.gun?.step(t); if (!this.inne && sens.up && this.vis) this.vis.style.transform = `rotate(${Math.round(90 * (1 - Math.min(1, Math.abs(sens.up[1]) / 0.97)))}deg)`; }
@@ -136,7 +136,7 @@ export class Pads {
   sikta_() { const t = performance.now(); if (Math.abs(this.sikt - this.sagt) < 0.008 || t - this.siktAt < 45) return; this.siktAt = t; this.sagt = this.sikt; this.send('m', { x: Math.round(this.sikt * 1000) / 1000, y: 0 }); }
   kasta(d) {
     const p = this.p, t = performance.now(), b = this.root.querySelector('.bigbtn,.actbtn'); if (!!d === !!this.down) return;
-    if (d) { if (!p.go || this.kastat) return; this.down = true; this.nerAt = t; if (this.mode) this.sikt = this.kast.las(t); b?.classList.add('on'); buzz(35); this.send('b', { d: 1 }); if (this.mode) { this.tip.textContent = 'Svinga och släpp!'; this.sub.textContent = 'Håll hårt i mobilen'; } return; }
+    if (d) { if (!p.go || this.kastat) return; this.down = true; this.nerAt = t; if (this.mode) this.sikt = Math.max(-1, Math.min(1, this.kast.las(t) + skak(this.skak))); b?.classList.add('on'); buzz(35); this.send('b', { d: 1 }); if (this.mode) { this.tip.textContent = 'Svinga och släpp!'; this.sub.textContent = 'Håll hårt i mobilen'; } return; }
     this.down = false; b?.classList.remove('on'); const h = t - this.nerAt, g = this.mode ? this.kast.grader : 90, k = this.mode ? this.kast.kraft : Math.min(1, h / 700); if (this.mode) this.kast.slapp();
     if (this.mode && g < 14 && h < 350) { this.send('b', { d: 0 }); this.updMove(p); this.sub.textContent = 'Håll inne medan du svingar!'; return; } // bara ett tryck: inget kast
     this.kastat = true; buzz(45); sfx('swish'); this.send('a', { v: [Math.round(this.sikt * 1000) / 1000, Math.round(k * 100) / 100] });
@@ -147,13 +147,19 @@ export class Pads {
   }
   // ---------- Häll saften ----------
   halla(p) {
-    this.hall ||= new Hall(p.key); this.down = false; this.halt = 0; this.sagtV = -1; if (!this.mode) { this.button({ label: ' ', sub: ' ', icon: 'kanna' }); this.tip = this.root.querySelector('.bigbtn span'); this.sub = this.root.querySelector('.bigbtn small'); } else this.ruta(); this.updMove(p);
+    this.hall ||= new Hall(p.key); this.down = false; this.halt = 0; this.sagtV = -1; if (!this.mode) { this.button({ label: ' ', sub: ' ', icon: 'kanna' }); this.tip = this.root.querySelector('.bigbtn span'); this.sub = this.root.querySelector('.bigbtn small'); } else { this.ruta(); this.matare(); } this.updMove(p);
+  }
+  // Mätaren: visaren är mobilens vinkel just nu. Strecket i mitten är nolläget, det lila är där det rinner, och bakåt händer ingenting
+  matare() {
+    const at = (g, r) => { const a = g * 1.35 / 57.2958; return `${(100 + Math.sin(a) * r).toFixed(1)} ${(100 - Math.cos(a) * r).toFixed(1)}`; }, bage = (a, b, r = 76) => `M${at(a, r)}A${r} ${r} 0 0 1 ${at(b, r)}`, d = el('div', 'matare'); d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = `<svg viewBox="0 0 200 112"><path class="kant" d="${bage(-60, 60)}"/><path class="bak" d="${bage(-60, 0)}"/><path class="vila" d="${bage(0, RINN)}"/><path class="lite" d="${bage(RINN, (RINN + FULLT) / 2)}"/><path class="mer" d="${bage((RINN + FULLT) / 2, 60)}"/><path class="noll" d="M${at(0, 60)}L${at(0, 96)}"/><g class="visare"><path d="M94 100 100 34 106 100Z"/><circle cx="100" cy="100" r="9"/></g></svg>`;
+    this.visare = d.querySelector('.visare'); this.root.querySelector('.msg').prepend(d);
   }
   ruta() { const d = el('div', 'msg'); d.append((this.tip = el('b', '', '')), (this.sub = el('p', '', ''))); this.root.append(d); }
   // Trettio gånger i sekunden: det som räknas ut i mobilen, även när man styr med knappar
   puls() {
     const p = this.p; if (!p || !this.live) return; const t = performance.now();
-    if (p.type === 'halla' && this.hall) { if (!this.mode && p.go) { this.halt = Math.max(0, Math.min(1, this.halt + (this.down ? 0.045 : -0.2))); this.hall.step(t, this.halt); } const h = this.hall, slut = !p.go && h.q > 0; if (slut) h.q = 0; const x = Math.round(h.v / 1.1 * 1e4) / 1e4; if (p.go || slut) if (x !== this.sagtV || (h.q === 0) !== (this.sagtQ === 0)) { this.sagtV = x; this.sagtQ = h.q; this.send('m', { x, y: Math.round(h.q * 100) / 100 }); } if (p.go) this.tip.textContent = h.v > 1 ? 'Oj, det rann över!' : h.q > 0.02 ? 'Häller …' : h.v > 0.05 ? 'Räcker det?' : this.mode ? 'Luta för att hälla' : 'Håll inne för att hälla'; }
+    if (p.type === 'halla' && this.hall) { if (!this.mode && p.go) { this.halt = Math.max(0, Math.min(1, this.halt + (this.down ? 0.045 : -0.2))); this.hall.step(t, this.halt); } const h = this.hall, slut = !p.go && h.q > 0; if (slut) h.q = 0; const x = Math.round(h.v / 1.1 * 1e4) / 1e4; if (p.go || slut) if (x !== this.sagtV || (h.q === 0) !== (this.sagtQ === 0)) { this.sagtV = x; this.sagtQ = h.q; this.send('m', { x, y: Math.round(h.q * 100) / 100 }); } if (p.go) this.tip.textContent = h.v > 1 ? 'Oj, det rann över!' : h.q > 0.02 ? 'Häller …' : h.v > 0.05 ? 'Räcker det?' : this.mode ? (h.grad < -RINN ? 'Luta åt andra hållet!' : 'Luta framåt för att hälla') : 'Håll inne för att hälla'; if (this.mode && this.visare) this.visare.setAttribute('transform', `rotate(${(Math.max(-60, Math.min(60, p.go ? h.grad || 0 : 0)) * 1.35).toFixed(1)} 100 100)`); }
     if (KAM.includes(p.type) && kam.kod && kam.kod !== this.kod_) { this.kod_ = kam.kod; this.kamText(); }
   }
   // ---------- Kameraspelen ----------
@@ -299,7 +305,7 @@ export function padPicture(type) {
     takt: ['<g class="mv"><rect x="76" y="8" width="48" height="84" rx="10" class="a"/><circle cx="100" cy="50" r="12" class="c"/></g><path d="M46 24v52M36 64l10 12 10-12M154 76V24M144 36l10-12 10 12" class="l"/>', 'Slå takten med mobilen. Utan rörelsesensor trycker du takten på en knapp.'],
     bowla: ['<rect x="26" y="26" width="34" height="58" rx="8" class="a"/><circle cx="43" cy="62" r="9" class="c pr"/><path d="M78 72q22 16 44-8" class="l"/><path d="M112 58l12 5-3 13" class="l"/><circle cx="150" cy="52" r="24" class="c"/><circle cx="143" cy="42" r="3.5" class="b"/><circle cx="154" cy="40" r="3.5" class="b"/>', '1. Luta och sikta. 2. Håll inne knappen. 3. Svinga och släpp! Håll hårt i mobilen. Utan rörelsesensor får du spak och knapp.'],
     dra: ['<circle cx="30" cy="20" r="10" class="b"/><path d="M30 32v28M30 60l-9 24M30 60l9 24M30 38l14 20" class="l"/><rect x="40" y="58" width="13" height="24" rx="4" class="c"/><path d="M100 18l6 16 16-6-7 15 15 7-16 5 5 16-15-8-9 14-3-17-17 3 12-12-13-11 17-1Z" class="b pr"/><circle cx="152" cy="20" r="10" class="b"/><path d="M152 32v28M152 60l-9 24M152 60l9 24M152 40l18 4" class="l"/><rect x="168" y="18" width="13" height="24" rx="4" class="c"/>', '1. Låt armen hänga. 2. Vänta på SMÄLLEN. 3. Ryck upp mobilen! Utan rörelsesensor: tryck på knappen när det smäller.'],
-    halla: ['<g class="mv"><rect x="40" y="8" width="42" height="72" rx="9" class="a"/><circle cx="61" cy="62" r="7" class="c"/></g><path d="M96 22q22 4 24 30" class="l"/><path d="M112 56h50l-7 34h-36Z" class="b"/>', 'Luta mobilen som en kanna. Räta upp den för att sluta. Utan rörelsesensor håller du inne en knapp.'],
+    halla: ['<g class="mv"><rect x="40" y="8" width="42" height="72" rx="9" class="a"/><circle cx="61" cy="62" r="7" class="c"/></g><path d="M96 22q22 4 24 30" class="l"/><path d="M112 56h50l-7 34h-36Z" class="b"/>', 'Luta mobilen framåt eller åt sidan som en kanna. Bakåt rinner inget. Mätaren visar vinkeln och var nolläget är. Räta upp för att sluta. Utan rörelsesensor håller du inne en knapp.'],
     farga: ['<rect x="30" y="10" width="50" height="80" rx="10" class="a"/><circle cx="55" cy="46" r="14" class="b"/><path d="M88 46h34" class="l"/><circle cx="150" cy="46" r="24" class="c pr"/>', 'Rikta kameran nära en sak i rätt färg, så att den fyller ringen.'],
     skugga: ['<rect x="30" y="8" width="52" height="84" rx="10" class="a"/><circle cx="46" cy="24" r="8" class="b"/><g class="mv"><path d="M170 26h-62q-12 0-12 10t12 10h8q-10 26 14 30h40Z" class="c"/></g>', 'Håll mobilen i ena handen. Lägg den andra handen över kameran på baksidan när tuppen gal.'],
     ror: ['<rect x="58" y="8" width="84" height="84" rx="12" class="a"/><path d="M100 8v42h42" class="l"/><path d="M36 34q-14 18 0 36M28 60l8 10 10-8" class="l"/><circle cx="100" cy="50" r="13" class="c pr"/>', 'Tryck på ett rör, så vrids det.'],
